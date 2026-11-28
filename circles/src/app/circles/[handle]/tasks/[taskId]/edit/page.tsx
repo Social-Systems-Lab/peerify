@@ -8,6 +8,7 @@ import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { getAuthenticatedUserDid, isAuthorized } from "@/lib/auth/auth";
 import { features } from "@/lib/data/constants";
+import { canEditTask } from "@/lib/tasks/task-edit-rights";
 import { redirect } from "next/navigation";
 import { notFound } from "next/navigation";
 import { ObjectId } from "mongodb";
@@ -63,10 +64,11 @@ export default async function EditTaskPage(props: PageProps) {
         redirect(`/circles/${circleHandle}/shifts/${taskId}/edit`);
     }
 
-    // Check permissions (simplified check, adjust as needed)
+    // The same rule as the server actions, the task page and the lists (lib/tasks/task-edit-rights.ts).
     const isAuthor = userDid === task.createdBy;
     const canModerate = await isAuthorized(userDid, circle._id as string, features.tasks.moderate);
-    const canEdit = (isAuthor && task.stage === "review") || (canModerate && task.stage !== "resolved");
+    const canReview = await isAuthorized(userDid, circle._id as string, features.tasks.review);
+    const canEdit = canEditTask({ isAuthor, canReview, canModerate, stage: task.stage });
 
     if (!canEdit) {
         // ... (Access Denied JSX remains the same)

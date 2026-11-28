@@ -7,6 +7,7 @@ import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { getAuthenticatedUserDid, isAuthorized } from "@/lib/auth/auth";
 import { features } from "@/lib/data/constants";
+import { canEditTask } from "@/lib/tasks/task-edit-rights";
 import { redirect, notFound } from "next/navigation";
 import { ObjectId } from "mongodb";
 import { getUserPrivate } from "@/lib/data/user";
@@ -52,7 +53,8 @@ export default async function EditShiftPage(props: PageProps) {
 
     const isAuthor = userDid === shift.createdBy;
     const canModerate = await isAuthorized(userDid, circle._id as string, features.tasks.moderate);
-    const canEdit = (isAuthor && shift.stage === "review") || (canModerate && shift.stage !== "resolved");
+    const canReview = await isAuthorized(userDid, circle._id as string, features.tasks.review);
+    const canEdit = canEditTask({ isAuthor, canReview, canModerate, stage: shift.stage });
 
     if (!canEdit) {
         return (
