@@ -68,7 +68,14 @@ export default function LocationStep({ circleData, setCircleData, nextStep, prev
             <Card>
                 <CardContent className="space-y-4 pt-6">
                     <Label>{`${entityLabel} Location`}</Label>
-                    <LocationPicker value={circleData.location} onChange={handleLocationChange} compact={true} profileLocation />
+                    {/* Unticked keeps an approximate public pin, so the circle is on the Explore map. */}
+                    <LocationPicker
+                        value={circleData.location}
+                        onChange={handleLocationChange}
+                        compact={true}
+                        profileLocation
+                        audience="map-approximate"
+                    />
 
                     <div className="flex items-center justify-between gap-4 rounded-lg border p-4">
                         <div>

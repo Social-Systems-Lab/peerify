@@ -8,10 +8,11 @@
 // Who the location belongs to, for the wording and, in the compact picker, the unticked precision:
 // - "personal": a personal profile. Never on the Explore map (getSwipeCircles), whatever is ticked.
 //   Unticked saves city level.
-// - "map-approximate": an artist or band profile in onboarding. Unticked saves precision 4 without the
-//   opt-in, so the public sees the city and an approximate pin, the same as Settings' Exact slider.
-// - "default": everything else using the compact picker (circle wizard, create dialogs). Unticked saves
-//   city level, with no pin.
+// - "map-approximate": a profile meant for the Explore map: artist/band onboarding, the quick-create
+//   artist dialog and the circle wizard. Unticked saves precision 4 without the opt-in, so the public sees
+//   the city and an approximate pin (fixed ~5 km grid), the same as Settings' Exact slider.
+// - "default": the other compact pickers (the venue create dialog, whose public precision its address
+//   visibility caps anyway). Unticked saves city level, with no pin.
 export type ProfileLocationAudience = "personal" | "map-approximate" | "default";
 
 // Exact precision is 4; city is 2 (LocationPicker's PROFILE_DEFAULT_PRECISION).

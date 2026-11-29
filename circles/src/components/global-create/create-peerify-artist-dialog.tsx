@@ -261,7 +261,14 @@ export function CreatePeerifyArtistDialog({
                                 above blank, it will be derived from the location you pick here. You can also set
                                 this later in Settings.
                             </p>
-                            <LocationPicker value={form.location} onChange={handleLocationChange} compact={true} profileLocation />
+                            {/* Unticked keeps an approximate public pin, so the artist is on the Explore map. */}
+                            <LocationPicker
+                                value={form.location}
+                                onChange={handleLocationChange}
+                                compact={true}
+                                profileLocation
+                                audience="map-approximate"
+                            />
                         </div>
 
                         <div className="space-y-2 sm:col-span-2">
