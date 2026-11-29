@@ -55,6 +55,7 @@ import {
     normalizePeerifyVenueProfile,
     type PeerifyArtistProfile,
     type PeerifyVenueProfile,
+    requiresArtistPublishBar,
 } from "@/lib/peerify/artist-profile";
 import { getImageUploadRejection } from "@/lib/image-upload-limits";
 import { PROFILE_TEXT_FIELDS, validateProfileText } from "@/lib/profile-text-limits";
@@ -284,9 +285,9 @@ export async function publishCircleAction(formData: FormData) {
     // publishManagedPeerifyIdentityAction (src/app/profiles/actions.ts) — a pilot-signup-
     // provisioned artist circle must not be publishable before its picture, About text, map
     // location, and creator's Community Guidelines signature are all in place. Re-validated
-    // here server-side regardless of the button's client-side disabled state. Manually-created
-    // (CircleWizard) managed identities are unaffected.
-    if (isAutoProvisionedArtistCircle) {
+    // here server-side regardless of the button's client-side disabled state. Since 2026-11-29 also
+    // artist profiles made through Create → Artist (requiresArtistPublishBar); venues are not gated.
+    if (requiresArtistPublishBar(circle)) {
         const ready = await isPilotArtistCircleReadyToPublish(circle);
         if (!ready) {
             return {

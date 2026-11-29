@@ -28,7 +28,7 @@ import { CircleStructureCard } from "./circle-structure-card";
 import { AdminsListCard, type PendingAdminInvitationDisplay } from "./admins-list-card";
 import { getVerificationReadiness } from "@/lib/verification-readiness";
 import { VerificationReadinessChecklist } from "@/components/modules/verification/verification-readiness-checklist";
-import { getPeerifyMetadata, isPeerifyManagedIdentity } from "@/lib/peerify/artist-profile";
+import { getPeerifyMetadata, isPeerifyManagedIdentity, requiresArtistPublishBar } from "@/lib/peerify/artist-profile";
 
 type PageProps = {
     params: Promise<{ handle: string }>;
@@ -144,8 +144,10 @@ export default async function AboutSettingsPage(props: PageProps) {
     const unpublishedIdentity =
         isDraft && !usesPilotPublishFlow && circle._id ? await getCircleUnpublishedIdentity(String(circle._id)) : undefined;
     const canRepublishDirectly = canRepublishWithoutVerification(circle, unpublishedIdentity);
+    // The checklist and the button's disabled state follow the server's bar, Create → Artist
+    // profiles included (requiresArtistPublishBar, 2026-11-29).
     const pilotArtistCircleReadiness =
-        isDraft && isAutoProvisionedArtistCircle ? await getPilotArtistCircleReadiness(circle) : null;
+        isDraft && requiresArtistPublishBar(circle) ? await getPilotArtistCircleReadiness(circle) : null;
     const pilotArtistCirclePublishReady = pilotArtistCircleReadiness ? pilotArtistCircleReadiness.isReady : true;
     // Step 1/Step 2 onboarding framing (about-settings-form.tsx): only fetched for the viewer's
     // OWN personal profile (circle.did is the personal circle's own did, set at creation — see
@@ -241,7 +243,7 @@ export default async function AboutSettingsPage(props: PageProps) {
                                     ) : null}
                                 </>
                             )}
-                            {isDraft && isAutoProvisionedArtistCircle && pilotArtistCircleReadiness ? (
+                            {isDraft && pilotArtistCircleReadiness ? (
                                 <VerificationReadinessChecklist readiness={pilotArtistCircleReadiness} />
                             ) : null}
                         </div>

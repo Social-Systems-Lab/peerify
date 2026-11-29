@@ -700,6 +700,19 @@ export const isPeerifyManagedIdentity = (circle?: Partial<Circle> | null): boole
 export const getPeerifyIdentityType = (circle?: Partial<Circle> | null): PeerifyIdentityType | undefined =>
     getPeerifyMetadata(circle).identityType;
 
+// Artist profiles that must pass the publish bar (isPilotArtistCircleReadyToPublish, lib/data/circle.ts:
+// a custom picture, About text, a map pin and the creator's Community Guidelines agreement): the pilot
+// signup's or a superadmin's artist circle (autoProvisionedFromSignup), and, since 2026-11-29, managed
+// artist identities made through Create → Artist (artist, band, DJ, producer). Venues are not included.
+export const requiresArtistPublishBar = (circle?: Partial<Circle> | null): boolean => {
+    const peerify = getPeerifyMetadata(circle);
+    if (peerify.autoProvisionedFromSignup === true) return true;
+    return (
+        peerify.managedIdentity === true &&
+        (PEERIFY_ARTIST_IDENTITY_TYPES as readonly string[]).includes(String(peerify.identityType ?? ""))
+    );
+};
+
 export const isPeerifyArtistIdentity = (circle?: Partial<Circle> | null): boolean => {
     if (hasPeerifyArtistIntent(circle)) {
         return true;

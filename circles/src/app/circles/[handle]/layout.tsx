@@ -16,7 +16,7 @@ import { features } from "@/lib/data/constants";
 import { CircleTabs } from "@/components/layout/circle-tabs";
 import { getHumanityVerificationSummary } from "@/lib/data/proof-of-humanity";
 import { appConfig } from "@/config/app";
-import { getPeerifyMetadata } from "@/lib/peerify/artist-profile";
+import { getPeerifyMetadata, requiresArtistPublishBar } from "@/lib/peerify/artist-profile";
 import { showsCrewDashboardButton } from "@/lib/peerify/crew-visibility";
 import { getPendingCrewApplicationCountForViewer } from "@/lib/data/crew-review";
 import { PilotChromeScope } from "@/components/layout/pilot-chrome-scope";
@@ -107,10 +107,11 @@ export default async function RootLayout(props: Props) {
     // completion bar (picture, About text, map location, creator's Community Guidelines
     // signature) before it can be published. Manually-created (CircleWizard) managed
     // identities were never gated here and stay that way.
+    // Since 2026-11-29 Create → Artist profiles too (requiresArtistPublishBar), as the server checks.
     const isDraftAutoProvisionedArtistCircle =
         circle.circleType !== "user" &&
         (circle.publishStatus ?? "published") === "draft" &&
-        getPeerifyMetadata(circle).autoProvisionedFromSignup === true;
+        requiresArtistPublishBar(circle);
     const pilotArtistCirclePublishReady = isDraftAutoProvisionedArtistCircle
         ? await isPilotArtistCircleReadyToPublish(circle)
         : true;
