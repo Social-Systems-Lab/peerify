@@ -1,5 +1,5 @@
 "use server";
-
+import { checkPublishedArtistLocation } from "@/lib/published-artist-location";
 import { getAuthenticatedUserDid, isAuthorized } from "@/lib/auth/auth";
 import {
     canRepublishWithoutVerification,
@@ -866,6 +866,15 @@ export async function saveAbout(values: {
         // no location to remove.
         if (locationInput === "cleared" && existingCircle.location) {
             circleUpdateData.location = null as unknown as Circle["location"];
+        }
+
+        // A published artist profile can move its map location but not remove it (2026-11-29).
+        const publishedArtistLocationError = checkPublishedArtistLocation(
+            existingCircle,
+            "location" in circleUpdateData ? (circleUpdateData.location ?? null) : undefined,
+        );
+        if (publishedArtistLocationError) {
+            return { success: false, message: publishedArtistLocationError };
         }
 
         if (existingCircle.circleType !== "user" && existingCircle.circleLevel === "profile_child") {

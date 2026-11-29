@@ -1,5 +1,6 @@
 "use server";
 
+import { checkPublishedArtistLocation } from "@/lib/published-artist-location";
 import {
     createCircle,
     updateCircle,
@@ -618,6 +619,15 @@ export async function saveLocationAction(location: any, circleId?: string, searc
 
         const authorized = await isAuthorized(userDid, circleId, features.settings.edit_about);
         if (!authorized) return { success: false, message: "You are not authorized to update the circles" };
+
+        // A published artist profile can move its map location but not remove it (2026-11-29).
+        const existing = await getCircleById(circleId);
+        const publishedArtistLocationError = existing
+            ? checkPublishedArtistLocation(existing, location ?? null)
+            : null;
+        if (publishedArtistLocationError) {
+            return { success: false, message: publishedArtistLocationError };
+        }
 
         const update: Partial<Circle> & { _id: string } = { _id: circleId, location };
         if (searchable !== undefined) {

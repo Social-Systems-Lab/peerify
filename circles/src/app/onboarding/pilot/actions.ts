@@ -1,5 +1,6 @@
 "use server";
 
+import { checkPublishedArtistLocation } from "@/lib/published-artist-location";
 // Server actions for the post-email-verification pilot onboarding card sequence
 // (src/components/onboarding/pilot/pilot-onboarding-flow.tsx). Each action writes directly
 // to the real underlying circle field via the existing updateCircle() — there is no separate
@@ -146,6 +147,12 @@ export async function savePilotLocationAction(
     const existingCircle = await getCircleById(circleId);
     if (!existingCircle) {
         return { success: false, message: "Profile not found." };
+    }
+
+    // A published artist profile can move its map location but not remove it (2026-11-29).
+    const publishedArtistLocationError = checkPublishedArtistLocation(existingCircle, location ?? null);
+    if (publishedArtistLocationError) {
+        return { success: false, message: publishedArtistLocationError };
     }
 
     const update: Partial<Circle> = { _id: circleId, location };
