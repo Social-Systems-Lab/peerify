@@ -196,6 +196,15 @@ describe("purgeUnverifiedAccount", () => {
         }
     });
 
+    test("an account a superadmin created (waiting for handover) is skipped, by the automatic purge too", async () => {
+        seed({ botOverrides: { createdByAdminDid: "did-superadmin", createdByAdminAt: new Date() } });
+        const plan = await planPurgeUnverifiedAccount(BOT);
+        expect(plan.eligible).toBe(false);
+        expect(plan.skipReasons).toContain("created by a superadmin");
+        const auto = await planPurgeUnverifiedAccount(BOT, { createdAfter: new Date("2000-01-01T00:00:00Z") });
+        expect(auto.skipReasons).toContain("created by a superadmin");
+    });
+
     test("activity skips the account: posts, sent messages, connections, followers, incoming follows", async () => {
         const cases: [string, () => void][] = [
             ["posts", () => cols.Posts.docs.push({ _id: new ObjectId(), createdBy: BOT, feedId: "elsewhere" })],

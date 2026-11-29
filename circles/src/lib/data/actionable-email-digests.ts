@@ -97,6 +97,11 @@ const getCandidateUsers = async (cutoff: Date, limit: number): Promise<DigestCan
             circleType: "user",
             did: { $exists: true, $type: "string", $ne: "" },
             email: { $exists: true, $type: "string", $ne: "" },
+            // No digest to an address marked unconfirmed (2026-11-29): it may be a stranger's address a bot
+            // signed up with, or an account a superadmin made that the owner hasn't claimed yet. Every
+            // account made since email verification has the field; legacy accounts without it keep
+            // their digests.
+            isEmailVerified: { $ne: false },
             $or: [
                 { emailMissedMessages: { $ne: false } },
                 { emailTaskAssigned: true },

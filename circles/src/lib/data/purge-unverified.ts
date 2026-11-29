@@ -173,6 +173,8 @@ export async function planPurgeUnverifiedAccount(did: string, { createdAfter }: 
     if (user.isEmailVerified === true) skip("email is verified");
     if (user.isVerified === true || user.verificationStatus === "verified") skip("account is verified");
     if (user.isAdmin === true) skip("platform admin");
+    // Made by a superadmin (Admin → Users → Create account) for a real person, waiting for handover.
+    if (user.createdByAdminDid) skip("created by a superadmin");
     const createdAt = user._id instanceof ObjectId ? user._id.getTimestamp() : undefined;
     if (createdAfter && (!createdAt || createdAt <= createdAfter)) {
         skip(
