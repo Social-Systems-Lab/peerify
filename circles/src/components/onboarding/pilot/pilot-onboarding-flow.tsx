@@ -538,8 +538,8 @@ export function PilotOnboardingFlow({
                     initialLocation={artistCircle.location}
                     showSearchToggle={false}
                     audience="map-approximate"
+                    required
                     onContinue={() => advanceStep("artist-genres")}
-                    onSkip={() => setStep("artist-genres")}
                 />
             </OnboardingCardShell>
         );

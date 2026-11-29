@@ -20,7 +20,10 @@ type LocationStepProps = {
     initialSearchable?: boolean;
     onSaved?: (location: Location, searchable?: boolean) => void;
     onContinue: () => void;
-    onSkip: () => void;
+    // Left out when the location is required (artist and band profiles, F3): no Skip for now, and
+    // Continue waits for a spot on the map.
+    onSkip?: () => void;
+    required?: boolean;
 };
 
 export function LocationStep({
@@ -32,15 +35,18 @@ export function LocationStep({
     onSaved,
     onContinue,
     onSkip,
+    required = false,
 }: LocationStepProps) {
     const { toast } = useToast();
     const [location, setLocation] = useState<Location | undefined>(initialLocation);
     const [searchable, setSearchable] = useState(initialSearchable ?? true);
     const [isSaving, setIsSaving] = useState(false);
 
+    const hasSpot = Boolean(location?.lngLat);
+
     const handleContinue = async () => {
         if (!location?.lngLat) {
-            onContinue();
+            if (!required) onContinue();
             return;
         }
 
@@ -78,11 +84,24 @@ export function LocationStep({
                 </div>
             ) : null}
 
+            {required && !hasSpot ? (
+                <p className="text-sm text-muted-foreground">
+                    Search for a place or tap the map to continue. Fans find artists by location.
+                </p>
+            ) : null}
+
             <div className="flex flex-col gap-3 pt-2 sm:flex-row">
-                <Button type="button" variant="outline" className="sm:flex-1" onClick={onSkip} disabled={isSaving}>
-                    Skip for now
-                </Button>
-                <Button type="button" className="sm:flex-1" onClick={handleContinue} disabled={isSaving}>
+                {!required && onSkip ? (
+                    <Button type="button" variant="outline" className="sm:flex-1" onClick={onSkip} disabled={isSaving}>
+                        Skip for now
+                    </Button>
+                ) : null}
+                <Button
+                    type="button"
+                    className="sm:flex-1"
+                    onClick={handleContinue}
+                    disabled={isSaving || (required && !hasSpot)}
+                >
                     {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
                     Continue
                 </Button>
