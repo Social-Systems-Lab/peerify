@@ -149,12 +149,12 @@ async function rebuildPasswordCredentials(params: {
     }
 
     if (!privateKeyPem) {
-        // The original private key cannot be recovered without the old password once the
-        // filesystem credential material is gone, so generate a fresh local keypair in-place.
+        // The stored private key is encrypted with the old password, which a reset doesn't have, so
+        // every ordinary reset generates a fresh local keypair here. That's expected, not a credential
+        // loss, so it isn't logged (F4, 2026-11-29: the old warning fired on every reset).
         const { publicKey, privateKey } = crypto.generateKeyPairSync("rsa", { modulusLength: 2048 });
         privateKeyPem = privateKey.export({ type: "pkcs1", format: "pem" }) as string;
         publicKeyForUserRecord = publicKey.export({ type: "pkcs1", format: "pem" }) as string;
-        console.warn(`Password reset regenerated filesystem key material for DID ${did} after credential loss.`);
     }
 
     const newSalt = crypto.randomBytes(16);

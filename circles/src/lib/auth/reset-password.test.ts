@@ -97,6 +97,23 @@ describe("resetPassword", () => {
         expect(fs.existsSync(path.join(usersDir, "did-reset"))).toBe(false);
     });
 
+    // F4 (2026-11-29): every ordinary reset makes a new keypair (the old key is encrypted with the old
+    // password). It used to log "after credential loss" each time, which read like an incident.
+    test("an ordinary reset logs no credential-loss warning", async () => {
+        const warnings: string[] = [];
+        const originalWarn = console.warn;
+        console.warn = (...args: unknown[]) => {
+            warnings.push(args.map(String).join(" "));
+        };
+        try {
+            expect(await resetPassword(TOKEN, "new password 1")).toEqual({ success: true });
+        } finally {
+            console.warn = originalWarn;
+        }
+        expect(warnings.some((w) => w.includes("credential loss"))).toBe(false);
+        expect(readPrivateKeyWithPassword(path.join(usersDir, "did-reset"), "new password 1").ok).toBe(true);
+    });
+
     test("an unknown token is refused", async () => {
         expect(await resetPassword("other-token", "new password 1")).toEqual({
             success: false,
