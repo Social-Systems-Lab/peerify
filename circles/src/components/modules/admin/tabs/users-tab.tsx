@@ -43,6 +43,7 @@ import { useSetAtom } from "jotai";
 import { contentPreviewAtom } from "@/lib/data/atoms";
 import { getUserByDidAction } from "../actions";
 import { CreateAccountDialog } from "../create-account-dialog";
+import { UserNameCell } from "./user-name-cell";
 
 // isVerified (member verification) and isEmailVerified (the signup email link was clicked) are
 // separate: an admin verifying an account doesn't confirm its email, and login links / password
@@ -349,14 +350,11 @@ export default function UsersTab() {
                                     <TableRow key={user._id}>
                                         <TableCell className="font-medium">
                                             <div className="flex items-center gap-2">
-                                                {user.picture && (
-                                                    <img
-                                                        src={user.picture.url}
-                                                        alt={user.name}
-                                                        className="h-8 w-8 rounded-full object-cover"
-                                                    />
-                                                )}
-                                                {user.name}
+                                                <UserNameCell
+                                                    name={user.name}
+                                                    handle={user.handle}
+                                                    pictureUrl={user.picture?.url}
+                                                />
                                                 <Button
                                                     variant="ghost"
                                                     size="sm"
