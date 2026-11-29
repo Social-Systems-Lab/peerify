@@ -52,13 +52,20 @@ export const APP_DIR =
 export const USERS_DIR = path.join(APP_DIR, "users");
 export const SERVER_DIR = path.join(APP_DIR, "server"); // Also export SERVER_DIR if needed elsewhere, otherwise keep as const
 
+// verificationEmail "none" (the superadmin "Create account" action): no verification token is stored and no
+// email is sent, and the resend cooldown isn't started, so the owner's first login-link request at handover
+// gets a verification email straight away (requestLoginLinkAction sends one to unverified addresses).
+export type CreateUserAccountOptions = { verificationEmail?: "send" | "none" };
+
 export const createUserAccount = async (
     name: string,
     handle: string,
     type: AccountType,
     email: string,
     password: string,
+    options: CreateUserAccountOptions = {},
 ): Promise<Circle & { devVerificationToken?: string; devVerificationUrl?: string }> => {
+    const sendVerificationEmail = options.verificationEmail !== "none";
     if (!name || !email || !password || !handle) {
         throw new Error("Missing required fields");
     }
@@ -117,9 +124,11 @@ export const createUserAccount = async (
     fs.writeFileSync(path.join(accountPath, ENCRYPTED_PRIVATE_KEY_FILENAME), encryptedPrivateKey);
 
     // add user to the database
-    const unhashedVerificationToken = generateSecureToken();
-    const hashedVerificationToken = hashToken(unhashedVerificationToken);
-    const verificationTokenExpiry = new Date(Date.now() + EMAIL_VERIFICATION_TOKEN_TTL_MS);
+    const unhashedVerificationToken = sendVerificationEmail ? generateSecureToken() : undefined;
+    const hashedVerificationToken = unhashedVerificationToken ? hashToken(unhashedVerificationToken) : undefined;
+    const verificationTokenExpiry = unhashedVerificationToken
+        ? new Date(Date.now() + EMAIL_VERIFICATION_TOKEN_TTL_MS)
+        : undefined;
 
     let user: Circle = createNewUser(
         did,
@@ -134,8 +143,13 @@ export const createUserAccount = async (
     );
     user.verificationStatus = "unverified";
     user.accountStatus = "pending_verification";
-    // Starts the resend cooldown, so a resend right after signup waits like any other.
-    user.emailVerificationLastSentAt = new Date();
+    if (sendVerificationEmail) {
+        // Starts the resend cooldown, so a resend right after signup waits like any other.
+        user.emailVerificationLastSentAt = new Date();
+    } else {
+        user.emailVerificationToken = null;
+        user.emailVerificationTokenExpiry = null;
+    }
     let res = await Circles.insertOne(user);
     user._id = res.insertedId.toString();
 
@@ -148,7 +162,29 @@ export const createUserAccount = async (
         console.error("Failed to set signupOrder:", error);
     }
 
-    // Send verification email
+    if (unhashedVerificationToken) {
+        await sendSignupVerificationEmail(user, did, name, email, unhashedVerificationToken);
+    }
+
+    // add user as member of their own circle
+    await addMember(did, user._id!, ["admins", "moderators", "members"], undefined);
+
+    // add user to default circle by default
+    // let defaultCircle = await getDefaultCircle();
+    // if (defaultCircle._id) {
+    //     await addMember(user.did!, defaultCircle._id, ["members"]);
+    // }
+
+    return user;
+};
+
+const sendSignupVerificationEmail = async (
+    user: Circle,
+    did: string,
+    name: string,
+    email: string,
+    unhashedVerificationToken: string,
+): Promise<void> => {
     const verificationLink = buildEmailVerificationLink(unhashedVerificationToken);
     if (process.env.NODE_ENV !== "production") {
         console.log(`[DEV_EMAIL_VERIFICATION_TOKEN] ${maskEmail(email)}: ${unhashedVerificationToken}`);
@@ -171,18 +207,8 @@ export const createUserAccount = async (
     } else {
         console.error(`Verification email NOT sent for user ${did}: ${sendResult.reason}`);
     }
-
-    // add user as member of their own circle
-    await addMember(did, user._id!, ["admins", "moderators", "members"], undefined);
-
-    // add user to default circle by default
-    // let defaultCircle = await getDefaultCircle();
-    // if (defaultCircle._id) {
-    //     await addMember(user.did!, defaultCircle._id, ["members"]);
-    // }
-
-    return user;
 };
+
 export type ServerDid = { did: string; publicKey: string };
 export const createServerDid = async (): Promise<ServerDid> => {
     // make sure account directory exists

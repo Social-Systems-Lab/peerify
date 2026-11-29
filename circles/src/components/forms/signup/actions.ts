@@ -3,90 +3,13 @@
 import crypto from "crypto";
 import { FormSubmitResponse, UserPrivate } from "../../../models/models";
 import { AuthenticationError, createUserSession, createUserAccount } from "@/lib/auth/auth";
-import { updateCircle, createCircle, getCircleByHandle } from "@/lib/data/circle";
-import { addMember } from "@/lib/data/member";
+import { updateCircle } from "@/lib/data/circle";
 import { getUserPrivate } from "@/lib/data/user";
+import { createPilotArtistCircle, normalizeSignupHandle } from "@/lib/data/pilot-artist-circle";
 import { ensureWelcomeMessageForNewUser } from "@/lib/data/mongo-chat";
 import { getResolvedWelcomeTemplate } from "@/lib/data/system-message-templates";
 import { checkAltchaPayload } from "@/lib/auth/altcha";
 import { SIGNUP_HONEYPOT_FIELD } from "./signup-honeypot-field";
-import { generateSlug } from "@/lib/utils";
-import { generateLocalDidAndPublicKey } from "@/lib/auth/local-identity";
-import { getDefaultModules } from "@/lib/data/constants";
-import { PEERIFY_DEFAULT_ARTIST_AVATAR_URL, normalizePeerifyArtistProfile } from "@/lib/peerify/artist-profile";
-
-// Derives a unique, valid circle handle from a free-text artist/band name, matching
-// the same handle rules the CircleWizard's managed-identity creation enforces
-// (lowercase, a-z0-9-, 3-20 chars) — falls back to "artist"/a random suffix if the
-// name sanitizes down to nothing usable.
-const generateUniqueArtistHandle = async (baseName: string): Promise<string> => {
-    let base = generateSlug(baseName)
-        .replace(/_/g, "-")
-        .replace(/^-+|-+$/g, "")
-        .slice(0, 20)
-        .replace(/-+$/g, "");
-    if (base.length < 3 || !/^[a-z0-9-]+$/.test(base)) {
-        base = "artist";
-    }
-
-    let candidate = base;
-    for (let suffix = 2; suffix <= 50; suffix++) {
-        if (!(await getCircleByHandle(candidate))) {
-            return candidate;
-        }
-        const suffixStr = `-${suffix}`;
-        candidate = `${base.slice(0, Math.max(1, 20 - suffixStr.length))}${suffixStr}`;
-    }
-    // Exhausted the readable suffix range (extremely unlikely) — fall back to a random one.
-    return `artist-${crypto.randomBytes(3).toString("hex")}`;
-};
-
-// Auto-provisions a public, top-level artist circle alongside the personal circle
-// created above, when the pilot signup role was "Artist / Band". Independent of the
-// personal circle (no parentCircleId — the artist profile is meant to be primary, the
-// personal circle the auto-generated afterthought). Reuses the same createCircle() +
-// addMember() path the CircleWizard "Create" button uses, rather than extending
-// createUserAccount/createNewUser. Starts as publishStatus "draft"; see
-// isPilotArtistCircleReadyToPublish in src/lib/data/circle.ts for the readiness bar
-// (picture + About text + map location + Community Guidelines) that gates the manual
-// "Publish circle" button once all of it is complete.
-const createPilotArtistCircle = async (userDid: string, bandOrVenueName: string): Promise<void> => {
-    const handle = await generateUniqueArtistHandle(bandOrVenueName);
-    const { did } = generateLocalDidAndPublicKey();
-
-    const artistCircle = await createCircle(
-        {
-            name: bandOrVenueName,
-            handle,
-            did,
-            isPublic: true,
-            description: "",
-            content: "",
-            mission: "",
-            circleType: "circle",
-            circleLevel: "top_level",
-            createdBy: userDid,
-            publishStatus: "draft",
-            enabledModules: Array.from(
-                new Set([...getDefaultModules("circle").filter((module) => module !== "discussions"), "music"]),
-            ),
-            picture: { url: PEERIFY_DEFAULT_ARTIST_AVATAR_URL },
-            causes: [],
-            skills: [],
-            metadata: {
-                peerify: {
-                    managedIdentity: true,
-                    identityType: "artist",
-                    autoProvisionedFromSignup: true,
-                    artistProfile: normalizePeerifyArtistProfile({}),
-                },
-            },
-        },
-        userDid,
-    );
-
-    await addMember(userDid, artistCircle._id!, ["admins", "moderators", "members"]);
-};
 
 // The ALTCHA challenge is fetched when the form is shown, so its signed issue time says how long
 // the form has been open. Faster than this is a script.
@@ -148,13 +71,7 @@ export const submitSignupFormAction = async (values: Record<string, any>): Promi
             `[signup] ALTCHA ok: form open ${altcha.formAgeSeconds}s, solve ${altcha.solveMs ?? "-"}ms (client-reported)`,
         );
 
-        const normalizedHandle = String(values.handle || "")
-            .trim()
-            .toLowerCase()
-            .replace(/[^a-z0-9\s_-]+/g, "")
-            .replace(/[\s_]+/g, "-")
-            .replace(/-+/g, "-")
-            .replace(/^-+|-+$/g, "");
+        const normalizedHandle = normalizeSignupHandle(values.handle);
         const normalizedEmail = String(values._email || "").trim().toLowerCase();
         const derivedName =
             String(values.name || "").trim() ||
