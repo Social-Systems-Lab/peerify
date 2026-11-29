@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { verifyEmailAction } from "./actions";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
+import { useRefreshUser } from "@/components/auth/use-refresh-user";
 
 function VerifyEmailContent() {
     const searchParams = useSearchParams();
@@ -16,6 +17,10 @@ function VerifyEmailContent() {
     const [isResolved, setIsResolved] = useState(false);
     const [isExpired, setIsExpired] = useState(false);
     const processedTokenRef = useRef<string | null>(null);
+    // A successful verification logs the visitor in (verifyEmailAction sets the session cookie), but
+    // the header was rendered logged out on this page's first load and "Continue" is a client-side
+    // link, so without this it kept showing Log in / Sign up until a reload (F1, 2026-11-29).
+    const refreshUser = useRefreshUser();
 
     useEffect(() => {
         const token = searchParams.get("token");
@@ -39,6 +44,7 @@ function VerifyEmailContent() {
                         setIsExpired(true);
                         setIsResolved(true);
                     } else if (response.success) {
+                        void refreshUser();
                         setTitle("Email verified");
                         setMessage(response.message || "Email verified");
                         setDetail(
@@ -78,7 +84,7 @@ function VerifyEmailContent() {
             setError(true);
             setIsResolved(true);
         }
-    }, [searchParams]);
+    }, [searchParams, refreshUser]);
 
     return (
         <div className="flex min-h-screen flex-col items-center justify-center bg-gray-100 dark:bg-gray-900">
