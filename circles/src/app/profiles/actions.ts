@@ -1,5 +1,6 @@
 "use server";
 
+import { checkCreatorEmailBeforePublishing } from "@/lib/data/publish-email-gate";
 import { revalidatePath } from "next/cache";
 import { getAuthenticatedUserDid, isAuthorized } from "@/lib/auth/auth";
 import { getCircleById, isPilotArtistCircleReadyToPublish, updateCircle } from "@/lib/data/circle";
@@ -50,6 +51,12 @@ export async function publishManagedPeerifyIdentityAction(circleId: string): Pro
                     "Complete this profile's picture, About text, and map location, and sign the Community Guidelines on your personal profile, before publishing.",
             };
         }
+    }
+
+    // The creator's email must be confirmed first (publish-email-gate.ts, 2026-11-29).
+    const emailError = await checkCreatorEmailBeforePublishing(circle, userDid);
+    if (emailError) {
+        return { success: false, message: emailError };
     }
 
     await updateCircle({ _id: circle._id, publishStatus: "published" }, userDid);

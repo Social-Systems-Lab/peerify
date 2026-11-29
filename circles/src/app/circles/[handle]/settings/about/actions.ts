@@ -1,4 +1,6 @@
 "use server";
+
+import { checkCreatorEmailBeforePublishing } from "@/lib/data/publish-email-gate";
 import { checkPublishedArtistLocation } from "@/lib/published-artist-location";
 import { getAuthenticatedUserDid, isAuthorized } from "@/lib/auth/auth";
 import {
@@ -186,6 +188,13 @@ async function updateCirclePublishStatus(circleId: string, publishStatus: "publi
 
     if (circle.circleType === "user") {
         return { success: false, message: "User profiles do not support this workflow" };
+    }
+
+    // Publish, republish and submit for verification all end here: the creator's email must be
+    // confirmed first (publish-email-gate.ts, 2026-11-29).
+    const emailError = await checkCreatorEmailBeforePublishing(circle, userDid);
+    if (emailError) {
+        return { success: false, message: emailError };
     }
 
     await updateCircle({ _id: circleId, publishStatus }, userDid);
@@ -433,6 +442,13 @@ export async function submitCircleForVerificationAction(formData: FormData) {
 
     if (circle.circleLevel === "profile_child") {
         return { success: false, message: "Profile circles should be published directly" };
+    }
+
+    // Before anything is written: a verification request and the admins' notification come next,
+    // ahead of updateCirclePublishStatus's own email check.
+    const emailError = await checkCreatorEmailBeforePublishing(circle, userDid);
+    if (emailError) {
+        return { success: false, message: emailError };
     }
 
     const readiness = getVerificationReadiness(circle);

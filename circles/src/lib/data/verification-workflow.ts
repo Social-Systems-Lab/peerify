@@ -1,3 +1,4 @@
+import { checkCreatorEmailBeforePublishing, CREATOR_MUST_CONFIRM_EMAIL_MESSAGE } from "@/lib/data/publish-email-gate";
 import { Circles, db } from "@/lib/data/db";
 import { activateUserAccount } from "@/lib/data/account-lifecycle";
 import { sendEmail } from "@/lib/data/email";
@@ -538,6 +539,12 @@ export async function approveVerificationRequest(params: {
         const circle = await getCircleById(request.targetCircleId);
         if (!circle) {
             throw new Error("Target circle not found.");
+        }
+
+        // A request submitted before the email gate (publish-email-gate.ts, 2026-11-29) could
+        // otherwise publish a circle whose creator never confirmed their address.
+        if (await checkCreatorEmailBeforePublishing(circle, request.userDid)) {
+            throw new Error(CREATOR_MUST_CONFIRM_EMAIL_MESSAGE);
         }
 
         await Circles.updateOne(
