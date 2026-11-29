@@ -1,0 +1,51 @@
+// The "Show my exact location publicly" checkbox on a profile location (LocationPicker, profileLocation),
+// 2026-11-29 (F2/F6/F7). Both states are described every time, and each description matches what the
+// public view really gets (capLocationToPrecision, lib/utils.ts):
+// - precision 4 with exactConfirmedAt: the street and the exact pin;
+// - precision 4 without it: city level with a pin snapped to a ~5 km grid;
+// - precision 0-3: no pin at all (city at most), so a circle saved that way is not on the Explore map.
+
+// Who the location belongs to, for the wording and, in the compact picker, the unticked precision:
+// - "personal": a personal profile. Never on the Explore map (getSwipeCircles), whatever is ticked.
+//   Unticked saves city level.
+// - "map-approximate": an artist or band profile in onboarding. Unticked saves precision 4 without the
+//   opt-in, so the public sees the city and an approximate pin, the same as Settings' Exact slider.
+// - "default": everything else using the compact picker (circle wizard, create dialogs). Unticked saves
+//   city level, with no pin.
+export type ProfileLocationAudience = "personal" | "map-approximate" | "default";
+
+// Exact precision is 4; city is 2 (LocationPicker's PROFILE_DEFAULT_PRECISION).
+export const getCompactProfilePrecision = (audience: ProfileLocationAudience, exactTicked: boolean): 2 | 4 =>
+    exactTicked || audience === "map-approximate" ? 4 : 2;
+
+export type ExactLocationCopy = { ticked: string; unticked: string };
+
+// compact: the onboarding/create-dialog picker, where the checkbox is the only precision control.
+// Not compact: Settings, where the checkbox appears once the slider is on Exact, so unticked is
+// precision 4 without the opt-in there too.
+export const getExactLocationCopy = (audience: ProfileLocationAudience, compact: boolean): ExactLocationCopy => {
+    if (audience === "personal") {
+        return {
+            ticked: "Ticked: people who can see you, for example in a member list, see your street and exact position. Your personal profile is still never shown on the Explore map.",
+            unticked:
+                "Not ticked: others see only your town or city. Your personal profile is never shown on the Explore map.",
+        };
+    }
+    const ticked =
+        "Ticked: anyone, including people who aren't logged in, sees your street and the exact spot on the map.";
+    if (audience === "map-approximate" || !compact) {
+        return {
+            ticked,
+            unticked:
+                "Not ticked: others see your town or city, and a map pin placed within about 5 km of the spot you chose. Only you see the exact spot.",
+        };
+    }
+    return {
+        ticked,
+        unticked: "Not ticked: others see only your town or city, with no pin on the map. Only you see the exact spot.",
+    };
+};
+
+// Shown above the picker on the onboarding location frames.
+export const ROUGH_LOCATION_HINT =
+    "It only needs to be roughly right: a nearby street or landmark is better than your home address.";

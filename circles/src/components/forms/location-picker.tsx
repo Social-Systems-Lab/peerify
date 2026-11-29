@@ -14,6 +14,11 @@ import { LngLat, Location } from "@/models/models";
 import { AutoComplete, Option } from "@/components/ui/autocomplete";
 import { LOG_LEVEL_TRACE, logLevel } from "@/lib/data/constants";
 import { Checkbox } from "@/components/ui/checkbox";
+import {
+    getCompactProfilePrecision,
+    getExactLocationCopy,
+    type ProfileLocationAudience,
+} from "@/lib/profile-location-copy";
 
 export const precisionLevels = [
     { name: "Country", icon: Globe, zoom: 3 },
@@ -34,19 +39,34 @@ interface LocationPickerProps {
     // exactConfirmedAt — see hasConfirmedExactLocation in lib/utils.ts). Off for post, event,
     // task and issue locations, which have their own display rules.
     profileLocation?: boolean;
+    // Profile locations only: whose location it is, which sets the checkbox wording and, in compact
+    // mode, what unticked saves. See ProfileLocationAudience (lib/profile-location-copy.ts).
+    audience?: ProfileLocationAudience;
 }
 
 // Public rule for profile locations (lib/utils.ts): exact only with an explicit opt-in.
 const PROFILE_DEFAULT_PRECISION = 2;
 
-const LocationPicker: React.FC<LocationPickerProps> = ({ value, onChange, compact = false, profileLocation = false }) => {
+const LocationPicker: React.FC<LocationPickerProps> = ({
+    value,
+    onChange,
+    compact = false,
+    profileLocation = false,
+    audience = "default",
+}) => {
+    // Compact artist/band onboarding: unticked is precision 4 without the opt-in (approximate public pin).
+    const approximatePin = profileLocation && compact && audience === "map-approximate";
     const map = useRef<mapboxgl.Map | null>(null);
     const mapContainer = useRef<HTMLDivElement | null>(null);
     const mapMarker = useRef<mapboxgl.Marker | null>(null);
     const [searchOptions, setSearchOptions] = useState<Option[]>([]);
     // Profile locations default to City; other locations keep the old Exact default.
+    // An approximate-pin picker is always at 4, so a location saved earlier at city level (no public
+    // pin) is moved to 4 the next time it's saved here.
     const [precision, setPrecision] = useState<PrecisionLevel>(
-        (value?.precision as PrecisionLevel) ?? (profileLocation ? PROFILE_DEFAULT_PRECISION : 4),
+        approximatePin
+            ? 4
+            : ((value?.precision as PrecisionLevel) ?? (profileLocation ? PROFILE_DEFAULT_PRECISION : 4)),
     );
     // Profile locations only: the owner's explicit opt-in to showing the exact location publicly.
     const [exactConfirmed, setExactConfirmed] = useState<boolean>(!!value?.exactConfirmedAt);
@@ -407,9 +427,7 @@ const LocationPicker: React.FC<LocationPickerProps> = ({ value, onChange, compac
         if (precisionLevel >= 2 && location.city) parts.push(location.city);
         if (precisionLevel >= 1 && location.region) parts.push(location.region);
         if (precisionLevel >= 0 && location.country) parts.push(location.country);
-        if (precisionLevel >= 4 && location.lngLat) {
-            parts.push(`${location.lngLat.lat.toFixed(4)}, ${location.lngLat.lng.toFixed(4)}`);
-        }
+        // No coordinates in the label (F7, 2026-11-29): the pin on the map shows the spot.
 
         return parts.length > 0 ? parts.join(", ") : "";
     }, []);
@@ -526,16 +544,23 @@ const LocationPicker: React.FC<LocationPickerProps> = ({ value, onChange, compac
                             onCheckedChange={(checked) => {
                                 const on = checked === true;
                                 setExactConfirmed(on);
-                                if (compact) setPrecision(on ? 4 : PROFILE_DEFAULT_PRECISION);
+                                if (compact) setPrecision(getCompactProfilePrecision(audience, on));
                             }}
                         />
                         <Label htmlFor={exactCheckboxId}>Show my exact location publicly</Label>
                     </div>
-                    <p className="text-xs text-muted-foreground">
-                        {precision === 4 && exactConfirmed
-                            ? "Anyone, including people who aren't logged in, will see your street address and exact map position."
-                            : "Others see your city and an approximate map pin (within about 5 km). Your exact location stays visible only to you."}
-                    </p>
+                    {/* Both states, the current one first and in full colour (F6, 2026-11-29). */}
+                    {(() => {
+                        const copy = getExactLocationCopy(audience, compact);
+                        const ticked = precision === 4 && exactConfirmed;
+                        const [current, other] = ticked ? [copy.ticked, copy.unticked] : [copy.unticked, copy.ticked];
+                        return (
+                            <>
+                                <p className="text-xs text-foreground">{current}</p>
+                                <p className="text-xs text-muted-foreground">{other}</p>
+                            </>
+                        );
+                    })()}
                 </div>
             )}
         </div>

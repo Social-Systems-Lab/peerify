@@ -262,7 +262,7 @@ export function PilotOnboardingFlow({
         return (
             <OnboardingCardShell
                 title="Where are you based?"
-                subtitle="You won't show up on the map — your location here just helps with things like distance and search."
+                subtitle="Your personal profile is never shown on the Explore map. Your location just helps with things like distance and search."
                 stepLabel={stepLabel}
                 progress={progress}
                 onBack={goBack}
@@ -272,6 +272,7 @@ export function PilotOnboardingFlow({
                     circleId={String(personalCircle._id)}
                     initialLocation={personalCircle.location}
                     showSearchToggle
+                    audience="personal"
                     initialSearchable={personalCircle.searchable ?? true}
                     onContinue={() => advanceStep("guidelines")}
                     onSkip={() => setStep("guidelines")}
@@ -526,7 +527,7 @@ export function PilotOnboardingFlow({
         return (
             <OnboardingCardShell
                 title="Where can fans find you?"
-                subtitle="Your artist profile shows up on the public map by default — that's how fans find you. You can change this in Settings later if needed."
+                subtitle="Once published, your artist profile is on the public map, so fans can find you there. Unless you choose to show your exact location, its pin is placed within about 5 km of the spot you pick."
                 stepLabel={stepLabel}
                 progress={progress}
                 onBack={goBack}
@@ -536,6 +537,7 @@ export function PilotOnboardingFlow({
                     circleId={String(artistCircle._id)}
                     initialLocation={artistCircle.location}
                     showSearchToggle={false}
+                    audience="map-approximate"
                     onContinue={() => advanceStep("artist-genres")}
                     onSkip={() => setStep("artist-genres")}
                 />
