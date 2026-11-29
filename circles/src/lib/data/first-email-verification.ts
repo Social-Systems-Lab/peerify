@@ -1,6 +1,9 @@
 import { autoVerifyUserIfReady, getCircleByHandle } from "./circle";
 import { addMember, getMember } from "./member";
 import { pinCircle } from "./user";
+import { Circles } from "./db";
+import { ensureWelcomeMessageForNewUser } from "./mongo-chat";
+import { getResolvedWelcomeTemplate } from "./system-message-templates";
 
 // The Peerify community circle every new member follows.
 export const BACKSTAGE_LOUNGE_HANDLE = "the-backstage-lounge";
@@ -24,10 +27,40 @@ export const enrollInBackstageLounge = async (userDid: string): Promise<void> =>
     await pinCircle(userDid, loungeId);
 };
 
+// An account a superadmin made (Admin → Users → Create account) is claimed here: the owner's first email
+// verification at handover. It gets claimedAt, and the welcome message it didn't get at creation.
+export const markAdminCreatedAccountClaimed = async (user: {
+    _id: unknown;
+    did?: string | null;
+    createdByAdminDid?: string | null;
+}): Promise<void> => {
+    if (!user.did || !user.createdByAdminDid) {
+        return;
+    }
+    try {
+        await Circles.updateOne(
+            { _id: user._id as any, claimedAt: { $exists: false } },
+            { $set: { claimedAt: new Date() } },
+        );
+    } catch (error) {
+        console.error(`Failed to set claimedAt for user ${user.did}:`, error);
+    }
+    try {
+        const resolvedWelcome = await getResolvedWelcomeTemplate();
+        await ensureWelcomeMessageForNewUser(user.did, resolvedWelcome.config, resolvedWelcome.senderDid);
+    } catch (error) {
+        console.error(`Failed to create the welcome message for claimed user ${user.did}:`, error);
+    }
+};
+
 // Runs when an account's isEmailVerified flips false -> true (verifyEmailAction, consumeLoginLink).
 // Signup itself no longer enrols anyone: bots sign up with strangers' addresses, and every one of
-// them used to become a Lounge follower. Neither step may block the verification that called it.
-export const completeFirstEmailVerification = async (user: { _id: unknown; did?: string | null }): Promise<void> => {
+// them used to become a Lounge follower. No step may block the verification that called it.
+export const completeFirstEmailVerification = async (user: {
+    _id: unknown;
+    did?: string | null;
+    createdByAdminDid?: string | null;
+}): Promise<void> => {
     if (!user.did) {
         return;
     }
@@ -42,4 +75,5 @@ export const completeFirstEmailVerification = async (user: { _id: unknown; did?:
     } catch (error) {
         console.error(`Failed to run auto-verification for user ${user.did}:`, error);
     }
+    await markAdminCreatedAccountClaimed(user);
 };

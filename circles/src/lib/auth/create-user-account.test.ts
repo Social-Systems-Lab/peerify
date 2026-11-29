@@ -58,9 +58,16 @@ describe("createUserAccount", () => {
     });
 
     test('verificationEmail "none": no token, no cooldown, no email; still unverified', async () => {
-        const user = await createUserAccount("Ada Admin-made", "ada-made", "user", "ada@example.test", "temp-pass-123", {
-            verificationEmail: "none",
-        });
+        const user = await createUserAccount(
+            "Ada Admin-made",
+            "ada-made",
+            "user",
+            "ada@example.test",
+            "temp-pass-123",
+            {
+                verificationEmail: "none",
+            },
+        );
 
         const doc = storedUser("ada-made")!;
         expect(doc.emailVerificationToken).toBeNull();

@@ -35,6 +35,12 @@ import {
 import { buildUnverifiedUserUpdate, buildVerifiedUserSet } from "@/lib/auth/verification";
 import { activateUserAccount } from "@/lib/data/account-lifecycle";
 import { maskEmail } from "@/lib/utils/mask-email";
+import { requireSuperAdmin } from "@/lib/auth/require-superadmin";
+import {
+    createAccountAsSuperadmin,
+    type AdminCreateAccountInput,
+    type AdminCreateAccountResult,
+} from "@/lib/data/admin-create-account";
 
 // Get all circles of a specific type
 export async function getEntitiesByType(type: "circle" | "user" | "project") {
@@ -80,6 +86,9 @@ export async function getEntitiesByType(type: "circle" | "user" | "project") {
                     foundingMemberGrantedAt: 1,
                     verifiedAt: 1,
                     verifiedBy: 1,
+                    // Superadmin "Create account": when, and whether the owner has claimed it.
+                    createdByAdminAt: 1,
+                    claimedAt: 1,
                 },
             },
         ).toArray();
@@ -1454,5 +1463,27 @@ export async function revokeFoundingMember(userId: string) {
     } catch (error) {
         console.error("Error revoking founding member:", error);
         return { success: false, message: error instanceof Error ? error.message : "Failed to revoke founding member" };
+    }
+}
+
+// Superadmin "Create account" (Users tab): no email, no login as the new account, unverified until the
+// owner verifies at handover. See src/lib/data/admin-create-account.ts.
+export async function createAccountAsAdminAction(input: AdminCreateAccountInput): Promise<AdminCreateAccountResult> {
+    let adminDid: string;
+    try {
+        adminDid = await requireSuperAdmin();
+    } catch {
+        return { success: false, message: "Unauthorized" };
+    }
+
+    try {
+        const result = await createAccountAsSuperadmin(adminDid, input);
+        if (result.success) {
+            revalidatePath("/admin");
+        }
+        return result;
+    } catch (error) {
+        console.error("[admin-create] failed:", error instanceof Error ? error.message : "unknown error");
+        return { success: false, message: "Could not create the account. Check the server log." };
     }
 }

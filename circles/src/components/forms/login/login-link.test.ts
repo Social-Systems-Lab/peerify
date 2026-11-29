@@ -135,6 +135,18 @@ describe("requestLoginLinkAction limits", () => {
         expect(circles.docs[1].emailVerificationSendCount24h).toBe(1);
     });
 
+    test("an admin-made account (no token, no cooldown) gets its verification email at once: the handover", async () => {
+        Object.assign(circles.docs[1], {
+            emailVerificationToken: null,
+            emailVerificationTokenExpiry: null,
+            createdByAdminDid: "did-admin",
+        });
+        expect(await requestLoginLinkAction("bot-victim@example.test")).toEqual({ success: true, message: GENERIC });
+        expect(postmark.sent).toHaveLength(1);
+        expect(String(postmark.sent[0].templateModel.actionUrl)).toContain("/verify-email?token=");
+        expect(typeof circles.docs[1].emailVerificationToken).toBe("string");
+    });
+
     test("for an unverified account the verification resend limits apply, not the login-link ones", async () => {
         // Inside the verification cooldown (60 s): nothing is sent, same response.
         circles.docs[1].emailVerificationLastSentAt = secondsAgo(10);

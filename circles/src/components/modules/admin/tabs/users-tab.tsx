@@ -42,6 +42,7 @@ import { Copy } from "lucide-react"; // Import Copy icon
 import { useSetAtom } from "jotai";
 import { contentPreviewAtom } from "@/lib/data/atoms";
 import { getUserByDidAction } from "../actions";
+import { CreateAccountDialog } from "../create-account-dialog";
 
 // isVerified (member verification) and isEmailVerified (the signup email link was clicked) are
 // separate: an admin verifying an account doesn't confirm its email, and login links / password
@@ -312,10 +313,13 @@ export default function UsersTab() {
                         <option value="email_unconfirmed">Email not confirmed</option>
                     </select>
                 </div>
-                <Button variant="outline" size="sm" onClick={fetchUsers} disabled={loading}>
-                    {loading ? <RefreshCw className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
-                    <span className="ml-2">Refresh</span>
-                </Button>
+                <div className="flex items-center gap-2">
+                    <CreateAccountDialog onCreated={fetchUsers} />
+                    <Button variant="outline" size="sm" onClick={fetchUsers} disabled={loading}>
+                        {loading ? <RefreshCw className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
+                        <span className="ml-2">Refresh</span>
+                    </Button>
+                </div>
             </div>
 
             {loading ? (
@@ -401,6 +405,18 @@ export default function UsersTab() {
                                                     ))}
                                                 {user.manualMember && (
                                                     <span className="rounded-full bg-teal-100 px-2 py-1 text-xs text-teal-800">Manual</span>
+                                                )}
+                                                {(user as any).createdByAdminAt && (
+                                                    <span
+                                                        className="rounded-full bg-sky-100 px-2 py-1 text-xs text-sky-800"
+                                                        title={`Created ${new Date((user as any).createdByAdminAt).toLocaleDateString()}${
+                                                            (user as any).claimedAt
+                                                                ? `, claimed ${new Date((user as any).claimedAt).toLocaleDateString()}`
+                                                                : ", not claimed yet"
+                                                        }`}
+                                                    >
+                                                        {(user as any).claimedAt ? "Created by admin · claimed" : "Created by admin"}
+                                                    </span>
                                                 )}
                                                 {(user as any).isFoundingMember && (
                                                     <span className="rounded-full bg-amber-100 px-2 py-1 text-xs text-amber-800">
