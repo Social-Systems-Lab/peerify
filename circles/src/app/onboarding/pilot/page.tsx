@@ -3,7 +3,7 @@ import { getAuthenticatedUserDid } from "@/lib/auth/auth";
 import { getUserPrivate } from "@/lib/data/user";
 import { getAutoProvisionedArtistCircle, getPilotArtistCircleReadiness } from "@/lib/data/circle";
 import { getTracksByCircleId } from "@/lib/data/track";
-import { isPilotPersonalPhaseComplete } from "@/lib/verification-readiness";
+import { getPilotGuidelinesMode, getPilotOnboardingInitialStep } from "@/lib/verification-readiness";
 import { PilotOnboardingFlow } from "@/components/onboarding/pilot/pilot-onboarding-flow";
 
 // Entry point for the guided, card-based onboarding sequence — originally shown immediately
@@ -43,7 +43,10 @@ export default async function PilotOnboardingPage() {
     // setup") just links to this same plain /onboarding/pilot URL, so they all get this same
     // server-computed jump decision automatically; there is no separate per-entry-point logic
     // to keep in sync.
-    const initialStep = artistCircle && isPilotPersonalPhaseComplete(personalCircle) ? "artist-solo-band" : "photo";
+    // An account a superadmin made: until the owner claims it, the guidelines step is theirs, not the
+    // team's; once claimed, the owner agrees before anything else (getPilotOnboardingInitialStep).
+    const initialStep = getPilotOnboardingInitialStep(personalCircle, Boolean(artistCircle));
+    const guidelinesMode = getPilotGuidelinesMode(personalCircle);
 
     return (
         <PilotOnboardingFlow
@@ -52,6 +55,7 @@ export default async function PilotOnboardingPage() {
             initialArtistReadiness={artistReadiness}
             initialArtistTracks={artistTracks}
             initialStep={initialStep}
+            guidelinesMode={guidelinesMode}
         />
     );
 }

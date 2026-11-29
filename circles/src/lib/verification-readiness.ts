@@ -6,7 +6,11 @@ import {
     PEERIFY_DEFAULT_PROFILE_AVATAR_URL,
     PEERIFY_DEFAULT_VENUE_AVATAR_URL,
 } from "@/lib/peerify/artist-profile";
-import { isCommunityGuidelinesCompleted } from "@/lib/community-guidelines";
+import {
+    isAwaitingOwnerGuidelinesAgreement,
+    isCommunityGuidelinesCompleted,
+    type AdminCreatedAccountMarkers,
+} from "@/lib/community-guidelines";
 
 export type VerificationReadinessItem = {
     key: "picture" | "coverImage" | "aboutText" | "location" | "guidelines";
@@ -75,6 +79,40 @@ export const isPilotPersonalPhaseComplete = (personalCircle?: Partial<Circle> | 
     hasAboutText(personalCircle) &&
     hasLocationSet(personalCircle) &&
     hasAcceptedGuidelines(personalCircle);
+
+// How /onboarding/pilot handles the Community Guidelines step (Frame 1d):
+// - "agree": the usual step (or "already agreed" once done);
+// - "owner-agrees-later": a superadmin-made account its owner hasn't claimed yet. The team building
+//   the profile sees a note and Save and continue; the server refuses their agreement anyway
+//   (acceptCodeOfConductAction);
+// - "owner-agrees-first": that account after the owner claimed it, not agreed yet. The flow opens on
+//   the guidelines, before anything else.
+export type PilotGuidelinesMode = "agree" | "owner-agrees-later" | "owner-agrees-first";
+
+type PilotPersonalCircle = Partial<Circle> & AdminCreatedAccountMarkers;
+
+export const getPilotGuidelinesMode = (personalCircle?: PilotPersonalCircle | null): PilotGuidelinesMode => {
+    if (hasAcceptedGuidelines(personalCircle)) return "agree";
+    if (isAwaitingOwnerGuidelinesAgreement(personalCircle)) return "owner-agrees-later";
+    if (personalCircle?.createdByAdminDid) return "owner-agrees-first";
+    return "agree";
+};
+
+// The frame /onboarding/pilot opens on. Guidelines first for an owner who hasn't agreed yet; otherwise
+// the artist phase once the personal phase is done (for an unclaimed account the guidelines are the
+// owner's, so the team's personal phase is done without them), else Frame 1a.
+export const getPilotOnboardingInitialStep = (
+    personalCircle: PilotPersonalCircle | null | undefined,
+    hasArtistCircle: boolean,
+): "photo" | "guidelines" | "artist-solo-band" => {
+    const mode = getPilotGuidelinesMode(personalCircle);
+    if (mode === "owner-agrees-first") return "guidelines";
+    const personalDone =
+        mode === "owner-agrees-later"
+            ? hasCustomPicture(personalCircle) && hasAboutText(personalCircle) && hasLocationSet(personalCircle)
+            : isPilotPersonalPhaseComplete(personalCircle);
+    return hasArtistCircle && personalDone ? "artist-solo-band" : "photo";
+};
 
 export const getVerificationReadiness = (circle?: Partial<Circle> | null): VerificationReadiness => {
     const isUserProfile = circle?.circleType === "user";

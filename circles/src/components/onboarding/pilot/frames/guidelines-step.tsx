@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { CheckCircle2, Loader2 } from "lucide-react";
+import { CheckCircle2, Info, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
@@ -22,10 +22,13 @@ type GuidelinesStepProps = {
     // button, or any of the "Complete profile"/"Continue setup" entry points) never re-requires
     // scrolling through and re-checking something already agreed to.
     alreadyAccepted?: boolean;
+    // A superadmin-made account its owner hasn't claimed yet: the team building the profile can't
+    // agree for the owner (the server refuses it too), so this shows a note and Save and continue.
+    ownerAgreesLater?: boolean;
     onAccepted: () => void;
 };
 
-export function GuidelinesStep({ alreadyAccepted, onAccepted }: GuidelinesStepProps) {
+export function GuidelinesStep({ alreadyAccepted, ownerAgreesLater, onAccepted }: GuidelinesStepProps) {
     const { toast } = useToast();
     const [agreed, setAgreed] = useState(false);
     const [isSaving, setIsSaving] = useState(false);
@@ -71,6 +74,27 @@ export function GuidelinesStep({ alreadyAccepted, onAccepted }: GuidelinesStepPr
             setIsSaving(false);
         }
     };
+
+    if (ownerAgreesLater && !alreadyAccepted) {
+        return (
+            <div className="space-y-6">
+                <div className="flex items-start gap-3 rounded-lg border border-sky-200 bg-sky-50 p-4 text-sky-950">
+                    <Info className="mt-0.5 h-5 w-5 shrink-0 text-sky-600" />
+                    <div className="space-y-2 text-sm">
+                        <p className="font-medium">The owner will agree to the Community Guidelines at their first login.</p>
+                        <p>
+                            When they log in for the first time, after confirming their email address, Peerify asks
+                            them to read and agree before anything else. Until they do, the profile can&apos;t be
+                            published.
+                        </p>
+                    </div>
+                </div>
+                <Button type="button" className="w-full" onClick={onAccepted}>
+                    Save and continue
+                </Button>
+            </div>
+        );
+    }
 
     if (alreadyAccepted) {
         return (

@@ -112,3 +112,16 @@ export const isCommunityGuidelinesCompleted = (
 ): boolean => {
     return hasAcceptedAllCommunityGuidelines(input);
 };
+
+// An account a superadmin made (Admin → Users → Create account) that its owner hasn't claimed yet
+// (claimedAt is set at the owner's first email verification, first-email-verification.ts). The team
+// building its profile must not agree to the Community Guidelines on the owner's behalf: the owner
+// agrees at their first login, and until then publishing stays blocked (the publish bar checks the
+// creator's agreement).
+export type AdminCreatedAccountMarkers = {
+    createdByAdminDid?: unknown;
+    claimedAt?: unknown;
+};
+
+export const isAwaitingOwnerGuidelinesAgreement = (user?: AdminCreatedAccountMarkers | null): boolean =>
+    Boolean(user?.createdByAdminDid) && !user?.claimedAt;

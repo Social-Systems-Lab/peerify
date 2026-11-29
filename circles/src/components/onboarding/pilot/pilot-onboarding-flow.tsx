@@ -6,7 +6,11 @@ import { useAtom } from "jotai";
 import { userAtom, PILOT_ONBOARDING_COMPLETED_STORAGE_KEY } from "@/lib/data/atoms";
 import { getUserPrivateAction } from "@/components/modules/home/actions";
 import { Circle, Media, Track, UserPrivate } from "@/models/models";
-import { hasAcceptedGuidelines, type VerificationReadiness } from "@/lib/verification-readiness";
+import {
+    hasAcceptedGuidelines,
+    type PilotGuidelinesMode,
+    type VerificationReadiness,
+} from "@/lib/verification-readiness";
 import {
     getIdentityTypeForActFormat,
     getPeerifyActFormat,
@@ -97,7 +101,11 @@ type PilotOnboardingFlowProps = {
     // "artist-solo-band" (Frame A2) when page.tsx has determined the shared Personal profile
     // phase is already fully complete and an artist phase is still ahead. See page.tsx for the
     // exact readiness check; this component just trusts whatever it's given.
-    initialStep?: "photo" | "artist-solo-band";
+    // "guidelines" opens on Frame 1d first: a superadmin-made account whose owner has claimed it but
+    // not agreed yet (getPilotOnboardingInitialStep).
+    initialStep?: "photo" | "guidelines" | "artist-solo-band";
+    // How Frame 1d behaves; see PilotGuidelinesMode (verification-readiness.ts).
+    guidelinesMode?: PilotGuidelinesMode;
 };
 
 const getInitialArtistActFormat = (circle: Circle | null): PeerifyActFormat => getPeerifyActFormat(circle) ?? "solo";
@@ -108,6 +116,7 @@ export function PilotOnboardingFlow({
     initialArtistReadiness,
     initialArtistTracks,
     initialStep,
+    guidelinesMode = "agree",
 }: PilotOnboardingFlowProps) {
     const router = useRouter();
     const [, setUser] = useAtom(userAtom);
@@ -272,17 +281,27 @@ export function PilotOnboardingFlow({
     }
 
     if (step === "guidelines") {
+        // The owner of a superadmin-made account, at their first login: the guidelines come before
+        // anything else, so no step counter and no Back into frames the team filled in.
+        const ownerFirst = guidelinesMode === "owner-agrees-first";
         return (
             <OnboardingCardShell
-                title="Community Guidelines"
-                subtitle="A quick read — this is what keeps Peerify feeling like a community, not a marketplace."
-                stepLabel={stepLabel}
-                progress={progress}
+                title={ownerFirst ? "Before you start: Community Guidelines" : "Community Guidelines"}
+                subtitle={
+                    ownerFirst
+                        ? "Your profile was set up for you. Please read and agree to the Community Guidelines before anything else."
+                        : guidelinesMode === "owner-agrees-later"
+                          ? "The account owner agrees to these themselves."
+                          : "A quick read — this is what keeps Peerify feeling like a community, not a marketplace."
+                }
+                stepLabel={ownerFirst ? undefined : stepLabel}
+                progress={ownerFirst ? undefined : progress}
                 onBack={goBack}
-                canGoBack={canGoBack}
+                canGoBack={canGoBack && !ownerFirst}
             >
                 <GuidelinesStep
                     alreadyAccepted={hasAcceptedGuidelines(personalCircle)}
+                    ownerAgreesLater={guidelinesMode === "owner-agrees-later"}
                     onAccepted={() => advanceStep("explainer")}
                 />
             </OnboardingCardShell>
