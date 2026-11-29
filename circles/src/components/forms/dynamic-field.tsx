@@ -1060,7 +1060,13 @@ export const DynamicLocationField: React.FC<RenderFieldProps> = ({ field, formFi
         <FormItem>
             <FormLabel>{getUserOrCircleInfo(field.label, isUser)}</FormLabel>
             <FormControl>
-                <LocationPicker value={formField.value} onChange={formField.onChange} profileLocation />
+                {/* A personal profile is never on the Explore map, so its checkbox wording says so (F7). */}
+                <LocationPicker
+                    value={formField.value}
+                    onChange={formField.onChange}
+                    profileLocation
+                    audience={isUser ? "personal" : "default"}
+                />
             </FormControl>
             {field.description && <FormDescription>{getUserOrCircleInfo(field.description, isUser)}</FormDescription>}
             <FormMessage />
