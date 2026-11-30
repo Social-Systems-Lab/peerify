@@ -1,0 +1,69 @@
+import type { Circle, Location } from "@/models/models";
+import { getPeerifyMetadata, PEERIFY_ARTIST_IDENTITY_TYPES } from "@/lib/peerify/artist-profile";
+
+// Artist map spots (Tim, 2026-11-30). An artist, band, DJ or producer profile picks a public spot for
+// its map pin (a neighbourhood, a venue they play, a landmark). The public sees the pin exactly where
+// it was put, with the city name but never the street.
+//
+// - location.publicSpotAt marks a spot picked with the artist picker. Only that picker sets it, so a
+//   location saved under the old wording never becomes an exact public pin by itself: without the
+//   marker, precision 4 keeps the ~5 km grid pin and precision 0-3 keeps no pin (capLocationToPrecision).
+// - An artist who ticked "Show my exact location publicly" before this (exactConfirmedAt) keeps the
+//   exact pin, with the street now hidden (Tim's decision 1).
+// - Venues and personal profiles are unchanged; the marker is stripped on save for them.
+// - Offer pins keep their own rules (getOfferPinLocation, Tim's decision 4); artist circles aren't on
+//   the offer map. Since the same day no offer pin shows a street, except a venue's with a public address.
+
+// Managed artist identities: artist, band, DJ, producer. Not venues, not personal profiles.
+export const usesArtistMapSpot = (circle?: Pick<Partial<Circle>, "circleType" | "metadata"> | null): boolean => {
+    if (!circle || circle.circleType === "user") return false;
+    const peerify = getPeerifyMetadata(circle as Partial<Circle>);
+    return (
+        peerify.managedIdentity === true &&
+        (PEERIFY_ARTIST_IDENTITY_TYPES as readonly string[]).includes(String(peerify.identityType ?? ""))
+    );
+};
+
+const hasValidLngLat = (location: Partial<Location> | null | undefined): boolean => {
+    const lngLat = location?.lngLat;
+    return Boolean(lngLat && Number.isFinite(lngLat.lng) && Number.isFinite(lngLat.lat));
+};
+
+const isValidDate = (value: unknown): boolean => {
+    if (value === undefined || value === null || value === "") return false;
+    const date = value instanceof Date ? value : new Date(value as string);
+    return !Number.isNaN(date.getTime());
+};
+
+// A stored artist location that the public sees as an exact pin: a picked spot, or an exact location
+// the owner confirmed under the old checkbox. Callers check usesArtistMapSpot first.
+export const hasPublicArtistSpot = (location: Location | undefined): boolean =>
+    !!location &&
+    location.precision === 4 &&
+    hasValidLngLat(location) &&
+    (isValidDate(location.publicSpotAt) || isValidDate(location.exactConfirmedAt));
+
+// What the public sees of an artist's spot: the exact pin, the city/region/country, never the street.
+// Precision 2 so labels stop at the city. Callers must not redact the result again (city level would
+// then drop the pin), the same as toUnconfirmedExactPublicLocation in lib/utils.ts.
+export const toPublicArtistSpotLocation = (location: Location): Location => {
+    const { street: _street, exactConfirmedAt: _confirmed, publicSpotAt: _spot, ...rest } = location;
+    return { ...rest, precision: 2, lngLat: { lng: location.lngLat!.lng, lat: location.lngLat!.lat } };
+};
+
+// Server side, on every circle write (updateCircle, createCircle). Keeps publicSpotAt only on an
+// artist identity's location with a valid date and coordinates, and stores such a spot at precision 4.
+// Anything else loses the marker. Returns the same reference when nothing changes.
+export const normalizeArtistSpotMarker = <T extends Partial<Location> | null | undefined>(
+    location: T,
+    circle: Pick<Partial<Circle>, "circleType" | "metadata">,
+): T => {
+    if (!location || typeof location !== "object" || !("publicSpotAt" in location)) return location;
+    const { publicSpotAt, ...rest } = location as Partial<Location>;
+    if (usesArtistMapSpot(circle) && isValidDate(publicSpotAt) && hasValidLngLat(location)) {
+        const date = publicSpotAt instanceof Date ? publicSpotAt : new Date(publicSpotAt as unknown as string);
+        if (location.precision === 4 && publicSpotAt instanceof Date) return location;
+        return { ...rest, precision: 4, publicSpotAt: date } as T;
+    }
+    return rest as T;
+};

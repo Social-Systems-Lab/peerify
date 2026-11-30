@@ -126,6 +126,21 @@ for (const visibility of ["private", "city_area", undefined]) {
 assert.deepEqual(getOfferPinLocation(circleOf("venue", "circle", true, "public"))?.lngLat, EXACT);
 assert.equal(getOfferPinLocation(circleOf("venue", "circle", true, "public"))?.street, STREET);
 
+// Since 2026-11-30 only a venue with a public address shows its street on an offer pin. Any other
+// confirmed-exact pin (a personal profile, an artist, a plain circle) keeps the exact pin and the
+// city, with no street and no opt-in timestamp.
+for (const [label, circle] of [
+    ["personal profile", circleOf(undefined, "user", true)],
+    ["artist", circleOf("artist", "circle", true)],
+    ["plain circle", circleOf(undefined, "circle", true)],
+] as const) {
+    const pin = getOfferPinLocation(circle);
+    assert.deepEqual(pin?.lngLat, EXACT, `${label}, confirmed exact: exact offer pin`);
+    assert.equal(pin?.street, undefined, `${label}, confirmed exact: no street on the offer pin`);
+    assert.equal(pin?.city, "Amsterdam", `${label}, confirmed exact: the city on the offer pin`);
+    assert.equal(pin?.exactConfirmedAt, undefined, `${label}, confirmed exact: no opt-in timestamp`);
+}
+
 // No coordinates: still no street (it used to come back unchanged).
 const streetOnly = {
     ...circleOf(undefined, "user", false),

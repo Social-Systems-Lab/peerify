@@ -88,6 +88,11 @@ export const locationSchema = z.object({
     // precision-4 location is shown publicly at city level with a coarse pin (lib/utils.ts,
     // hasConfirmedExactLocation).
     exactConfirmedAt: z.coerce.date().optional(),
+    // Artist, band, DJ and producer profiles only (2026-11-30): set when the owner picks the public
+    // spot for their map pin with the artist picker. The public then sees the pin exactly there,
+    // with the city but never the street (lib/artist-map-spot.ts). Stripped on save for any other
+    // circle (updateCircle/createCircle).
+    publicSpotAt: z.coerce.date().optional(),
 });
 
 export type Location = z.infer<typeof locationSchema>;

@@ -72,9 +72,11 @@ describe("the Explore map for an anonymous visitor", () => {
         expect(Math.abs(pin!.lng - SPOT.lng)).toBeLessThanOrEqual(0.025);
     });
 
-    test("ticked artist: the street and the exact spot", async () => {
+    // Since 2026-11-30 (artist map spots, lib/artist-map-spot.ts) an artist never shows the street:
+    // a location ticked under the old checkbox keeps its exact pin, with the street hidden.
+    test("ticked artist: the exact spot, but not the street", async () => {
         const circle = (await getSwipeCircles()).find((c) => c.handle === "ticked")!;
-        expect(circle.location?.street).toBe("Hornsgatan");
+        expect(circle.location?.street).toBeUndefined();
         expect(circle.location?.lngLat).toEqual(SPOT);
     });
 

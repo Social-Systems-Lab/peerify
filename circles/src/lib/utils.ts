@@ -5,6 +5,7 @@ import { type ClassValue, clsx } from "clsx";
 import { twMerge } from "tailwind-merge";
 import { getModuleFeatures, features } from "./data/constants";
 import { isPeerifyVenueIdentity, getPeerifyVenueProfile } from "./peerify/artist-profile";
+import { hasPublicArtistSpot, toPublicArtistSpotLocation, usesArtistMapSpot } from "./artist-map-spot";
 
 export function cn(...inputs: ClassValue[]) {
     return twMerge(clsx(inputs));
@@ -235,9 +236,11 @@ export function applyOfferPinOffset(
 }
 
 // Offers map pins (lib/data/circle.ts) — see the comment above its caller there. The same for
-// every viewer: the real pin and street only when the owner confirmed "exact" and, for a venue,
-// its addressVisibility is "public" (the same ceiling redactCircleLocationForViewer applies to the
-// venue's profile pin); otherwise city level at most, with the pin moved by the circle's stored
+// every viewer: the real pin only when the owner confirmed "exact" and, for a venue, its
+// addressVisibility is "public" (the same ceiling redactCircleLocationForViewer applies to the
+// venue's profile pin). The street goes out only for such a venue (2026-11-30, Tim): any other
+// confirmed-exact pin, a personal profile's for example, shows the city with no street. Otherwise
+// city level at most, with the pin moved by the circle's stored
 // offerPinOffset. A circle without a valid offset yet (before the backfill, or if writing it
 // failed) falls back to the public ~5 km grid, never to the real point. The street is never kept
 // on that path, with or without a pin.
@@ -251,10 +254,14 @@ export function getOfferPinLocation(
     }
     const isVenue = circle.metadata?.peerify?.identityType === "venue";
     const venueAddressPublic = getPeerifyVenueProfile(circle).addressVisibility === "public";
-    if (hasConfirmedExactLocation(location) && (!isVenue || venueAddressPublic)) {
-        return location;
+    const { street: _street, exactConfirmedAt: _confirmed, publicSpotAt: _spot, ...rest } = location;
+    if (hasConfirmedExactLocation(location) && isVenue && venueAddressPublic) {
+        const { publicSpotAt: _venueSpot, ...venueLocation } = location;
+        return venueLocation;
     }
-    const { street: _street, exactConfirmedAt: _confirmed, ...rest } = location;
+    if (hasConfirmedExactLocation(location) && !isVenue) {
+        return { ...rest, precision: 2 };
+    }
     const precision = Math.min(location.precision ?? 2, 2);
     const lngLat = location.lngLat;
     if (!lngLat) {
@@ -273,6 +280,12 @@ export function getOfferPinLocation(
 // Pure: returns a new Location object (or the same reference when nothing changes), never
 // mutates its input. Strips fields above the location's own declared precision.
 function capLocationToPrecision(location: Location): Location {
+    // The artist spot marker only means something in redactCircleLocationForViewer, which knows the
+    // circle is an artist (lib/artist-map-spot.ts). Here it never goes out and changes nothing.
+    if ("publicSpotAt" in location) {
+        const { publicSpotAt: _spot, ...rest } = location;
+        return capLocationToPrecision(rest);
+    }
     if (location.precision === 4 && !hasConfirmedExactLocation(location)) {
         return toUnconfirmedExactPublicLocation(location);
     }
@@ -367,7 +380,7 @@ export function filterLocations<T extends { location?: Location }>(
 // system entirely — see getOfferPinLocation's own comment for why). Non-venue circles behave
 // exactly like plain redactLocationForViewer.
 export function redactCircleLocationForViewer(
-    circle: Pick<Circle, "location" | "did" | "metadata">,
+    circle: Pick<Circle, "location" | "did" | "metadata"> & Partial<Pick<Circle, "circleType">>,
     viewer: LocationViewerContext,
 ): Location | undefined {
     if (!circle.location) {
@@ -375,6 +388,12 @@ export function redactCircleLocationForViewer(
     }
     if (viewerBypassesLocationRedaction(circle.did, viewer)) {
         return circle.location;
+    }
+    // Artist, band, DJ and producer profiles (2026-11-30): a picked spot, or an exact location
+    // confirmed under the old checkbox, is shown as an exact pin with the city but never the street.
+    // Anything else falls through to the usual rule (grid pin at precision 4, no pin below).
+    if (usesArtistMapSpot(circle) && hasPublicArtistSpot(circle.location)) {
+        return toPublicArtistSpotLocation(circle.location);
     }
     if (!isPeerifyVenueIdentity(circle) || getPeerifyVenueProfile(circle).addressVisibility === "public") {
         return capLocationToPrecision(circle.location);

@@ -51,6 +51,7 @@ import {
 } from "@/lib/verification-readiness";
 import { buildVerifiedUserSet } from "@/lib/auth/verification";
 import { isCommunityGuidelinesCompleted } from "@/lib/community-guidelines";
+import { normalizeArtistSpotMarker } from "@/lib/artist-map-spot";
 
 // Reaches anonymous viewers (e.g. the circle layout ships the whole document to the client), so
 // private fields — email, officialEmail, bookmarkedCircles, pinnedCircles, hiddenCancelledEventIds
@@ -751,6 +752,13 @@ export const createCircle = async (circle: Circle, authenticatedUserDid: string)
     circle.userGroups = defaultUserGroups;
     // Only ever set by ensureOfferPinOffset.
     delete circle.offerPinOffset;
+    // The artist map spot marker is kept only on an artist identity's location (lib/artist-map-spot.ts).
+    if (circle.location) {
+        circle.location = normalizeArtistSpotMarker(circle.location, {
+            circleType: circle.circleType ?? "circle",
+            metadata: circle.metadata,
+        });
+    }
 
     // Set default enabled modules based on circle type
     let defaultModules = getDefaultModules(circle.circleType ?? "circle");
@@ -1023,6 +1031,13 @@ export const updateCircle = async (circle: Partial<Circle>, authenticatedUserDid
     delete circleWithoutId.email; // Email should likely be updated via a separate, dedicated process if needed
     delete circleWithoutId.circleType; // CircleType should not change after creation
     delete circleWithoutId.offerPinOffset; // Set once by ensureOfferPinOffset, never changed
+    // The artist map spot marker is kept only on an artist identity's location (lib/artist-map-spot.ts).
+    if (circleWithoutId.location) {
+        circleWithoutId.location = normalizeArtistSpotMarker(circleWithoutId.location, {
+            circleType: existingCircle.circleType,
+            metadata: circleWithoutId.metadata ?? existingCircle.metadata,
+        });
+    }
 
     // Check for handle conflict if handle is being updated
     if (circleWithoutId.handle && circleWithoutId.handle !== existingCircle.handle) {
