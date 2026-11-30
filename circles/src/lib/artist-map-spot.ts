@@ -108,3 +108,38 @@ export const getArtistSpotNotice = (
     }
     return { kind: "off-map", text: ARTIST_SPOT_NOTICE_OFF_MAP };
 };
+
+// Warning when an artist's picked spot is very close to the person's own personal-profile location
+// (Tim, 2026-11-30: 250 m). A soft warning: it never blocks saving. Only the picker's own personal
+// location is compared, never another admin's or member's, so nobody can probe where someone else
+// lives by moving the pin around.
+export const ARTIST_SPOT_NEAR_PERSONAL_METERS = 250;
+export const ARTIST_SPOT_NEAR_PERSONAL_WARNING =
+    "This spot is very close to the location on your personal profile, and fans will see the pin exactly here. If it's your home, please pick a different spot, such as your neighbourhood, a venue you play or a landmark.";
+
+const EARTH_RADIUS_METERS = 6_371_000;
+
+// Great-circle distance in metres (haversine).
+export const distanceMeters = (a: { lng: number; lat: number }, b: { lng: number; lat: number }): number => {
+    const toRad = (deg: number) => (deg * Math.PI) / 180;
+    const dLat = toRad(b.lat - a.lat);
+    const dLng = toRad(b.lng - a.lng);
+    const h = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * Math.sin(dLng / 2) ** 2;
+    return 2 * EARTH_RADIUS_METERS * Math.asin(Math.min(1, Math.sqrt(h)));
+};
+
+const isLngLat = (value: unknown): value is { lng: number; lat: number } => {
+    const v = value as { lng?: unknown; lat?: unknown } | null | undefined;
+    return (
+        typeof v?.lng === "number" &&
+        typeof v.lat === "number" &&
+        Number.isFinite(v.lng) &&
+        Number.isFinite(v.lat) &&
+        Math.abs(v.lng) <= 180 &&
+        Math.abs(v.lat) <= 90
+    );
+};
+
+// True when both points are valid and at most ARTIST_SPOT_NEAR_PERSONAL_METERS apart.
+export const isSpotNearPersonalLocation = (spot: unknown, personal: unknown): boolean =>
+    isLngLat(spot) && isLngLat(personal) && distanceMeters(spot, personal) <= ARTIST_SPOT_NEAR_PERSONAL_METERS;

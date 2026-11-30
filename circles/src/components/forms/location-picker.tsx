@@ -20,7 +20,8 @@ import {
     getExactLocationCopy,
     type ProfileLocationAudience,
 } from "@/lib/profile-location-copy";
-import { toPickedArtistSpot } from "@/lib/artist-map-spot";
+import { ARTIST_SPOT_NEAR_PERSONAL_WARNING, toPickedArtistSpot } from "@/lib/artist-map-spot";
+import { checkArtistSpotNearPersonalLocationAction } from "./artist-spot-actions";
 
 export const precisionLevels = [
     { name: "Country", icon: Globe, zoom: 3 },
@@ -63,6 +64,20 @@ const LocationPicker: React.FC<LocationPickerProps> = ({
     // usually home). Only a pick changes the value (toPickedArtistSpot): an old location shown here is
     // left exactly as stored until the owner picks a spot, so it keeps its grid pin or no pin.
     const artistSpot = profileLocation && audience === "artist-spot";
+    // Artist spot only: the picked spot is within 250 m of the person's own personal-profile location
+    // (checkArtistSpotNearPersonalLocationAction). A warning; saving doesn't depend on it. The counter
+    // drops answers to older picks that arrive late.
+    const [spotNearPersonal, setSpotNearPersonal] = useState(false);
+    const nearCheckRef = useRef(0);
+    const checkSpotNearPersonal = (lngLat: LngLat) => {
+        const check = ++nearCheckRef.current;
+        setSpotNearPersonal(false);
+        checkArtistSpotNearPersonalLocationAction({ lng: lngLat.lng, lat: lngLat.lat })
+            .then((result) => {
+                if (check === nearCheckRef.current) setSpotNearPersonal(result?.near === true);
+            })
+            .catch(() => undefined);
+    };
     const map = useRef<mapboxgl.Map | null>(null);
     const mapContainer = useRef<HTMLDivElement | null>(null);
     const mapMarker = useRef<mapboxgl.Marker | null>(null);
@@ -260,7 +275,12 @@ const LocationPicker: React.FC<LocationPickerProps> = ({
 
             setLocationError(null);
             // After map updates are done, update the location state
-            onChange(artistSpot ? toPickedArtistSpot(newLocation) : withExactOptIn(newLocation));
+            if (artistSpot) {
+                onChange(toPickedArtistSpot(newLocation));
+                checkSpotNearPersonal(lngLat);
+            } else {
+                onChange(withExactOptIn(newLocation));
+            }
             return true;
         } catch (error) {
             console.error("Error updating location:", error);
@@ -458,6 +478,8 @@ const LocationPicker: React.FC<LocationPickerProps> = ({
     }, [value?.lngLat, memoizedDisplayLocation]);
 
     const handleClearLocation = () => {
+        nearCheckRef.current += 1;
+        setSpotNearPersonal(false);
         onChange(artistSpot ? ({ precision } as Location) : withExactOptIn({ precision } as Location));
         setIsLocationConfirmed(false);
         setAutoCompleteValue({ value: "", label: "" });
@@ -551,6 +573,15 @@ const LocationPicker: React.FC<LocationPickerProps> = ({
                 Full: shown once the slider is on Exact. */}
             {artistSpot && (
                 <p className="rounded-md border p-3 text-xs text-foreground">{ARTIST_SPOT_PUBLIC_NOTE}</p>
+            )}
+            {artistSpot && spotNearPersonal && (
+                <p
+                    role="alert"
+                    data-artist-spot-near-personal=""
+                    className="rounded-lg border border-l-4 border-amber-200 border-l-amber-500 bg-amber-50 p-3 text-xs text-amber-950"
+                >
+                    {ARTIST_SPOT_NEAR_PERSONAL_WARNING}
+                </p>
             )}
 
             {profileLocation && !artistSpot && (compact || precision === 4) && (
