@@ -75,3 +75,36 @@ export const toPickedArtistSpot = (location: Location, pickedAt: Date = new Date
     const { exactConfirmedAt: _confirmed, ...rest } = location;
     return { ...rest, precision: 4, publicSpotAt: pickedAt };
 };
+
+// Settings notice for an artist profile whose location isn't a picked public spot yet (2026-11-30):
+// one saved under the old wording, or none at all. Worked out from the location in the form, so it
+// goes away as soon as the owner picks a spot (and comes back if they clear it). No notice once the
+// location is a public spot, including an exact location ticked under the old checkbox.
+// - "draft": the profile isn't published, so nothing is on the public map yet whatever is stored; the
+//   wording says where the pin will be once it is (Tim, 2026-11-30).
+// - "approximate": published, precision 4 with coordinates but no marker; the public sees the ~5 km
+//   grid pin.
+// - "off-map": published, no coordinates or a precision below 4; the public sees no pin.
+export type ArtistSpotNotice = { kind: "draft" | "approximate" | "off-map"; text: string };
+
+export const ARTIST_SPOT_NOTICE_APPROXIMATE =
+    "Your map pin is approximate at the moment: the public sees it within about 5 km of where you put it. Pick a spot where you'd like fans to find you, and save. It will then be shown exactly there, with your town or city but never the street.";
+export const ARTIST_SPOT_NOTICE_OFF_MAP =
+    "Your profile isn't on the public map at the moment. Pick a spot where you'd like fans to find you, and save. It will be shown exactly there, with your town or city but never the street.";
+
+export const ARTIST_SPOT_NOTICE_DRAFT =
+    "Pick a spot where you'd like fans to find you. Once your profile is published, it will be shown exactly there, with your town or city but never the street.";
+
+// published: the circle's publishStatus is "published" (or unset, which counts as published, as in
+// checkPublishedArtistLocation).
+export const getArtistSpotNotice = (
+    location: Partial<Location> | null | undefined,
+    published: boolean,
+): ArtistSpotNotice | null => {
+    if (hasPublicArtistSpot(location as Location | undefined)) return null;
+    if (!published) return { kind: "draft", text: ARTIST_SPOT_NOTICE_DRAFT };
+    if (location?.precision === 4 && hasValidLngLat(location)) {
+        return { kind: "approximate", text: ARTIST_SPOT_NOTICE_APPROXIMATE };
+    }
+    return { kind: "off-map", text: ARTIST_SPOT_NOTICE_OFF_MAP };
+};

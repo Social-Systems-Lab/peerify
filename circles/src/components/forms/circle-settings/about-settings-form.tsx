@@ -71,7 +71,8 @@ import {
     type PeerifyArtistProfile,
     type PeerifyVenueProfile,
 } from "@/lib/peerify/artist-profile";
-import { usesArtistMapSpot } from "@/lib/artist-map-spot";
+import { getArtistSpotNotice, usesArtistMapSpot } from "@/lib/artist-map-spot";
+import { ArtistSpotNoticeBox } from "./artist-spot-notice";
 import { ARTIST_SPOT_HINT } from "@/lib/profile-location-copy";
 import { ABOUT_IMAGE_UPLOAD_MAX_BYTES, ABOUT_IMAGE_UPLOAD_MAX_MB } from "@/lib/image-upload-limits";
 import { getCustomCoverImages } from "@/lib/default-heroes";
@@ -605,6 +606,12 @@ export function AboutSettingsForm({
     const venueBookingEnabled = form.watch("peerifyVenueProfile.bookingEnquiriesEnabled");
     const venueAddressVisibility = form.watch("peerifyVenueProfile.addressVisibility");
     const venueTags = form.watch("peerifyVenueProfile.venueTags");
+    // Artist profiles whose location isn't a picked public spot yet (lib/artist-map-spot.ts). From the
+    // form's value, so it goes away as soon as a spot is picked.
+    const watchedLocation = form.watch("location");
+    const artistSpotNotice = usesArtistMapSpot(circle)
+        ? getArtistSpotNotice(watchedLocation, (circle.publishStatus ?? "published") === "published")
+        : null;
 
     const onSubmit = async (data: AboutSettingsFormValues) => {
         setIsSubmitting(true);
@@ -2258,6 +2265,7 @@ export function AboutSettingsForm({
                             <CardTitle>Location</CardTitle>
                         </CardHeader>
                         <CardContent>
+                            {artistSpotNotice ? <ArtistSpotNoticeBox notice={artistSpotNotice} /> : null}
                             <Controller
                                 name="location"
                                 control={form.control as unknown as Control}
