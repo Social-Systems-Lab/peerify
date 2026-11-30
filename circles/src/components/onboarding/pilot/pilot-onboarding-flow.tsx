@@ -527,7 +527,7 @@ export function PilotOnboardingFlow({
         return (
             <OnboardingCardShell
                 title="Where can fans find you?"
-                subtitle="Once published, your artist profile is on the public map, so fans can find you there. Unless you choose to show your exact location, its pin is placed within about 5 km of the spot you pick."
+                subtitle="Once published, your artist profile is on the public map, so fans can find you there."
                 stepLabel={stepLabel}
                 progress={progress}
                 onBack={goBack}
@@ -537,7 +537,7 @@ export function PilotOnboardingFlow({
                     circleId={String(artistCircle._id)}
                     initialLocation={artistCircle.location}
                     showSearchToggle={false}
-                    audience="map-approximate"
+                    audience="artist-spot"
                     required
                     onContinue={() => advanceStep("artist-genres")}
                 />

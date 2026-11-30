@@ -38,6 +38,7 @@ import { Switch } from "../ui/switch";
 import { WithContext as ReactTags } from "react-tag-input";
 import { getUserOrCircleInfo } from "@/lib/utils/form";
 import LocationPicker from "./location-picker";
+import type { ProfileLocationAudience } from "@/lib/profile-location-copy";
 import { fetchSdgsMatchedToCircle, fetchSkillsMatchedToCircle } from "../onboarding/actions";
 import { ScrollArea } from "../ui/scroll-area";
 import { ItemGridCard } from "../onboarding/item-card";
@@ -52,6 +53,9 @@ type RenderFieldProps = {
     collapse?: boolean;
     readOnly?: boolean;
     isUser?: boolean;
+    // Location fields only: overrides the picker audience worked out from isUser (artist profiles
+    // pass "artist-spot").
+    locationAudience?: ProfileLocationAudience;
 };
 
 export const DynamicTextField: React.FC<RenderFieldProps> = ({ field, formField, collapse, readOnly, isUser }) => (
@@ -1055,17 +1059,24 @@ export const DynamicTagsField: React.FC<RenderFieldProps> = ({ field, formField,
     );
 };
 
-export const DynamicLocationField: React.FC<RenderFieldProps> = ({ field, formField, readOnly, isUser }) => {
+export const DynamicLocationField: React.FC<RenderFieldProps> = ({
+    field,
+    formField,
+    readOnly,
+    isUser,
+    locationAudience,
+}) => {
     return (
         <FormItem>
             <FormLabel>{getUserOrCircleInfo(field.label, isUser)}</FormLabel>
             <FormControl>
-                {/* A personal profile is never on the Explore map, so its checkbox wording says so (F7). */}
+                {/* A personal profile is never on the Explore map, so its checkbox wording says so (F7).
+                    Artist profiles pick a public spot instead (locationAudience "artist-spot"). */}
                 <LocationPicker
                     value={formField.value}
                     onChange={formField.onChange}
                     profileLocation
-                    audience={isUser ? "personal" : "default"}
+                    audience={locationAudience ?? (isUser ? "personal" : "default")}
                 />
             </FormControl>
             {field.description && <FormDescription>{getUserOrCircleInfo(field.description, isUser)}</FormDescription>}

@@ -15,10 +15,12 @@ import { AutoComplete, Option } from "@/components/ui/autocomplete";
 import { LOG_LEVEL_TRACE, logLevel } from "@/lib/data/constants";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
+    ARTIST_SPOT_PUBLIC_NOTE,
     getCompactProfilePrecision,
     getExactLocationCopy,
     type ProfileLocationAudience,
 } from "@/lib/profile-location-copy";
+import { toPickedArtistSpot } from "@/lib/artist-map-spot";
 
 export const precisionLevels = [
     { name: "Country", icon: Globe, zoom: 3 },
@@ -54,8 +56,13 @@ const LocationPicker: React.FC<LocationPickerProps> = ({
     profileLocation = false,
     audience = "default",
 }) => {
-    // Compact artist/band onboarding: unticked is precision 4 without the opt-in (approximate public pin).
+    // Compact circle wizard: unticked is precision 4 without the opt-in (approximate public pin).
     const approximatePin = profileLocation && compact && audience === "map-approximate";
+    // Artist, band, DJ and producer profiles (2026-11-30): the owner picks a public spot, shown exactly
+    // with the city and never the street. No checkbox, no slider, no "Use Current Location" (that is
+    // usually home). Only a pick changes the value (toPickedArtistSpot): an old location shown here is
+    // left exactly as stored until the owner picks a spot, so it keeps its grid pin or no pin.
+    const artistSpot = profileLocation && audience === "artist-spot";
     const map = useRef<mapboxgl.Map | null>(null);
     const mapContainer = useRef<HTMLDivElement | null>(null);
     const mapMarker = useRef<mapboxgl.Marker | null>(null);
@@ -64,7 +71,7 @@ const LocationPicker: React.FC<LocationPickerProps> = ({
     // An approximate-pin picker is always at 4, so a location saved earlier at city level (no public
     // pin) is moved to 4 the next time it's saved here.
     const [precision, setPrecision] = useState<PrecisionLevel>(
-        approximatePin
+        approximatePin || artistSpot
             ? 4
             : ((value?.precision as PrecisionLevel) ?? (profileLocation ? PROFILE_DEFAULT_PRECISION : 4)),
     );
@@ -253,7 +260,7 @@ const LocationPicker: React.FC<LocationPickerProps> = ({
 
             setLocationError(null);
             // After map updates are done, update the location state
-            onChange(withExactOptIn(newLocation));
+            onChange(artistSpot ? toPickedArtistSpot(newLocation) : withExactOptIn(newLocation));
             return true;
         } catch (error) {
             console.error("Error updating location:", error);
@@ -269,9 +276,10 @@ const LocationPicker: React.FC<LocationPickerProps> = ({
     // location) then looped until React gave up (#185, Create → Event, 2026-11-24).
     useEffect(() => {
         if (value && value.lngLat) {
-            // Only update if we have an actual location and precision or opt-in has changed
+            // Only update if we have an actual location and precision or opt-in has changed. Never
+            // for an artist spot: only a pick changes it (see artistSpot above).
             const wantsConfirmed = profileLocation && precision === 4 && exactConfirmed;
-            if (value.precision !== precision || wantsConfirmed !== !!value.exactConfirmedAt) {
+            if (!artistSpot && (value.precision !== precision || wantsConfirmed !== !!value.exactConfirmedAt)) {
                 onChange(withExactOptIn({ ...value, precision }));
             }
 
@@ -310,7 +318,10 @@ const LocationPicker: React.FC<LocationPickerProps> = ({
 
             setIsLoading(true);
             try {
-                const types = ["country", "region", "place", "address"].slice(0, precision + 1);
+                // An artist spot can also be a neighbourhood, a venue or a landmark.
+                const types = artistSpot
+                    ? ["country", "region", "place", "locality", "neighborhood", "address", "poi"]
+                    : ["country", "region", "place", "address"].slice(0, precision + 1);
                 const response = await fetch(
                     `https://api.mapbox.com/geocoding/v5/mapbox.places/${encodeURIComponent(query)}.json?access_token=${mapboxKey}&autocomplete=true&types=${types.join(",")}`,
                 );
@@ -332,7 +343,7 @@ const LocationPicker: React.FC<LocationPickerProps> = ({
                 setIsLoading(false);
             }
         },
-        [mapboxKey, precision],
+        [mapboxKey, precision, artistSpot],
     );
 
     const handleSuggestionSelect = (option: Option) => {
@@ -433,9 +444,10 @@ const LocationPicker: React.FC<LocationPickerProps> = ({
     }, []);
 
     // Update the autocomplete value when the location or precision changes
+    // An artist spot's label stops at the city, as the public sees it.
     const memoizedDisplayLocation = useMemo(
-        () => getDisplayLocation(value, precision),
-        [value, precision, getDisplayLocation],
+        () => getDisplayLocation(value, artistSpot ? 2 : precision),
+        [value, precision, artistSpot, getDisplayLocation],
     );
 
     useEffect(() => {
@@ -446,7 +458,7 @@ const LocationPicker: React.FC<LocationPickerProps> = ({
     }, [value?.lngLat, memoizedDisplayLocation]);
 
     const handleClearLocation = () => {
-        onChange(withExactOptIn({ precision } as Location));
+        onChange(artistSpot ? ({ precision } as Location) : withExactOptIn({ precision } as Location));
         setIsLocationConfirmed(false);
         setAutoCompleteValue({ value: "", label: "" });
     };
@@ -464,23 +476,25 @@ const LocationPicker: React.FC<LocationPickerProps> = ({
                 isLocationConfirmed={isLocationConfirmed}
                 onClear={handleClearLocation}
             />
-            <Button
-                type="button"
-                variant="outline"
-                onClick={handleUseCurrentLocation}
-                disabled={isLocating || geolocationAvailable === false || isSecureContext === false}
-            >
-                <MapPin className="mr-2 h-4 w-4" />
-                {isLocating ? "Finding Location..." : "Use Current Location"}
-            </Button>
+            {!artistSpot && (
+                <Button
+                    type="button"
+                    variant="outline"
+                    onClick={handleUseCurrentLocation}
+                    disabled={isLocating || geolocationAvailable === false || isSecureContext === false}
+                >
+                    <MapPin className="mr-2 h-4 w-4" />
+                    {isLocating ? "Finding Location..." : "Use Current Location"}
+                </Button>
+            )}
             {justUsedCurrentLocation && !locationError && (
                 <p className="text-xs text-muted-foreground">Location set — remember to save your changes.</p>
             )}
             {locationError && <p className="text-xs text-destructive">{locationError}</p>}
-            {isSecureContext === false && !locationError && (
+            {!artistSpot && isSecureContext === false && !locationError && (
                 <p className="text-xs text-muted-foreground">Current location requires HTTPS or localhost.</p>
             )}
-            {geolocationAvailable === false && !locationError && (
+            {!artistSpot && geolocationAvailable === false && !locationError && (
                 <p className="text-xs text-muted-foreground">
                     Current location is not available in this browser. Search for a location or tap the map instead.
                 </p>
@@ -491,7 +505,7 @@ const LocationPicker: React.FC<LocationPickerProps> = ({
             </div>
 
             {/* Only show precision controls if not in compact mode */}
-            {!compact && (
+            {!compact && !artistSpot && (
                 <>
                     <div className="w-full max-w-sm space-y-4">
                         <div className="space-y-2">
@@ -535,7 +549,11 @@ const LocationPicker: React.FC<LocationPickerProps> = ({
 
             {/* Compact: the checkbox is the only precision control (City or confirmed Exact).
                 Full: shown once the slider is on Exact. */}
-            {profileLocation && (compact || precision === 4) && (
+            {artistSpot && (
+                <p className="rounded-md border p-3 text-xs text-foreground">{ARTIST_SPOT_PUBLIC_NOTE}</p>
+            )}
+
+            {profileLocation && !artistSpot && (compact || precision === 4) && (
                 <div className="space-y-1 rounded-md border p-3">
                     <div className="flex items-center gap-2">
                         <Checkbox

@@ -8,14 +8,14 @@ import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/components/ui/use-toast";
 import LocationPicker from "@/components/forms/location-picker";
 import { Location } from "@/models/models";
-import { ROUGH_LOCATION_HINT, type ProfileLocationAudience } from "@/lib/profile-location-copy";
+import { ARTIST_SPOT_HINT, ROUGH_LOCATION_HINT, type ProfileLocationAudience } from "@/lib/profile-location-copy";
 import { savePilotLocationAction } from "@/app/onboarding/pilot/actions";
 
 type LocationStepProps = {
     circleId: string;
     initialLocation?: Location;
     showSearchToggle: boolean;
-    // "personal" or "map-approximate" (artist/band); see ProfileLocationAudience.
+    // "personal" or "artist-spot" (artist/band); see ProfileLocationAudience.
     audience: ProfileLocationAudience;
     initialSearchable?: boolean;
     onSaved?: (location: Location, searchable?: boolean) => void;
@@ -66,7 +66,9 @@ export function LocationStep({
 
     return (
         <div className="space-y-6">
-            <p className="text-sm text-muted-foreground">{ROUGH_LOCATION_HINT}</p>
+            <p className="text-sm text-muted-foreground">
+                {audience === "artist-spot" ? ARTIST_SPOT_HINT : ROUGH_LOCATION_HINT}
+            </p>
             <LocationPicker value={location} onChange={setLocation} compact profileLocation audience={audience} />
 
             {showSearchToggle ? (

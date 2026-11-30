@@ -18,6 +18,7 @@ import { createPeerifyManagedArtistIdentityAction } from "@/components/circle-wi
 import { getUserPrivateAction } from "@/components/modules/home/actions";
 import { useAtom } from "jotai";
 import { userAtom } from "@/lib/data/atoms";
+import { ARTIST_SPOT_HINT } from "@/lib/profile-location-copy";
 
 interface CreatePeerifyArtistDialogProps {
     isOpen: boolean;
@@ -257,17 +258,16 @@ export function CreatePeerifyArtistDialog({
                         <div className="space-y-2 sm:col-span-2">
                             <Label>Map location</Label>
                             <p className="text-sm text-muted-foreground">
-                                Optional. Sets a real map pin for this identity. If you leave the base city text
-                                above blank, it will be derived from the location you pick here. You can also set
-                                this later in Settings.
+                                Optional. {ARTIST_SPOT_HINT} If you leave the base city text above blank, it will
+                                be derived from the spot you pick here. You can also set this later in Settings.
                             </p>
-                            {/* Unticked keeps an approximate public pin, so the artist is on the Explore map. */}
+                            {/* The artist's public spot: shown exactly, with the city, never the street. */}
                             <LocationPicker
                                 value={form.location}
                                 onChange={handleLocationChange}
                                 compact={true}
                                 profileLocation
-                                audience="map-approximate"
+                                audience="artist-spot"
                             />
                         </div>
 

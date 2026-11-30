@@ -67,3 +67,11 @@ export const normalizeArtistSpotMarker = <T extends Partial<Location> | null | u
     }
     return rest as T;
 };
+
+// Client side: what the artist picker (LocationPicker, audience "artist-spot") saves when the owner
+// picks a spot: precision 4, the spot marker, and no old exact opt-in. Only a pick calls this, so
+// opening the picker on an old location never marks it.
+export const toPickedArtistSpot = (location: Location, pickedAt: Date = new Date()): Location => {
+    const { exactConfirmedAt: _confirmed, ...rest } = location;
+    return { ...rest, precision: 4, publicSpotAt: pickedAt };
+};

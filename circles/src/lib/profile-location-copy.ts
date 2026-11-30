@@ -13,11 +13,21 @@
 //   the city and an approximate pin (fixed ~5 km grid), the same as Settings' Exact slider.
 // - "default": the other compact pickers (the venue create dialog, whose public precision its address
 //   visibility caps anyway). Unticked saves city level, with no pin.
-export type ProfileLocationAudience = "personal" | "map-approximate" | "default";
+// - "artist-spot" (2026-11-30): artist, band, DJ and producer profiles, in onboarding, Create → Artist
+//   and Settings. No checkbox and no precision slider: the owner picks a public spot and the pin is
+//   shown exactly there, with the city but never the street (lib/artist-map-spot.ts). The circle
+//   wizard (circles, projects) keeps "map-approximate".
+export type ProfileLocationAudience = "personal" | "map-approximate" | "default" | "artist-spot";
 
 // Exact precision is 4; city is 2 (LocationPicker's PROFILE_DEFAULT_PRECISION).
 export const getCompactProfilePrecision = (audience: ProfileLocationAudience, exactTicked: boolean): 2 | 4 =>
-    exactTicked || audience === "map-approximate" ? 4 : 2;
+    exactTicked || audience === "map-approximate" || audience === "artist-spot" ? 4 : 2;
+
+// Artist spot wording (Tim, 2026-11-30). The hint goes above the picker; the note sits under the map.
+export const ARTIST_SPOT_HINT =
+    "Pick a spot where you'd like fans to find you on the map, such as your neighbourhood, a venue you play or a landmark. Please don't use your home address.";
+export const ARTIST_SPOT_PUBLIC_NOTE =
+    "Your pin is shown exactly where you put it. People see your town or city, never the street.";
 
 export type ExactLocationCopy = { ticked: string; unticked: string };
 

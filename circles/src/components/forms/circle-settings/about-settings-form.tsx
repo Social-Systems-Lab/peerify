@@ -71,6 +71,8 @@ import {
     type PeerifyArtistProfile,
     type PeerifyVenueProfile,
 } from "@/lib/peerify/artist-profile";
+import { usesArtistMapSpot } from "@/lib/artist-map-spot";
+import { ARTIST_SPOT_HINT } from "@/lib/profile-location-copy";
 import { ABOUT_IMAGE_UPLOAD_MAX_BYTES, ABOUT_IMAGE_UPLOAD_MAX_MB } from "@/lib/image-upload-limits";
 import { getCustomCoverImages } from "@/lib/default-heroes";
 
@@ -2264,15 +2266,18 @@ export function AboutSettingsForm({
                                         field={{
                                             name: "location",
                                             type: "location",
-                                            label: "Location",
+                                            label: usesArtistMapSpot(circle) ? "Map spot" : "Location",
                                             description: {
-                                                circle: "Specify the location of the circle.",
+                                                circle: usesArtistMapSpot(circle)
+                                                    ? ARTIST_SPOT_HINT
+                                                    : "Specify the location of the circle.",
                                                 user: "If you choose a location, this will help with location-based information. Your location is not publicly visible unless you choose. However, for your private profile, a general location is recommended.",
                                             },
                                         }}
                                         formField={field}
                                         control={form.control as unknown as Control}
                                         isUser={isUserProfile}
+                                        locationAudience={usesArtistMapSpot(circle) ? "artist-spot" : undefined}
                                     />
                                 )}
                             />
