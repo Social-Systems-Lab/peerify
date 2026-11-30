@@ -128,10 +128,7 @@ describe("the marker on save", () => {
     test("stripped without coordinates or with an invalid date", () => {
         const noPin = normalizeArtistSpotMarker({ city: "Stockholm", precision: 4, publicSpotAt: PICKED }, band)!;
         expect("publicSpotAt" in noPin).toBe(false);
-        const badDate = normalizeArtistSpotMarker(
-            { ...base, precision: 4, publicSpotAt: new Date("nonsense") },
-            band,
-        )!;
+        const badDate = normalizeArtistSpotMarker({ ...base, precision: 4, publicSpotAt: new Date("nonsense") }, band)!;
         expect("publicSpotAt" in badDate).toBe(false);
     });
 
@@ -149,8 +146,24 @@ describe("end to end: wizard save, then the Explore map", () => {
     beforeEach(() => {
         fakeDb.reset({
             Circles: [
-                { _id: bandId, did: "did:test:band", handle: "the-band", name: "The Band", circleType: "circle", ...published, metadata: identity("band") },
-                { _id: venueId, did: "did:test:venue", handle: "the-venue", name: "The Venue", circleType: "circle", ...published, metadata: identity("venue") },
+                {
+                    _id: bandId,
+                    did: "did:test:band",
+                    handle: "the-band",
+                    name: "The Band",
+                    circleType: "circle",
+                    ...published,
+                    metadata: identity("band"),
+                },
+                {
+                    _id: venueId,
+                    did: "did:test:venue",
+                    handle: "the-venue",
+                    name: "The Venue",
+                    circleType: "circle",
+                    ...published,
+                    metadata: identity("venue"),
+                },
             ],
         });
     });

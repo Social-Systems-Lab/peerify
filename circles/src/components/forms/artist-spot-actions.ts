@@ -13,10 +13,7 @@ export async function checkArtistSpotNearPersonalLocationAction(spot: unknown): 
     try {
         const userDid = await getAuthenticatedUserDid();
         if (!userDid) return { near: false };
-        const person = await Circles.findOne(
-            { did: userDid, circleType: "user" },
-            { projection: { location: 1 } },
-        );
+        const person = await Circles.findOne({ did: userDid, circleType: "user" }, { projection: { location: 1 } });
         return { near: isSpotNearPersonalLocation(spot, person?.location?.lngLat) };
     } catch (error) {
         console.error("checkArtistSpotNearPersonalLocationAction failed", error);

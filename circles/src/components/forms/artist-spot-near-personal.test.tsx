@@ -87,7 +87,10 @@ const { distanceMeters, isSpotNearPersonalLocation, ARTIST_SPOT_NEAR_PERSONAL_WA
 
 const HOME = { lng: 18.07, lat: 59.33 };
 // Metres north of a point, as a lngLat.
-const north = (from: { lng: number; lat: number }, meters: number) => ({ lng: from.lng, lat: from.lat + meters / 111_195 });
+const north = (from: { lng: number; lat: number }, meters: number) => ({
+    lng: from.lng,
+    lat: from.lat + meters / 111_195,
+});
 
 describe("distance", () => {
     test("one degree of latitude is about 111 km", () => {
@@ -114,9 +117,27 @@ describe("checkArtistSpotNearPersonalLocationAction", () => {
         signedInDid = "did:test:me";
         fakeDb.reset({
             Circles: [
-                { _id: "me", did: "did:test:me", handle: "me", circleType: "user", location: { precision: 2, city: "Stockholm", lngLat: HOME } },
-                { _id: "other", did: "did:test:other", handle: "other", circleType: "user", location: { precision: 4, lngLat: { lng: 11.97, lat: 57.7 } } },
-                { _id: "band", did: "did:test:band", handle: "band", circleType: "circle", location: { precision: 4, lngLat: { lng: 11.97, lat: 57.7 } } },
+                {
+                    _id: "me",
+                    did: "did:test:me",
+                    handle: "me",
+                    circleType: "user",
+                    location: { precision: 2, city: "Stockholm", lngLat: HOME },
+                },
+                {
+                    _id: "other",
+                    did: "did:test:other",
+                    handle: "other",
+                    circleType: "user",
+                    location: { precision: 4, lngLat: { lng: 11.97, lat: 57.7 } },
+                },
+                {
+                    _id: "band",
+                    did: "did:test:band",
+                    handle: "band",
+                    circleType: "circle",
+                    location: { precision: 4, lngLat: { lng: 11.97, lat: 57.7 } },
+                },
             ],
         });
     });
@@ -203,7 +224,15 @@ describe("LocationPicker, artist spot: the warning", () => {
         signedInDid = "did:test:me";
         clickHandler = undefined;
         fakeDb.reset({
-            Circles: [{ _id: "me", did: "did:test:me", handle: "me", circleType: "user", location: { precision: 2, lngLat: HOME } }],
+            Circles: [
+                {
+                    _id: "me",
+                    did: "did:test:me",
+                    handle: "me",
+                    circleType: "user",
+                    location: { precision: 2, lngLat: HOME },
+                },
+            ],
         });
     });
 
