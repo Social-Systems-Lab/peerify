@@ -338,9 +338,11 @@ const LocationPicker: React.FC<LocationPickerProps> = ({
 
             setIsLoading(true);
             try {
-                // An artist spot can also be a neighbourhood, a venue or a landmark.
+                // An artist spot can also be a neighbourhood. Geocoding v5 no longer returns points of
+                // interest (venues, landmarks), so "poi" isn't asked for: the hint says to search for the
+                // area and then tap the map on the exact spot.
                 const types = artistSpot
-                    ? ["country", "region", "place", "locality", "neighborhood", "address", "poi"]
+                    ? ["country", "region", "place", "locality", "neighborhood", "address"]
                     : ["country", "region", "place", "address"].slice(0, precision + 1);
                 const response = await fetch(
                     `https://api.mapbox.com/geocoding/v5/mapbox.places/${encodeURIComponent(query)}.json?access_token=${mapboxKey}&autocomplete=true&types=${types.join(",")}`,

@@ -62,7 +62,7 @@ describe("LocationStep", () => {
     // 2026-11-30: the artist frame asks for a public spot; the personal frame keeps the rough hint.
     test("artist frame: the pick-a-spot wording", () => {
         const html = render({ required: true });
-        expect(html).toContain("Pick a spot where you&#x27;d like fans to find you on the map");
+        expect(html).toContain("Search for your area, then tap the map to place your pin");
         expect(html).toContain("Please don&#x27;t use your home address.");
         expect(html).not.toContain("a nearby street or landmark");
     });

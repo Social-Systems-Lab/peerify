@@ -160,7 +160,9 @@ export const AutoComplete = ({
     );
 
     return (
-        <CommandPrimitive onKeyDown={handleKeyDown}>
+        // The options already come filtered from the search API (onSearch), so cmdk mustn't filter them
+        // again against the typed text: that hid results labelled differently from what was typed.
+        <CommandPrimitive onKeyDown={handleKeyDown} shouldFilter={false}>
             <div>
                 <LocationInput
                     ref={inputRef}

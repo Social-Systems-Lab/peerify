@@ -25,7 +25,7 @@ export const getCompactProfilePrecision = (audience: ProfileLocationAudience, ex
 
 // Artist spot wording (Tim, 2026-11-30). The hint goes above the picker; the note sits under the map.
 export const ARTIST_SPOT_HINT =
-    "Pick a spot where you'd like fans to find you on the map, such as your neighbourhood, a venue you play or a landmark. Please don't use your home address.";
+    "Search for your area, then tap the map to place your pin where you'd like fans to find you, such as your neighbourhood, a venue you play or a landmark. Please don't use your home address.";
 export const ARTIST_SPOT_PUBLIC_NOTE =
     "Your pin is shown exactly where you put it. People see your town or city, never the street.";
 
