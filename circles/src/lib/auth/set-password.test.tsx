@@ -404,6 +404,45 @@ describe("the cards", () => {
         expect(await render(<SetPasswordPrompt />)).not.toContain("data-set-password-prompt");
     });
 
+    test("after setting a password in Settings, the home card's user is updated without a reload", async () => {
+        const did = await pilotAccount("sam");
+        onDevice(await logInHere(did));
+        const store = createStore();
+        store.set(userAtom, { ...doc("sam") } as any);
+        expect(shouldOfferSetPassword(store.get(userAtom) as any)).toBe(true);
+
+        const container = document.createElement("div");
+        document.body.appendChild(container);
+        const root = createRoot(container);
+        await act(async () =>
+            root.render(
+                <Provider store={store}>
+                    <SetPasswordCard askCurrentPassword={false} />
+                </Provider>,
+            ),
+        );
+        const type = (id: string, value: string) => {
+            const input = container.querySelector(`#${id}`) as HTMLInputElement;
+            Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value")!.set!.call(input, value);
+            input.dispatchEvent(new window.Event("input", { bubbles: true }));
+        };
+        await act(async () => {
+            type("new-password", "my new password");
+            type("confirm-password", "my new password");
+        });
+        await act(async () => {
+            (container.querySelector("form") as HTMLFormElement).dispatchEvent(
+                new window.Event("submit", { bubbles: true, cancelable: true }),
+            );
+            await new Promise((resolve) => setTimeout(resolve, 300));
+        });
+        await act(async () => root.unmount());
+        container.remove();
+
+        expect(canLogIn(did, "my new password")).toBe(true);
+        expect(shouldOfferSetPassword(store.get(userAtom) as any)).toBe(false);
+    });
+
     test("Settings: the current password field only when there is one", async () => {
         const setHtml = await render(<SetPasswordCard askCurrentPassword={false} />);
         expect(setHtml).toContain("Set a password");

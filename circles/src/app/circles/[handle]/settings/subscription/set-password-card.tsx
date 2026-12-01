@@ -6,6 +6,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useAtom } from "jotai";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -13,6 +14,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/components/ui/use-toast";
 import { setPasswordAction } from "@/lib/auth/actions";
+import { getUserPrivateAction } from "@/components/modules/home/actions";
+import { userAtom } from "@/lib/data/atoms";
 
 export const SET_PASSWORD_DESCRIPTION =
     "You log in with an email link. If you'd like, set a password so you can also log in with your email and password. Setting it logs you out on your other devices; you stay logged in here.";
@@ -22,6 +25,7 @@ export const CHANGE_PASSWORD_DESCRIPTION =
 export function SetPasswordCard({ askCurrentPassword }: { askCurrentPassword: boolean }) {
     const router = useRouter();
     const { toast } = useToast();
+    const [, setUser] = useAtom(userAtom);
     const [currentPassword, setCurrentPassword] = useState("");
     const [newPassword, setNewPassword] = useState("");
     const [confirmPassword, setConfirmPassword] = useState("");
@@ -52,6 +56,10 @@ export function SetPasswordCard({ askCurrentPassword }: { askCurrentPassword: bo
                 title: askCurrentPassword ? "Password changed" : "Password set",
                 description: "You've been logged out on your other devices. You're still logged in here.",
             });
+            // The signed-in user, re-read so the optional "Set a password" card on the home page goes
+            // away without a reload (the browser otherwise reads it only on a full page load).
+            const refreshedUser = await getUserPrivateAction();
+            if (refreshedUser) setUser(refreshedUser);
             // From now on the form asks for the current password.
             router.refresh();
         } finally {
