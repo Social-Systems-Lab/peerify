@@ -274,8 +274,10 @@ const ProfileMenuBar = () => {
     };
 
     const onLogInClick = () => {
-        let redirectTo = searchParams.get("redirectTo") ?? "/";
-        router.push("/login?redirectTo=" + redirectTo);
+        // Only a redirectTo the page actually has (F21): inventing "/" sent every login from the header
+        // to the landing page instead of the person's profile home (getPostLoginPath).
+        const redirectTo = searchParams.get("redirectTo");
+        router.push(redirectTo ? "/login?redirectTo=" + redirectTo : "/login");
     };
 
     const onSignUpClick = () => {

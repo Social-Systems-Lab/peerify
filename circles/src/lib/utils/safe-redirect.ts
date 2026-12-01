@@ -21,3 +21,12 @@ export const isSafeRedirectPath = (value: unknown): value is string => {
 
 export const safeRedirectPath = (value: string | null | undefined, fallback: string): string =>
     isSafeRedirectPath(value) ? value : fallback;
+
+// Where a password login goes (F21, Tim 2026-12-01): the requested page when there is a safe one,
+// otherwise the person's profile home. "/" (the landing page) counts as no request: the header's
+// "Log in" button used to send it whenever the page had no redirectTo of its own.
+export const getPostLoginPath = (redirectTo: string | null | undefined, handle: string | null | undefined): string => {
+    const home = handle ? `/circles/${handle}/home` : "/";
+    if (redirectTo === "/") return home;
+    return safeRedirectPath(redirectTo, home);
+};
