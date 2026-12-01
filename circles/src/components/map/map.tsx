@@ -44,9 +44,9 @@ import { fetchOfferMemberDetails } from "../modules/circles/use-offer-member-det
 import { TbFocus2 } from "react-icons/tb";
 import Onboarding from "../onboarding/onboarding";
 import { Dialog, DialogContent } from "../ui/dialog";
-import { precisionLevels } from "../forms/location-picker";
 import { LOG_LEVEL_TRACE, logLevel } from "@/lib/data/constants";
 import { useIsMobile } from "../utils/use-is-mobile";
+import { getFocusZoom, MY_LOCATION_ZOOM } from "@/lib/map-focus-zoom";
 
 const isPostDisplay = (c: any): c is PostDisplay => {
     return c && (c as any).circleType === "post";
@@ -1182,16 +1182,8 @@ const MapBox = ({
                 }
             }
 
-            // Get the zoom level based on precision
-            const computedPrecisionZoom = precisionLevels[location.precision as number]?.zoom;
-            const desiredZoom = computedPrecisionZoom ?? 14;
-
-            // Allow closer focus for street-level pins while keeping a sensible cap
-            const MAX_FOCUSED_PIN_ZOOM = 17;
-            const finalZoom =
-                typeof location.precision === "number" && location.precision >= 3
-                    ? Math.min(desiredZoom, MAX_FOCUSED_PIN_ZOOM)
-                    : desiredZoom;
+            // How close to go for this pin's precision (F20, lib/map-focus-zoom.ts).
+            const finalZoom = getFocusZoom(location as { precision?: unknown; exactPin?: unknown });
 
             const PREVIEW_PANEL_WIDTH = 400;
             const PREVIEW_PANEL_GUTTER = 32;
@@ -1289,7 +1281,7 @@ const MapBox = ({
             if (map.current) {
                 map.current.flyTo({
                     center: [userLng, userLat],
-                    zoom: 12, // City-level zoom
+                    zoom: MY_LOCATION_ZOOM, // the neighbourhood (F20, lib/map-focus-zoom.ts)
                     essential: true, // this animation is considered essential with respect to prefers-reduced-motion
                 });
             }

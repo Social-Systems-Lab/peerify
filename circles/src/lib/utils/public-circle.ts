@@ -228,7 +228,9 @@ const PUBLIC_LIST_EXTRA_FIELDS = [
     "offersVisible",
     "tourTeamOfferings",
 ] as const;
-const PUBLIC_LIST_LOCATION_FIELDS = [...PUBLIC_LOCATION_FIELDS, "street", "lngLat"] as const;
+// exactPin: an artist spot's pin is exact though labelled at city level, so the Explore map's "Zoom in"
+// can go close (F20, toPublicArtistSpotLocation). Output only; it tells nothing the pin doesn't.
+const PUBLIC_LIST_LOCATION_FIELDS = [...PUBLIC_LOCATION_FIELDS, "street", "lngLat", "exactPin"] as const;
 
 // Identity only: name, handle and picture, plus the ids and circleType the UI links and labels
 // with. For circles shown as a person or place behind something else (chat room, message sender),

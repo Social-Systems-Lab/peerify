@@ -52,18 +52,34 @@ export const hasPublicArtistSpot = (location: Location | undefined): boolean =>
 // What the public sees of an artist's spot: the exact pin, the city/region/country, never the street.
 // Precision 2 so labels stop at the city. Callers must not redact the result again (city level would
 // then drop the pin), the same as toUnconfirmedExactPublicLocation in lib/utils.ts.
-export const toPublicArtistSpotLocation = (location: Location): Location => {
+// exactPin (F20): output only, so the Explore map's "Zoom in" can go close on an exact pin that's
+// labelled at city level (lib/map-focus-zoom.ts). It tells nothing the pin itself doesn't. Never
+// stored: normalizeArtistSpotMarker drops it on every write.
+export type PublicLocation = Location & { exactPin?: true };
+
+export const toPublicArtistSpotLocation = (location: Location): PublicLocation => {
     const { street: _street, exactConfirmedAt: _confirmed, publicSpotAt: _spot, ...rest } = location;
-    return { ...rest, precision: 2, lngLat: { lng: location.lngLat!.lng, lat: location.lngLat!.lat } };
+    return {
+        ...rest,
+        precision: 2,
+        lngLat: { lng: location.lngLat!.lng, lat: location.lngLat!.lat },
+        exactPin: true,
+    };
 };
 
-// Server side, on every circle write (updateCircle, createCircle). Keeps publicSpotAt only on an
-// artist identity's location with a valid date and coordinates, and stores such a spot at precision 4.
-// Anything else loses the marker. Returns the same reference when nothing changes.
+// Server side, on every circle write (updateCircle, createCircle). Drops the output-only exactPin.
+// Keeps publicSpotAt only on an artist identity's location with a valid date and coordinates, and
+// stores such a spot at precision 4. Anything else loses the marker. Returns the same reference when
+// nothing changes.
 export const normalizeArtistSpotMarker = <T extends Partial<Location> | null | undefined>(
     location: T,
     circle: Pick<Partial<Circle>, "circleType" | "metadata">,
 ): T => {
+    if (location && typeof location === "object" && "exactPin" in location) {
+        // Output only (toPublicArtistSpotLocation): never stored, whatever a client sends back.
+        const { exactPin: _exactPin, ...withoutFlag } = location as PublicLocation;
+        return normalizeArtistSpotMarker(withoutFlag as T, circle);
+    }
     if (!location || typeof location !== "object" || !("publicSpotAt" in location)) return location;
     const { publicSpotAt, ...rest } = location as Partial<Location>;
     if (usesArtistMapSpot(circle) && isValidDate(publicSpotAt) && hasValidLngLat(location)) {
