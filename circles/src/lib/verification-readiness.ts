@@ -13,7 +13,7 @@ import {
 } from "@/lib/community-guidelines";
 
 export type VerificationReadinessItem = {
-    key: "picture" | "coverImage" | "aboutText" | "location" | "guidelines";
+    key: "picture" | "coverImage" | "aboutText" | "location" | "guidelines" | "email";
     label: string;
     complete: boolean;
 };

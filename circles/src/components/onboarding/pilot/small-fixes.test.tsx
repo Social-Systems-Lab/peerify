@@ -4,7 +4,8 @@
 //   picking a new spot still works); drafts and other profiles keep it;
 // - F15: a picture saved in Settings shows in the profile header without a reload (EditableImage
 //   follows its src);
-// - F9: the end-of-setup screen says "You can publish now" only when nothing is missing;
+// - F9: the end-of-setup screen says "You can publish now" only when nothing is missing; the checklist
+//   includes "Confirm your email", so an artist who hasn't confirmed sees "Almost there";
 // - F10: "Your personal profile is now active" says the personal profile is never on the public map.
 // Real components in jsdom (mapbox-gl stubbed, the readiness check stubbed), the in-memory fake database.
 
@@ -50,16 +51,17 @@ mock.module("@/components/modules/home/actions", () => ({
     getUserPrivateAction: async () => null,
     updateCircleField: async () => ({ success: true }),
 }));
-let freshReadiness: { isReady: boolean } | null = null;
+let freshReadiness: { isReady: boolean; title?: string; items?: unknown[] } | null = null;
 const realPilotActions = await import("@/app/onboarding/pilot/actions");
 mock.module("@/app/onboarding/pilot/actions", () => ({
     ...realPilotActions,
-    getPilotArtistReadinessAction: async () => freshReadiness && { ...freshReadiness, title: "Step 2 of 2", items: [] },
+    getPilotArtistReadinessAction: async () => freshReadiness && { title: "Step 2 of 2", items: [], ...freshReadiness },
 }));
 
 const { createRoot } = await import("react-dom/client");
 const { act } = await import("react");
 const { canClearProfileLocation } = await import("@/lib/artist-map-spot");
+const { getPilotArtistCircleReadiness, isPilotArtistCircleReadyToPublish } = await import("@/lib/data/circle");
 const { default: LocationPicker } = await import("@/components/forms/location-picker");
 const { default: EditableImage } = await import("@/components/modules/home/editable-image");
 const { getArtistReadyCopy } = await import("./frames/artist/artist-ready-step");
@@ -176,6 +178,72 @@ describe("F9: the end-of-setup screen", () => {
         const html = await endScreen(true);
         expect(html).toContain("Your artist profile is set up");
         expect(html).toContain("You can publish now");
+    });
+});
+
+describe("F9 follow-up: 'Confirm your email' on the checklist", () => {
+    const agreed = Object.fromEntries(
+        ["truth", "constructive", "respect", "privacy", "responsibility"].map((id) => [
+            id,
+            { accepted: true, acceptedAt: new Date() },
+        ]),
+    );
+    // An artist profile with everything else done, made by "did-creator".
+    const artist = {
+        _id: "a1",
+        handle: "owls",
+        circleType: "circle",
+        createdBy: "did-creator",
+        publishStatus: "draft",
+        picture: { url: "/storage/a1/picture.png" },
+        description: "We play loud.",
+        location: { precision: 4, city: "Stockholm", lngLat: { lng: 18.07, lat: 59.33 }, publicSpotAt: new Date() },
+        metadata: { peerify: { autoProvisionedFromSignup: true, managedIdentity: true, identityType: "band" } },
+    };
+    const withCreator = (extra: Record<string, unknown>) =>
+        fakeDb.reset({
+            Circles: [
+                { _id: "me", did: "did-creator", circleType: "user", communityGuidelinesAcceptance: agreed, ...extra },
+            ],
+        });
+
+    test("unconfirmed creator: the email item is unticked and the checklist isn't ready", async () => {
+        withCreator({ isEmailVerified: false });
+        const readiness = await getPilotArtistCircleReadiness(artist as any);
+        expect(readiness.items.find((item) => item.key === "email")).toEqual({
+            key: "email",
+            label: "Confirm your email",
+            complete: false,
+        });
+        expect(readiness.isReady).toBe(false);
+        // The server's publish bar is unchanged: the publish email check refuses with its own message.
+        expect(await isPilotArtistCircleReadyToPublish(artist as any)).toBe(true);
+    });
+
+    test("confirmed, or an account from before email confirmation (no field): ticked, ready", async () => {
+        withCreator({ isEmailVerified: true });
+        expect((await getPilotArtistCircleReadiness(artist as any)).isReady).toBe(true);
+        withCreator({});
+        expect((await getPilotArtistCircleReadiness(artist as any)).isReady).toBe(true);
+    });
+
+    test("the end-of-setup screen for an unconfirmed artist: 'Almost there', with the email item", async () => {
+        withCreator({ isEmailVerified: false });
+        freshReadiness = await getPilotArtistCircleReadiness(artist as any);
+        const view = await mount(
+            <PilotOnboardingFlow
+                personalCircle={{ _id: "me", did: "did-creator", handle: "me", circleType: "user" } as any}
+                artistCircle={artist as any}
+                initialArtistReadiness={{ isReady: false, title: "Step 2 of 2", items: [] } as any}
+                initialArtistTracks={[]}
+                initialStep={"artist-ready" as any}
+            />,
+        );
+        const html = view.container.innerHTML;
+        await view.unmount();
+        expect(html).toContain("Almost there");
+        expect(html).toContain("Confirm your email");
+        expect(html.includes("You can publish now")).toBe(false);
     });
 });
 

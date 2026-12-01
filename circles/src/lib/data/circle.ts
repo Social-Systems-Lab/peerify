@@ -901,21 +901,26 @@ export const canRepublishWithoutVerification = (
 // the endpoint directly with a stale disabled button state.
 const getPilotArtistCircleReadinessFlags = async (
     artistCircle: Partial<Circle>,
-): Promise<{ picture: boolean; aboutText: boolean; location: boolean; guidelines: boolean }> => {
+): Promise<{ picture: boolean; aboutText: boolean; location: boolean; guidelines: boolean; email: boolean }> => {
     const picture = hasCustomPicture(artistCircle);
     const aboutText = hasAboutText(artistCircle);
     const location = hasLocationSet(artistCircle);
 
     let guidelines = false;
+    // The creator's email, by the same rule as the server's publish check (publish-email-gate.ts): only
+    // an explicit isEmailVerified: false counts as unconfirmed. Shown on the checklist only (2026-12-01):
+    // isPilotArtistCircleReadyToPublish leaves it to that check, which gives the clear email message.
+    let email = true;
     if (artistCircle.createdBy) {
         const creator = await Circles.findOne(
             { did: artistCircle.createdBy },
-            { projection: { communityGuidelinesAcceptance: 1 } },
+            { projection: { communityGuidelinesAcceptance: 1, isEmailVerified: 1 } },
         );
         guidelines = isCommunityGuidelinesCompleted(creator?.communityGuidelinesAcceptance as any);
+        email = creator?.isEmailVerified !== false;
     }
 
-    return { picture, aboutText, location, guidelines };
+    return { picture, aboutText, location, guidelines, email };
 };
 
 export const isPilotArtistCircleReadyToPublish = async (artistCircle: Partial<Circle>): Promise<boolean> => {
@@ -937,6 +942,9 @@ export const getPilotArtistCircleReadiness = async (artistCircle: Partial<Circle
             label: "Sign the Community Guidelines (on your personal profile, step 1)",
             complete: flags.guidelines,
         },
+        // So an artist who hasn't confirmed their email sees "Almost there", not "You can publish now",
+        // on the end-of-setup screen (F9 follow-up), and the item in Settings → About.
+        { key: "email", label: "Confirm your email", complete: flags.email },
     ];
 
     return {
