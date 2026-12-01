@@ -7,6 +7,7 @@ import { userAtom, PILOT_ONBOARDING_COMPLETED_STORAGE_KEY } from "@/lib/data/ato
 import { getUserPrivateAction } from "@/components/modules/home/actions";
 import { Circle, Media, Track, UserPrivate } from "@/models/models";
 import {
+    getPilotStepAfterGuidelines,
     hasAcceptedGuidelines,
     type PilotGuidelinesMode,
     type VerificationReadiness,
@@ -106,6 +107,9 @@ type PilotOnboardingFlowProps = {
     initialStep?: "photo" | "guidelines" | "artist-solo-band";
     // How Frame 1d behaves; see PilotGuidelinesMode (verification-readiness.ts).
     guidelinesMode?: PilotGuidelinesMode;
+    // The artist profile already has a picture, About text and a location (isPilotArtistSetupDone):
+    // after the guidelines, the flow goes to the artist page instead of the artist setup (F12).
+    artistSetupDone?: boolean;
 };
 
 const getInitialArtistActFormat = (circle: Circle | null): PeerifyActFormat => getPeerifyActFormat(circle) ?? "solo";
@@ -117,6 +121,7 @@ export function PilotOnboardingFlow({
     initialArtistTracks,
     initialStep,
     guidelinesMode = "agree",
+    artistSetupDone = false,
 }: PilotOnboardingFlowProps) {
     const router = useRouter();
     const [, setUser] = useAtom(userAtom);
@@ -303,7 +308,22 @@ export function PilotOnboardingFlow({
                 <GuidelinesStep
                     alreadyAccepted={hasAcceptedGuidelines(personalCircle)}
                     ownerAgreesLater={guidelinesMode === "owner-agrees-later"}
-                    onAccepted={() => advanceStep("explainer")}
+                    onAccepted={() => {
+                        const next = getPilotStepAfterGuidelines({
+                            personalCircle,
+                            guidelinesMode,
+                            hasArtistCircle: Boolean(artistCircle),
+                            artistSetupDone,
+                        });
+                        if (next === "artist-page" && artistCircle) {
+                            markPilotOnboardingComplete();
+                            router.push(getCircleDefaultPath(artistCircle));
+                        } else if (next === "profile-home") {
+                            void goToProfile();
+                        } else {
+                            advanceStep("explainer");
+                        }
+                    }}
                 />
             </OnboardingCardShell>
         );

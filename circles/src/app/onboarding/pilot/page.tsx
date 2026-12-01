@@ -3,7 +3,12 @@ import { getAuthenticatedUserDid } from "@/lib/auth/auth";
 import { getUserPrivate } from "@/lib/data/user";
 import { getAutoProvisionedArtistCircle, getPilotArtistCircleReadiness } from "@/lib/data/circle";
 import { getTracksByCircleId } from "@/lib/data/track";
-import { getPilotGuidelinesMode, getPilotOnboardingInitialStep } from "@/lib/verification-readiness";
+import {
+    getPilotGuidelinesMode,
+    getPilotOnboardingInitialStep,
+    isPilotArtistSetupDone,
+} from "@/lib/verification-readiness";
+import { getCircleDefaultPath } from "@/lib/utils/circle-routes";
 import { PilotOnboardingFlow } from "@/components/onboarding/pilot/pilot-onboarding-flow";
 
 // Entry point for the guided, card-based onboarding sequence — originally shown immediately
@@ -45,7 +50,13 @@ export default async function PilotOnboardingPage() {
     // to keep in sync.
     // An account a superadmin made: until the owner claims it, the guidelines step is theirs, not the
     // team's; once claimed, the owner agrees before anything else (getPilotOnboardingInitialStep).
-    const initialStep = getPilotOnboardingInitialStep(personalCircle, Boolean(artistCircle));
+    // Nothing left to set up (F12, 2026-12-01): straight to the artist page, which shows the Publish
+    // banner while it's a draft, or a fan's profile home, instead of the setup again.
+    const artistSetupDone = isPilotArtistSetupDone(artistCircle);
+    const initialStep = getPilotOnboardingInitialStep(personalCircle, Boolean(artistCircle), artistSetupDone);
+    if (initialStep === "done") {
+        redirect(artistCircle ? getCircleDefaultPath(artistCircle) : `/circles/${personalCircle.handle}/home`);
+    }
     const guidelinesMode = getPilotGuidelinesMode(personalCircle);
 
     return (
@@ -56,6 +67,7 @@ export default async function PilotOnboardingPage() {
             initialArtistTracks={artistTracks}
             initialStep={initialStep}
             guidelinesMode={guidelinesMode}
+            artistSetupDone={artistSetupDone}
         />
     );
 }

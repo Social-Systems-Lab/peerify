@@ -98,20 +98,56 @@ export const getPilotGuidelinesMode = (personalCircle?: PilotPersonalCircle | nu
     return "agree";
 };
 
-// The frame /onboarding/pilot opens on. Guidelines first for an owner who hasn't agreed yet; otherwise
-// the artist phase once the personal phase is done (for an unclaimed account the guidelines are the
-// owner's, so the team's personal phase is done without them), else Frame 1a.
+// The artist setup counts as done once the artist profile has a picture, About text and a location
+// (Tim, 2026-12-01, F12): the publish bar without the guidelines, which are agreed on the personal
+// profile. A location saved at city level before the artist spot change counts too.
+export const isPilotArtistSetupDone = (artistCircle?: Partial<Circle> | null): boolean =>
+    Boolean(artistCircle) &&
+    hasCustomPicture(artistCircle) &&
+    hasAboutText(artistCircle) &&
+    hasLocationSet(artistCircle);
+
+const hasPersonalProfileFields = (personalCircle?: Partial<Circle> | null): boolean =>
+    hasCustomPicture(personalCircle) && hasAboutText(personalCircle) && hasLocationSet(personalCircle);
+
+// The frame /onboarding/pilot opens on. Guidelines first for an owner who hasn't agreed yet. "done"
+// (F12) when there's nothing left to set up: the personal phase is done and, for an artist, so is the
+// artist setup; the page then goes to the artist page (with the Publish banner while it's a draft), or
+// a fan's profile home. Otherwise the artist phase once the personal phase is done (for an unclaimed
+// account the guidelines are the owner's, so the team's personal phase is done without them), else
+// Frame 1a.
+export type PilotOnboardingStart = "photo" | "guidelines" | "artist-solo-band" | "done";
+
 export const getPilotOnboardingInitialStep = (
     personalCircle: PilotPersonalCircle | null | undefined,
     hasArtistCircle: boolean,
-): "photo" | "guidelines" | "artist-solo-band" => {
+    artistSetupDone = false,
+): PilotOnboardingStart => {
     const mode = getPilotGuidelinesMode(personalCircle);
     if (mode === "owner-agrees-first") return "guidelines";
     const personalDone =
         mode === "owner-agrees-later"
-            ? hasCustomPicture(personalCircle) && hasAboutText(personalCircle) && hasLocationSet(personalCircle)
+            ? hasPersonalProfileFields(personalCircle)
             : isPilotPersonalPhaseComplete(personalCircle);
-    return hasArtistCircle && personalDone ? "artist-solo-band" : "photo";
+    if (!personalDone) return "photo";
+    if (!hasArtistCircle || artistSetupDone) return "done";
+    return "artist-solo-band";
+};
+
+// Where the flow goes once the guidelines are agreed (F12). An artist whose artist setup is already done
+// goes to the artist page instead of through the artist setup again. A fan goes to their profile home
+// when the profile was built for them (the owner of a superadmin-made account agreeing first) and its
+// picture, About and location are there. Anyone else carries on as before, to the explainer.
+export const getPilotStepAfterGuidelines = (params: {
+    personalCircle: Partial<Circle> | null | undefined;
+    guidelinesMode: PilotGuidelinesMode;
+    hasArtistCircle: boolean;
+    artistSetupDone: boolean;
+}): "artist-page" | "profile-home" | "explainer" => {
+    const { personalCircle, guidelinesMode, hasArtistCircle, artistSetupDone } = params;
+    if (hasArtistCircle) return artistSetupDone ? "artist-page" : "explainer";
+    if (guidelinesMode === "owner-agrees-first" && hasPersonalProfileFields(personalCircle)) return "profile-home";
+    return "explainer";
 };
 
 export const getVerificationReadiness = (circle?: Partial<Circle> | null): VerificationReadiness => {
