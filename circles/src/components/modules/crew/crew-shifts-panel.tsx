@@ -15,6 +15,7 @@ import type { CrewShiftsAndTasksResult } from "./actions";
 import { formatShiftPlaces } from "@/components/modules/tasks/shift-task-utils";
 import { formatShiftWhen } from "@/lib/tasks/event-crew-panel";
 import type { CrewViewGroup, CrewViewItem, CrewViewShift, CrewViewTask } from "@/lib/tasks/crew-shifts-view";
+import { PERSONAL_SETUP_PATH } from "@/lib/verification-readiness";
 
 const OPEN_ROWS_SHOWN = 5;
 
@@ -27,7 +28,7 @@ function OrganiserNeedsProfileNote() {
     return (
         <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700">
             {ORGANISER_NEEDS_PROFILE_TEXT}{" "}
-            <Link href="/onboarding/pilot" className="font-medium underline">
+            <Link href={PERSONAL_SETUP_PATH} className="font-medium underline">
                 Complete your profile
             </Link>
         </div>

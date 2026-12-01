@@ -26,7 +26,7 @@ describe("Shifts & tasks panel: complete your profile to review sign-ups", () =>
         const html = render({ ...base, organiserNeedsVerifiedProfile: true });
         expect(html).toContain("Review sign-ups");
         expect(html).toContain(NOTE);
-        expect(html).toContain('href="/onboarding/pilot"');
+        expect(html).toContain('href="/onboarding/pilot?step=personal"');
     });
 
     test("Crew Dashboard: shown with the flag", () => {

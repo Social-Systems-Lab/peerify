@@ -7,6 +7,9 @@
 //   home; anyone else carries on to the explainer as before;
 // - opening /onboarding/pilot with nothing left to set up goes straight to the artist page or the
 //   fan's profile home.
+// - F18: a personal profile's "Complete profile" link (?step=personal) opens the personal step that's
+//   missing, never the artist page (an unclaimed team-built account used to land on the band page);
+//   with nothing missing, the profile home.
 // The step logic is the real code; the page runs on the in-memory fake database with the session and
 // redirect stubbed; the flow is the real component in jsdom with the guidelines step stubbed to a button.
 
@@ -64,9 +67,13 @@ mock.module("./frames/guidelines-step", () => ({
     ),
 }));
 
-const { getPilotOnboardingInitialStep, getPilotStepAfterGuidelines, isPilotArtistSetupDone } = await import(
-    "@/lib/verification-readiness"
-);
+const {
+    getPilotOnboardingInitialStep,
+    getPilotStepAfterGuidelines,
+    isPilotArtistSetupDone,
+    getFirstMissingPersonalStep,
+    PERSONAL_SETUP_PATH,
+} = await import("@/lib/verification-readiness");
 const { default: PilotOnboardingPage } = await import("@/app/onboarding/pilot/page");
 const { PilotOnboardingFlow } = await import("./pilot-onboarding-flow");
 const { createRoot } = await import("react-dom/client");
@@ -178,7 +185,7 @@ describe("after agreeing to the guidelines", () => {
 describe("/onboarding/pilot with nothing left to set up", () => {
     const open = async () => {
         try {
-            await PilotOnboardingPage();
+            await PilotOnboardingPage({ searchParams: Promise.resolve({}) });
             return null;
         } catch (error) {
             if (error instanceof Redirect) return error.path;
@@ -249,5 +256,97 @@ describe("the flow, after the claimed owner agrees", () => {
     test("team-built fan profile: goes to the profile home", async () => {
         await agreeIn({ artistCircle: null });
         expect(pushed).toEqual(["/circles/owls-owner/home"]);
+    });
+});
+
+describe("F18: a personal profile's 'Complete profile' link", () => {
+    const unclaimed = { createdByAdminDid: "did-superadmin", createdByAdminAt: new Date() };
+    const openPersonal = async (step?: string) => {
+        try {
+            const element = await PilotOnboardingPage({ searchParams: Promise.resolve(step ? { step } : {}) });
+            return { initialStep: (element as any).props.initialStep as string };
+        } catch (error) {
+            if (error instanceof Redirect) return { redirect: error.path };
+            throw error;
+        }
+    };
+
+    beforeEach(() => {
+        sessionDid = OWNER_DID;
+    });
+
+    const firstMissing = (circle: unknown) => getFirstMissingPersonalStep(circle as any);
+
+    test("the first personal step that's missing", () => {
+        expect(firstMissing(person())).toBe("photo");
+        expect(firstMissing(person({ picture }))).toBe("about");
+        expect(firstMissing(person({ picture, description: "Hello." }))).toBe("location");
+        expect(firstMissing(person(profileFields))).toBe("guidelines");
+        expect(firstMissing(person({ ...profileFields, ...agreed }))).toBeNull();
+        // A claimed owner who hasn't agreed: the guidelines first, as before.
+        expect(firstMissing(person({ ...teamBuilt }))).toBe("guidelines");
+        // Unclaimed team-built: the guidelines step (with the team's note) once the rest is there.
+        expect(firstMissing(person({ ...unclaimed, ...profileFields }))).toBe("guidelines");
+        expect(PERSONAL_SETUP_PATH).toBe("/onboarding/pilot?step=personal");
+    });
+
+    test("unclaimed team-built account with the artist setup done: the guidelines step, not the band page", async () => {
+        fakeDb.reset({ Circles: [person({ ...unclaimed, ...profileFields }), artist(profileFields)] });
+        expect(await openPersonal("personal")).toEqual({ initialStep: "guidelines" });
+        // The plain URL (the artist Draft banner's "Continue setup") still goes to the artist page.
+        expect(await openPersonal()).toEqual({ redirect: "/circles/rehearsal-owls/home" });
+    });
+
+    test("an artist missing About on their personal profile: the About step, not the artist setup", async () => {
+        fakeDb.reset({ Circles: [person({ picture, location: cityLevel, ...agreed }), artist(profileFields)] });
+        expect(await openPersonal("personal")).toEqual({ initialStep: "about" });
+    });
+
+    test("nothing missing: the profile home, not the artist page", async () => {
+        fakeDb.reset({ Circles: [person({ ...profileFields, ...agreed }), artist({ picture })] });
+        expect(await openPersonal("personal")).toEqual({ redirect: "/circles/owls-owner/home" });
+    });
+
+    test("the personal page's banner links there", async () => {
+        const { CommunityParticipationBanner } = await import(
+            "@/components/modules/community/community-participation-banner"
+        );
+        const container = document.createElement("div");
+        document.body.appendChild(container);
+        const root = createRoot(container);
+        await act(async () => {
+            root.render(
+                <CommunityParticipationBanner
+                    circle={person({ ...unclaimed, ...profileFields }) as any}
+                    isViewerOwnerOrAdmin
+                />,
+            );
+        });
+        const html = container.innerHTML;
+        await act(async () => root.unmount());
+        container.remove();
+        expect(html).toContain("Complete profile");
+        expect(html).toContain('href="/onboarding/pilot?step=personal"');
+    });
+
+    test("the flow opens on the step it's given", async () => {
+        const container = document.createElement("div");
+        document.body.appendChild(container);
+        const root = createRoot(container);
+        await act(async () => {
+            root.render(
+                <PilotOnboardingFlow
+                    personalCircle={person({ picture }) as any}
+                    artistCircle={null}
+                    initialArtistReadiness={null}
+                    initialArtistTracks={[]}
+                    initialStep="guidelines"
+                />,
+            );
+        });
+        const html = container.innerHTML;
+        await act(async () => root.unmount());
+        container.remove();
+        expect(html).toContain("data-agree");
     });
 });

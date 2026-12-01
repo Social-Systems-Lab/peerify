@@ -88,7 +88,7 @@ describe("event guest list", () => {
     test("a moderator whose profile isn't verified sees why, with a link to complete it", () => {
         const html = render({ canSeeGuests: false, needsProfileToSeeGuests: true, guests: [] });
         expect(html).toContain(GUESTS_NEED_PROFILE_TEXT.replace("'", "&#x27;"));
-        expect(html).toContain('href="/onboarding/pilot"');
+        expect(html).toContain('href="/onboarding/pilot?step=personal"');
         expect(html).not.toContain("Attending");
     });
 

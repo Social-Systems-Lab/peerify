@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/dialog";
 import { VerificationReadinessChecklist } from "@/components/modules/verification/verification-readiness-checklist";
 import type { ParticipationState } from "@/lib/auth/participation-readiness";
+import { PERSONAL_SETUP_PATH } from "@/lib/verification-readiness";
 
 // Only "profile_incomplete" is a real, server-enforced participation-block
 // reason today (see src/lib/auth/participation-readiness.ts) — this dialog's
@@ -42,7 +43,7 @@ export function CommunityParticipationDialog({
                 {profileHandle && (
                     <DialogFooter>
                         <Button asChild>
-                            <Link href="/onboarding/pilot">Complete your profile</Link>
+                            <Link href={PERSONAL_SETUP_PATH}>Complete your profile</Link>
                         </Button>
                     </DialogFooter>
                 )}

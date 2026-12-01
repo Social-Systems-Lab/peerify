@@ -19,6 +19,7 @@ import { useToast } from "@/components/ui/use-toast";
 import { contentPreviewAtom } from "@/lib/data/atoms";
 import { formatEventPlacesLeft } from "@/lib/events/guest-capacity";
 import MessageGuestDialog from "./message-guest-dialog";
+import { PERSONAL_SETUP_PATH } from "@/lib/verification-readiness";
 
 // An event's guest list (event guests, part 1, 2026-11-20): everyone who clicked Attend or
 // Interested, for the event's organisers only (canSeeEventGuests: the creator, platform admins and
@@ -164,7 +165,7 @@ export function EventGuestListView({ result, ...rowProps }: ViewProps) {
         return (
             <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700">
                 {GUESTS_NEED_PROFILE_TEXT}{" "}
-                <Link href="/onboarding/pilot" className="font-medium underline">
+                <Link href={PERSONAL_SETUP_PATH} className="font-medium underline">
                     Complete your profile
                 </Link>
             </div>

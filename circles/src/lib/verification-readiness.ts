@@ -134,6 +134,27 @@ export const getPilotOnboardingInitialStep = (
     return "artist-solo-band";
 };
 
+// The personal profile's "Complete profile" links (the participation banner and dialog, and the
+// organiser and guest-list notes) open the guided setup on the personal step that's still missing
+// (F18, Tim 2026-12-01), never the artist setup or the artist page: PERSONAL_SETUP_PATH, read by
+// /onboarding/pilot. The guidelines come first for a claimed owner who hasn't agreed (as
+// getPilotOnboardingInitialStep); on an unclaimed team-built account the guidelines step is the one
+// with the team's note. null when nothing is missing: the page then goes to the profile home.
+export const PERSONAL_SETUP_PATH = "/onboarding/pilot?step=personal";
+
+export type PilotPersonalStep = "photo" | "about" | "location" | "guidelines";
+
+export const getFirstMissingPersonalStep = (
+    personalCircle: PilotPersonalCircle | null | undefined,
+): PilotPersonalStep | null => {
+    if (getPilotGuidelinesMode(personalCircle) === "owner-agrees-first") return "guidelines";
+    if (!hasCustomPicture(personalCircle)) return "photo";
+    if (!hasAboutText(personalCircle)) return "about";
+    if (!hasLocationSet(personalCircle)) return "location";
+    if (!hasAcceptedGuidelines(personalCircle)) return "guidelines";
+    return null;
+};
+
 // Where the flow goes once the guidelines are agreed (F12). An artist whose artist setup is already done
 // goes to the artist page instead of through the artist setup again. A fan goes to their profile home
 // when the profile was built for them (the owner of a superadmin-made account agreeing first) and its

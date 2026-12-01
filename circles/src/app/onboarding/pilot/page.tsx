@@ -4,9 +4,11 @@ import { getUserPrivate } from "@/lib/data/user";
 import { getAutoProvisionedArtistCircle, getPilotArtistCircleReadiness } from "@/lib/data/circle";
 import { getTracksByCircleId } from "@/lib/data/track";
 import {
+    getFirstMissingPersonalStep,
     getPilotGuidelinesMode,
     getPilotOnboardingInitialStep,
     isPilotArtistSetupDone,
+    type PilotPersonalStep,
 } from "@/lib/verification-readiness";
 import { getCircleDefaultPath } from "@/lib/utils/circle-routes";
 import { PilotOnboardingFlow } from "@/components/onboarding/pilot/pilot-onboarding-flow";
@@ -20,7 +22,8 @@ import { PilotOnboardingFlow } from "@/components/onboarding/pilot/pilot-onboard
 // CURRENTLY LOGGED IN user's own circle state. Existing accounts with incomplete profiles still
 // also see the settings-page banners/checklists from prior sessions; that's untouched, this is
 // just an additional, better path back into completion.
-export default async function PilotOnboardingPage() {
+export default async function PilotOnboardingPage(props: { searchParams: Promise<{ step?: string | string[] }> }) {
+    const searchParams = await props.searchParams;
     const userDid = await getAuthenticatedUserDid();
     if (!userDid) {
         redirect("/login?redirectTo=%2Fonboarding%2Fpilot");
@@ -53,9 +56,18 @@ export default async function PilotOnboardingPage() {
     // Nothing left to set up (F12, 2026-12-01): straight to the artist page, which shows the Publish
     // banner while it's a draft, or a fan's profile home, instead of the setup again.
     const artistSetupDone = isPilotArtistSetupDone(artistCircle);
-    const initialStep = getPilotOnboardingInitialStep(personalCircle, Boolean(artistCircle), artistSetupDone);
-    if (initialStep === "done") {
-        redirect(artistCircle ? getCircleDefaultPath(artistCircle) : `/circles/${personalCircle.handle}/home`);
+    // From a personal profile's "Complete profile" link (?step=personal, F18): the personal step that's
+    // missing, or the profile home when none is. Never the artist setup or the artist page.
+    let initialStep: ReturnType<typeof getPilotOnboardingInitialStep> | PilotPersonalStep;
+    if (searchParams.step === "personal") {
+        const missing = getFirstMissingPersonalStep(personalCircle);
+        if (!missing) redirect(`/circles/${personalCircle.handle}/home`);
+        initialStep = missing;
+    } else {
+        initialStep = getPilotOnboardingInitialStep(personalCircle, Boolean(artistCircle), artistSetupDone);
+        if (initialStep === "done") {
+            redirect(artistCircle ? getCircleDefaultPath(artistCircle) : `/circles/${personalCircle.handle}/home`);
+        }
     }
     const guidelinesMode = getPilotGuidelinesMode(personalCircle);
 
@@ -65,7 +77,7 @@ export default async function PilotOnboardingPage() {
             artistCircle={artistCircle}
             initialArtistReadiness={artistReadiness}
             initialArtistTracks={artistTracks}
-            initialStep={initialStep}
+            initialStep={initialStep as Exclude<typeof initialStep, "done">}
             guidelinesMode={guidelinesMode}
             artistSetupDone={artistSetupDone}
         />

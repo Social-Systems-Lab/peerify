@@ -103,8 +103,9 @@ type PilotOnboardingFlowProps = {
     // phase is already fully complete and an artist phase is still ahead. See page.tsx for the
     // exact readiness check; this component just trusts whatever it's given.
     // "guidelines" opens on Frame 1d first: a superadmin-made account whose owner has claimed it but
-    // not agreed yet (getPilotOnboardingInitialStep).
-    initialStep?: "photo" | "guidelines" | "artist-solo-band";
+    // not agreed yet (getPilotOnboardingInitialStep). "about"/"location"/"guidelines" also from a
+    // personal profile's "Complete profile" link: the missing personal step (F18).
+    initialStep?: "photo" | "about" | "location" | "guidelines" | "artist-solo-band";
     // How Frame 1d behaves; see PilotGuidelinesMode (verification-readiness.ts).
     guidelinesMode?: PilotGuidelinesMode;
     // The artist profile already has a picture, About text and a location (isPilotArtistSetupDone):

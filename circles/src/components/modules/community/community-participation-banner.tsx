@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { getParticipationState, shouldShowParticipationBanner } from "@/lib/auth/participation-readiness";
 import { VerificationReadinessChecklist } from "@/components/modules/verification/verification-readiness-checklist";
 import type { Circle } from "@/models/models";
+import { PERSONAL_SETUP_PATH } from "@/lib/verification-readiness";
 
 type CommunityParticipationBannerProps = {
     circle: Partial<Circle> | null | undefined;
@@ -65,7 +66,7 @@ export function CommunityParticipationBanner({
                         Complete your <strong>personal profile</strong> to post, comment, and react in the Community.
                     </span>
                     <Button asChild size="sm" className="shrink-0">
-                        <Link href="/onboarding/pilot">Complete profile</Link>
+                        <Link href={PERSONAL_SETUP_PATH}>Complete profile</Link>
                     </Button>
                 </AlertDescription>
             </Alert>

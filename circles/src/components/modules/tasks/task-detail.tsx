@@ -58,6 +58,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Badge } from "@/components/ui/badge";
 import RichText from "../feeds/RichText";
+import { PERSONAL_SETUP_PATH } from "@/lib/verification-readiness";
 import ImageThumbnailCarousel from "@/components/ui/image-thumbnail-carousel";
 import {
     changeTaskStageAction, // Renamed action
@@ -1299,7 +1300,7 @@ const TaskDetail: React.FC<TaskDetailProps> = ({ task, circle, permissions, curr
                         {shiftModerateProfileNote && (
                             <div className="mt-4 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700">
                                 {shiftModerateProfileNote}{" "}
-                                <Link href="/onboarding/pilot" className="font-medium underline">
+                                <Link href={PERSONAL_SETUP_PATH} className="font-medium underline">
                                     Complete your profile
                                 </Link>
                             </div>
