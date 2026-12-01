@@ -1,6 +1,24 @@
+import Link from "next/link";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
 import { ResendVerificationEmail } from "@/components/auth/resend-verification-email";
 import PeerifyContactDialog from "@/components/pages/contact/peerify-contact-dialog";
+import { getAuthenticatedUserDid } from "@/lib/auth/auth";
+import { Circles } from "@/lib/data/db";
+import { SET_UP_NOW_BUTTON, SET_UP_NOW_NOTE, SET_UP_NOW_PATH } from "@/lib/auth/unconfirmed-email-copy";
+
+// F23 (Tim, 2026-12-01): shown only to a logged-in account that isn't confirmed yet.
+const isLoggedInAndUnconfirmed = async (): Promise<boolean> => {
+    let did: string | undefined;
+    try {
+        did = await getAuthenticatedUserDid();
+    } catch {
+        return false;
+    }
+    if (!did) return false;
+    const account = await Circles.findOne({ did }, { projection: { isEmailVerified: 1 } });
+    return Boolean(account) && account!.isEmailVerified !== true;
+};
 
 type PageProps = {
     searchParams: Promise<{
@@ -13,6 +31,7 @@ type PageProps = {
 
 export default async function PilotCheckEmailPage(props: PageProps) {
     const searchParams = await props.searchParams;
+    const canSetUpNow = await isLoggedInAndUnconfirmed();
 
     return (
         <div className="flex min-h-screen items-center justify-center bg-[#f7f2ea] px-4 py-10">
@@ -30,6 +49,14 @@ export default async function PilotCheckEmailPage(props: PageProps) {
                         Click the link in your email to finish creating your account and log in. No password
                         needed — we&apos;ll always log you in this way.
                     </p>
+                    {canSetUpNow ? (
+                        <div data-set-up-now className="space-y-2 rounded-md border border-[#e3d5c2] bg-white/60 p-3">
+                            <p className="text-sm text-[#6b5f52]">{SET_UP_NOW_NOTE}</p>
+                            <Button asChild>
+                                <Link href={SET_UP_NOW_PATH}>{SET_UP_NOW_BUTTON}</Link>
+                            </Button>
+                        </div>
+                    ) : null}
                     <p className="text-xs text-[#6b5f52]">
                         Didn&apos;t get the email? Check your spam folder, and that the address above is spelled right.
                     </p>
