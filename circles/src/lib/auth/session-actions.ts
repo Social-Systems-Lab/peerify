@@ -4,6 +4,7 @@
 
 import { getAuthenticatedUserDid } from "./auth";
 import { createSession, generateUserToken } from "./jwt";
+import { getCurrentLoginMethod } from "./login-method";
 import { logOutAllSessions } from "./session-version";
 
 export type LogOutEverywhereResult = { success: true } | { success: false; message: string };
@@ -14,7 +15,9 @@ export async function logOutEverywhereElseAction(): Promise<LogOutEverywhereResu
     const did = await getAuthenticatedUserDid();
     if (!did) return { success: false, message: "You need to be logged in." };
 
+    // This browser keeps its login, including how it logged in (login-method.ts).
+    const loginMethod = await getCurrentLoginMethod();
     const version = await logOutAllSessions(did);
-    await createSession(await generateUserToken(did, version));
+    await createSession(await generateUserToken(did, version, loginMethod));
     return { success: true };
 }

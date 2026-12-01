@@ -3,8 +3,9 @@ import { getAuthenticatedUserDid } from "@/lib/auth/auth";
 import { getUserPrivate } from "@/lib/data/user";
 import SubscriptionFormSettings from "./subscription-form-settings";
 import { LogOutEverywhereCard } from "./log-out-everywhere-card";
-import { SetPasswordCard } from "./set-password-card";
-import { hasOwnPassword } from "@/lib/auth/password-status";
+import { SetPasswordCard, UnclaimedAccountPasswordNote } from "./set-password-card";
+import { hasOwnPassword, isUnclaimedTeamBuiltAccount } from "@/lib/auth/password-status";
+import { getCurrentLoginMethod } from "@/lib/auth/login-method";
 
 type SubscriptionProps = {
     params: Promise<{ handle: string }>;
@@ -32,7 +33,14 @@ export default async function SubscriptionPage(props: SubscriptionProps) {
                 <SubscriptionFormSettings user={user} />
             </div>
             <div className="mt-8 max-w-5xl space-y-8">
-                <SetPasswordCard askCurrentPassword={hasOwnPassword(user)} />
+                {isUnclaimedTeamBuiltAccount(user) ? (
+                    <UnclaimedAccountPasswordNote />
+                ) : (
+                    <SetPasswordCard
+                        askCurrentPassword={hasOwnPassword(user)}
+                        loggedInWithEmailLink={(await getCurrentLoginMethod()) === "email-link"}
+                    />
+                )}
                 <LogOutEverywhereCard />
             </div>
         </div>

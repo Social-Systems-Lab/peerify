@@ -16,13 +16,23 @@ import { useToast } from "@/components/ui/use-toast";
 import { setPasswordAction } from "@/lib/auth/actions";
 import { getUserPrivateAction } from "@/components/modules/home/actions";
 import { userAtom } from "@/lib/data/atoms";
+import { UNCLAIMED_ACCOUNT_PASSWORD_MESSAGE } from "@/lib/auth/password-status";
 
 export const SET_PASSWORD_DESCRIPTION =
     "You log in with an email link. If you'd like, set a password so you can also log in with your email and password. Setting it logs you out on your other devices; you stay logged in here.";
+// When this browser didn't log in with an email link, or it isn't known (F17, login-method.ts).
+export const SET_PASSWORD_DESCRIPTION_OTHER =
+    "You don't have a password of your own yet. If you'd like, set one so you can log in with your email and password. Setting it logs you out on your other devices; you stay logged in here.";
 export const CHANGE_PASSWORD_DESCRIPTION =
     "Changing your password logs you out on your other devices. You stay logged in here.";
 
-export function SetPasswordCard({ askCurrentPassword }: { askCurrentPassword: boolean }) {
+export function SetPasswordCard({
+    askCurrentPassword,
+    loggedInWithEmailLink = false,
+}: {
+    askCurrentPassword: boolean;
+    loggedInWithEmailLink?: boolean;
+}) {
     const router = useRouter();
     const { toast } = useToast();
     const [, setUser] = useAtom(userAtom);
@@ -72,7 +82,11 @@ export function SetPasswordCard({ askCurrentPassword }: { askCurrentPassword: bo
             <CardHeader>
                 <CardTitle>{askCurrentPassword ? "Change password" : "Set a password"}</CardTitle>
                 <CardDescription>
-                    {askCurrentPassword ? CHANGE_PASSWORD_DESCRIPTION : SET_PASSWORD_DESCRIPTION}
+                    {askCurrentPassword
+                        ? CHANGE_PASSWORD_DESCRIPTION
+                        : loggedInWithEmailLink
+                          ? SET_PASSWORD_DESCRIPTION
+                          : SET_PASSWORD_DESCRIPTION_OTHER}
                 </CardDescription>
             </CardHeader>
             <CardContent>
@@ -121,6 +135,19 @@ export function SetPasswordCard({ askCurrentPassword }: { askCurrentPassword: bo
                     </Button>
                 </form>
             </CardContent>
+        </Card>
+    );
+}
+
+// In place of the form on a team-built account its owner hasn't claimed yet (F17): setPasswordAction
+// refuses there too.
+export function UnclaimedAccountPasswordNote() {
+    return (
+        <Card id="password" data-unclaimed-password-note>
+            <CardHeader>
+                <CardTitle>Password</CardTitle>
+                <CardDescription>{UNCLAIMED_ACCOUNT_PASSWORD_MESSAGE}</CardDescription>
+            </CardHeader>
         </Card>
     );
 }

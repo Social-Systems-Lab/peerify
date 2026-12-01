@@ -10,6 +10,9 @@
 // - the Settings card asks for the current password only when there is one;
 // - the owner gets an email whenever a password is set, changed or reset: what happened, when, how, and
 //   what to do if it wasn't them; never the password or a link; none for a refused attempt.
+// - F17 (2026-12-01): the home card isn't shown to the team on an unclaimed team-built account, nor
+//   before the email is confirmed; "You logged in with an email link" (home) and "You log in with an
+//   email link" (Settings) only when this browser logged in with one (the "lm" claim, login-method.ts).
 // Real key files in a temporary folder, real JWT/session code with a cookie jar, the in-memory fake
 // database; the cards render in jsdom.
 
@@ -89,8 +92,14 @@ mock.module("@/lib/data/member", () => ({ ...realMember, addMember: async () => 
 
 const { AUTH_COOKIE_NAME } = await import("./cookie");
 const { createUserAccount, getAuthenticatedUserDid, getUserPrivateKey, createUserSession } = await import("./auth");
-const { setPasswordAction, dismissSetPasswordPromptAction, resetPassword } = await import("./actions");
-const { hasOwnPassword, shouldOfferSetPassword } = await import("./password-status");
+const { setPasswordAction, dismissSetPasswordPromptAction, resetPassword, consumeLoginLink } = await import(
+    "./actions"
+);
+const { logOutEverywhereElseAction } = await import("./session-actions");
+const { getCurrentLoginMethod } = await import("./login-method");
+const { hasOwnPassword, shouldOfferSetPassword, UNCLAIMED_ACCOUNT_PASSWORD_MESSAGE } = await import(
+    "./password-status"
+);
 const { buildPasswordChangedEmailModel, formatPasswordChangeTime } = await import("./password-changed-email");
 
 const doc = (handle: string) => fakeDb.col("Circles").docs.find((d) => d.handle === handle)!;
@@ -148,12 +157,50 @@ describe("who has a password of their own", () => {
     });
 
     test("the card is offered to people without one, until 'Not now'", () => {
-        expect(shouldOfferSetPassword({ createdByAdminDid: "did-admin" })).toBe(true);
-        expect(
-            shouldOfferSetPassword({ createdByAdminDid: "did-admin", setPasswordPromptDismissedAt: new Date() }),
-        ).toBe(false);
+        const claimed = { createdByAdminDid: "did-admin", claimedAt: new Date() };
+        expect(shouldOfferSetPassword(claimed)).toBe(true);
+        expect(shouldOfferSetPassword({ metadata: { onboardingFlow: "pilot-quick-signup" } })).toBe(true);
+        expect(shouldOfferSetPassword({ ...claimed, setPasswordPromptDismissedAt: new Date() })).toBe(false);
         expect(shouldOfferSetPassword({})).toBe(false);
         expect(shouldOfferSetPassword(null)).toBe(false);
+    });
+
+    test("F17: never to the team on an unclaimed team-built account, nor before the email is confirmed", () => {
+        expect(shouldOfferSetPassword({ createdByAdminDid: "did-admin" })).toBe(false);
+        expect(shouldOfferSetPassword({ createdByAdminDid: "did-admin", claimedAt: new Date() })).toBe(true);
+        const pilot = { metadata: { onboardingFlow: "pilot-quick-signup" } };
+        expect(shouldOfferSetPassword({ ...pilot, isEmailVerified: false })).toBe(false);
+        expect(shouldOfferSetPassword({ ...pilot, isEmailVerified: true })).toBe(true);
+    });
+});
+
+describe("how this browser logged in (F17)", () => {
+    test("a login link marks the login as an email link", async () => {
+        const did = await pilotAccount("sam");
+        doc("sam").isEmailVerified = true;
+        doc("sam").loginLinkToken = crypto.createHash("sha256").update("raw-login-token").digest("hex");
+        doc("sam").loginLinkTokenExpiry = new Date(Date.now() + 60_000);
+        jar.clear();
+        expect((await consumeLoginLink("raw-login-token")).success).toBe(true);
+        expect(await getAuthenticatedUserDid()).toBe(did);
+        expect(await getCurrentLoginMethod()).toBe("email-link");
+    });
+
+    test("a password login (or a cookie from before this change) isn't known to be one", async () => {
+        const did = await ordinaryAccount("ola", "ola's password");
+        onDevice(await logInHere(did));
+        expect(await getCurrentLoginMethod()).toBeUndefined();
+        jar.clear();
+        expect(await getCurrentLoginMethod()).toBeUndefined();
+    });
+
+    test("'Log out everywhere else' keeps this browser's login method", async () => {
+        const did = await pilotAccount("sam");
+        jar.clear();
+        await createUserSession({} as any, did, "email-link");
+        expect((await logOutEverywhereElseAction()).success).toBe(true);
+        expect(await getAuthenticatedUserDid()).toBe(did);
+        expect(await getCurrentLoginMethod()).toBe("email-link");
     });
 });
 
@@ -179,9 +226,40 @@ describe("setPasswordAction", () => {
         const did = await pilotAccount("owls");
         doc("owls").metadata = {};
         doc("owls").createdByAdminDid = "did-admin";
+        doc("owls").claimedAt = new Date();
         onDevice(await logInHere(did));
         expect(await setPasswordAction({ newPassword: "owner's password" })).toEqual({ success: true });
         expect(canLogIn(did, "owner's password")).toBe(true);
+    });
+
+    test("F17: the team on an unclaimed team-built account can't set or change a password", async () => {
+        const did = await pilotAccount("owls");
+        doc("owls").metadata = {};
+        doc("owls").createdByAdminDid = "did-admin";
+        onDevice(await logInHere(did));
+        expect(await setPasswordAction({ newPassword: "team's choice" })).toEqual({
+            success: false,
+            error: UNCLAIMED_ACCOUNT_PASSWORD_MESSAGE,
+        });
+        // Even with a password chosen earlier (asked for the current one): still refused, nothing checked.
+        doc("owls").passwordChosenAt = new Date();
+        expect(await setPasswordAction({ currentPassword: "anything", newPassword: "team's choice" })).toEqual({
+            success: false,
+            error: UNCLAIMED_ACCOUNT_PASSWORD_MESSAGE,
+        });
+        expect(failuresRecorded).toEqual([]);
+        expect(canLogIn(did, "team's choice")).toBe(false);
+        expect(postmark.sent.length).toBe(0);
+        expect(await getAuthenticatedUserDid()).toBe(did);
+    });
+
+    test("F17: an unconfirmed account can set a password, but no email goes to the unconfirmed address", async () => {
+        const did = await pilotAccount("sam");
+        expect(doc("sam").isEmailVerified).toBe(false);
+        onDevice(await logInHere(did));
+        expect(await setPasswordAction({ newPassword: "my new password" })).toEqual({ success: true });
+        expect(canLogIn(did, "my new password")).toBe(true);
+        expect(postmark.sent.length).toBe(0);
     });
 
     test("once set, changing it needs the current password; the keypair is kept", async () => {
@@ -273,6 +351,7 @@ describe("setPasswordAction", () => {
 describe("Not now", () => {
     test("stored on the account, so the card doesn't come back", async () => {
         const did = await pilotAccount("sam");
+        doc("sam").isEmailVerified = true;
         onDevice(await logInHere(did));
         expect(shouldOfferSetPassword(doc("sam"))).toBe(true);
         expect(await dismissSetPasswordPromptAction()).toEqual({ success: true });
@@ -293,6 +372,7 @@ describe("the email to the owner", () => {
 
     test("set in Settings: one email, saying it was set, when, and what to do if it wasn't them", async () => {
         const did = await pilotAccount("sam");
+        doc("sam").isEmailVerified = true;
         onDevice(await logInHere(did));
         await setPasswordAction({ newPassword: "my new password" });
 
@@ -310,6 +390,7 @@ describe("the email to the owner", () => {
 
     test("changed in Settings: 'changed'", async () => {
         const did = await ordinaryAccount("ola", "chosen at signup");
+        doc("ola").isEmailVerified = true;
         onDevice(await logInHere(did));
         await setPasswordAction({ currentPassword: "chosen at signup", newPassword: "something else" });
         const model = passwordEmails()[0].templateModel;
@@ -369,7 +450,9 @@ const { act } = await import("react");
 const { createStore, Provider } = await import("jotai");
 const { userAtom } = await import("@/lib/data/atoms");
 const { SetPasswordPrompt } = await import("@/components/modules/home/set-password-prompt");
-const { SetPasswordCard } = await import("@/app/circles/[handle]/settings/subscription/set-password-card");
+const { SetPasswordCard, UnclaimedAccountPasswordNote } = await import(
+    "@/app/circles/[handle]/settings/subscription/set-password-card"
+);
 
 const render = async (element: React.ReactElement, user?: Record<string, unknown>) => {
     const store = createStore();
@@ -378,6 +461,8 @@ const render = async (element: React.ReactElement, user?: Record<string, unknown
     document.body.appendChild(container);
     const root = createRoot(container);
     await act(async () => root.render(<Provider store={store}>{element}</Provider>));
+    // The home card asks the server how this browser logged in before it shows.
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 30)));
     const html = container.innerHTML;
     await act(async () => root.unmount());
     container.remove();
@@ -386,7 +471,11 @@ const render = async (element: React.ReactElement, user?: Record<string, unknown
 
 describe("the cards", () => {
     test("home: shown to someone without a password, linking to the Settings form", async () => {
-        const html = await render(<SetPasswordPrompt />, { handle: "sam", createdByAdminDid: "did-admin" });
+        const html = await render(<SetPasswordPrompt />, {
+            handle: "sam",
+            createdByAdminDid: "did-admin",
+            claimedAt: new Date(),
+        });
         expect(html).toContain("data-set-password-prompt");
         expect(html).toContain("/circles/sam/settings/subscription#password");
         expect(html).toContain("Not now");
@@ -397,6 +486,7 @@ describe("the cards", () => {
             await render(<SetPasswordPrompt />, {
                 handle: "sam",
                 createdByAdminDid: "did-admin",
+                claimedAt: new Date(),
                 setPasswordPromptDismissedAt: new Date(),
             }),
         ).not.toContain("data-set-password-prompt");
@@ -406,6 +496,7 @@ describe("the cards", () => {
 
     test("after setting a password in Settings, the home card's user is updated without a reload", async () => {
         const did = await pilotAccount("sam");
+        doc("sam").isEmailVerified = true;
         onDevice(await logInHere(did));
         const store = createStore();
         store.set(userAtom, { ...doc("sam") } as any);
@@ -441,6 +532,66 @@ describe("the cards", () => {
 
         expect(canLogIn(did, "my new password")).toBe(true);
         expect(shouldOfferSetPassword(store.get(userAtom) as any)).toBe(false);
+    });
+
+    test("F17 home: not to the team on an unclaimed team-built account, nor while the email is unconfirmed", async () => {
+        expect(await render(<SetPasswordPrompt />, { handle: "sam", createdByAdminDid: "did-admin" })).not.toContain(
+            "data-set-password-prompt",
+        );
+        expect(
+            await render(<SetPasswordPrompt />, {
+                handle: "sam",
+                metadata: { onboardingFlow: "pilot-quick-signup" },
+                isEmailVerified: false,
+            }),
+        ).not.toContain("data-set-password-prompt");
+    });
+
+    test("F17 home: 'You logged in with an email link' only when this browser did", async () => {
+        const did = await pilotAccount("sam");
+        const user = { ...doc("sam"), isEmailVerified: true };
+        jar.clear();
+        await createUserSession({} as any, did, "email-link");
+        const viaLink = await render(<SetPasswordPrompt />, user);
+        expect(viaLink).toContain("You logged in with an email link.");
+
+        jar.clear();
+        await createUserSession({} as any, did);
+        const otherwise = await render(<SetPasswordPrompt />, user);
+        expect(otherwise).toContain("data-set-password-prompt");
+        expect(otherwise).not.toContain("email link");
+        expect(otherwise).toContain("You don't have a password of your own yet.");
+    });
+
+    test("F17 Settings: 'You log in with an email link' only when this browser did", async () => {
+        expect(await render(<SetPasswordCard askCurrentPassword={false} loggedInWithEmailLink />)).toContain(
+            "You log in with an email link.",
+        );
+        const otherwise = await render(<SetPasswordCard askCurrentPassword={false} />);
+        expect(otherwise).not.toContain("email link");
+        expect(otherwise).toContain("You don't have a password of your own yet.");
+    });
+
+    test("F17 Settings: on an unclaimed team-built account, a note in place of the form", async () => {
+        const { default: SubscriptionPage } = await import("@/app/circles/[handle]/settings/subscription/page");
+        const did = await pilotAccount("owls");
+        doc("owls").metadata = {};
+        doc("owls").createdByAdminDid = "did-admin";
+        onDevice(await logInHere(did));
+        const page = async () => {
+            const element = await SubscriptionPage({ params: Promise.resolve({ handle: "owls" }) });
+            const children = React.Children.toArray((element as any).props.children[2].props.children);
+            return children.map((child: any) => child.type);
+        };
+        expect(await page()).toContain(UnclaimedAccountPasswordNote);
+        expect(await page()).not.toContain(SetPasswordCard);
+        doc("owls").claimedAt = new Date();
+        expect(await page()).toContain(SetPasswordCard);
+        expect(await page()).not.toContain(UnclaimedAccountPasswordNote);
+
+        const note = await render(<UnclaimedAccountPasswordNote />);
+        expect(note).toContain("hasn't been handed over yet");
+        expect(note).not.toContain("<form");
     });
 
     test("Settings: the current password field only when there is one", async () => {

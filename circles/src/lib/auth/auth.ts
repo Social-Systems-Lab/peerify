@@ -470,9 +470,13 @@ export const getAuthorizedMembers = async (circle: string | Circle, feature: Fea
     return await getCirclesByDids(memberDids, { identityOnly: true });
 };
 
-export async function createUserSession(_user: UserPrivate, userDid: string): Promise<string> {
+export async function createUserSession(
+    _user: UserPrivate,
+    userDid: string,
+    loginMethod?: "email-link",
+): Promise<string> {
     // Issued at the account's current session version, so a new login after "log out everywhere" works.
-    let token = await generateUserToken(userDid, await getAccountSessionVersion(userDid));
+    let token = await generateUserToken(userDid, await getAccountSessionVersion(userDid), loginMethod);
     await createSession(token);
 
     return token;

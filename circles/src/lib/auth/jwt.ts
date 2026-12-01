@@ -44,11 +44,21 @@ export const createSession = async (token: string) => {
 
 // sessionVersion: the account's session version (session-version.ts). 0, the default, adds no claim,
 // so cookies for accounts never logged out everywhere are exactly as before.
-export const generateUserToken = async (did: string, sessionVersion = 0): Promise<string> => {
+// loginMethod: "email-link" for a login made by clicking an emailed link (login-method.ts), as the "lm"
+// claim; other logins carry none.
+export const generateUserToken = async (
+    did: string,
+    sessionVersion = 0,
+    loginMethod?: "email-link",
+): Promise<string> => {
     const iat = Math.floor(Date.now() / 1000);
     const exp = iat + 24 * 60 * 60 * 90; // 90 days
 
-    return new SignJWT(sessionVersion > 0 ? { userDid: did, sv: sessionVersion } : { userDid: did })
+    return new SignJWT({
+        userDid: did,
+        ...(sessionVersion > 0 ? { sv: sessionVersion } : {}),
+        ...(loginMethod ? { lm: loginMethod } : {}),
+    })
         .setProtectedHeader({ alg: "HS256", typ: "JWT" })
         .setExpirationTime(exp)
         .setIssuedAt(iat)

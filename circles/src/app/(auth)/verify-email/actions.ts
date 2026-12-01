@@ -74,7 +74,7 @@ export async function verifyEmailAction(token: string): Promise<VerifyEmailRespo
             // would leave the browser unauthenticated and break the "Continue to profile" hop that follows.
             if (user.did) {
                 const privateUser = await getUserPrivate(user.did);
-                await createUserSession(privateUser, user.did);
+                await createUserSession(privateUser, user.did, "email-link");
             }
             return {
                 success: false,
@@ -160,7 +160,7 @@ export async function verifyEmailAction(token: string): Promise<VerifyEmailRespo
         // (and any other own-profile-only UI) never triggers, unlike the check-email page's fallback link, which
         // stays inside the already-authenticated signup tab.
         const privateUser = await getUserPrivate(user.did);
-        await createUserSession(privateUser, user.did);
+        await createUserSession(privateUser, user.did, "email-link");
 
         // This branch only ever runs once per account — the moment isEmailVerified flips
         // false->true for the first time. Every later visit to a (now-consumed) verification

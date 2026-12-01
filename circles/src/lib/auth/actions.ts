@@ -23,7 +23,7 @@ import { completeFirstEmailVerification } from "../data/first-email-verification
 import { deriveKeyFileKey } from "./key-file";
 import { logOutAllSessions } from "./session-version";
 import { createSession, generateUserToken } from "./jwt";
-import { hasOwnPassword } from "./password-status";
+import { hasOwnPassword, isUnclaimedTeamBuiltAccount, UNCLAIMED_ACCOUNT_PASSWORD_MESSAGE } from "./password-status";
 import { sendPasswordChangedEmail } from "./password-changed-email";
 import { checkFailureDelay, clearFailures, rateLimitKey, recordFailure } from "../data/rate-limit";
 
@@ -320,10 +320,7 @@ export async function consumeLoginLink(token: string): Promise<ConsumeLoginLinkR
         }
 
         if (new Date() > user.loginLinkTokenExpiry) {
-            await Circles.updateOne(
-                { _id: user._id },
-                { $set: { loginLinkToken: null, loginLinkTokenExpiry: null } },
-            );
+            await Circles.updateOne({ _id: user._id }, { $set: { loginLinkToken: null, loginLinkTokenExpiry: null } });
             return { success: false, error: "This login link has expired. Please request a new one." };
         }
 
@@ -346,7 +343,7 @@ export async function consumeLoginLink(token: string): Promise<ConsumeLoginLinkR
         }
 
         const privateUser = await getUserPrivate(user.did);
-        await createUserSession(privateUser, user.did);
+        await createUserSession(privateUser, user.did, "email-link");
 
         return { success: true, handle: user.handle || undefined };
     } catch (error) {
@@ -375,6 +372,8 @@ export async function setPasswordAction(input: {
 
     const account = await Circles.findOne({ did });
     if (!account) return { success: false, error: "You need to be logged in." };
+    // The team, logged in to an account its owner hasn't claimed yet: no password from Settings (F17).
+    if (isUnclaimedTeamBuiltAccount(account)) return { success: false, error: UNCLAIMED_ACCOUNT_PASSWORD_MESSAGE };
 
     const parsed = passwordSchema.safeParse(input?.newPassword);
     if (!parsed.success) {
@@ -437,8 +436,11 @@ export async function setPasswordAction(input: {
     // Every other device is logged out; this browser gets a fresh cookie and stays logged in.
     const version = await logOutAllSessions(did);
     await createSession(await generateUserToken(did, version));
-    // Tell the owner (never the password or a link); a failed send doesn't undo the change.
-    await sendPasswordChangedEmail(account, hadOwnPassword ? "changed" : "set");
+    // Tell the owner (never the password or a link); a failed send doesn't undo the change. Not while the
+    // address is unconfirmed (F17): it may not be theirs.
+    if (account.isEmailVerified !== false) {
+        await sendPasswordChangedEmail(account, hadOwnPassword ? "changed" : "set");
+    }
     return { success: true };
 }
 
