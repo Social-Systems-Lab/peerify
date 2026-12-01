@@ -6,9 +6,10 @@
 // Postmark template alias "password-changed" (create it in Postmark before deploying; the wording to
 // paste is in the commit's report). Its subject is {{subject}}; its body uses name, intro_text,
 // logged_out_text, handover_text (optional) and if_not_you_text, which names the contact address
-// (hello@peerify.net). It doesn't use the shared defaults from applyEmailTemplateDefaults (product_url,
-// the linked signoff, support_email), so there's no link. A send failure never undoes the password
-// change: it's logged only.
+// (hello@peerify.net). The shared defaults that are links (product_url, company_url, the email
+// signoffs, support_email) are left out of its data altogether (LINK_FREE_TEMPLATE_ALIASES in
+// email.ts, F19), so it can never contain a link. A send failure never undoes the password change:
+// it's logged only.
 
 import { trySendEmail } from "@/lib/data/email";
 

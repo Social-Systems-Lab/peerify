@@ -361,13 +361,21 @@ describe("Not now", () => {
 
 describe("the email to the owner", () => {
     const passwordEmails = () => postmark.sent.filter((email) => email.templateAlias === "password-changed");
-    // No password and no link in any field the "password-changed" template uses. (Every email also gets
-    // the shared defaults, such as product_url and the linked signoff; that template doesn't use them.)
-    const TEMPLATE_FIELDS = ["subject", "name", "intro_text", "logged_out_text", "handover_text", "if_not_you_text"];
+    // No password and no link anywhere in the data Postmark gets (F19: the shared defaults that are links,
+    // product_url, company_url, the signoffs and support_email, are left out of it altogether).
     const expectNoSecretsOrLinks = (model: Record<string, any>, password: string) => {
-        const text = JSON.stringify(TEMPLATE_FIELDS.map((field) => model[field]));
+        for (const field of [
+            "product_url",
+            "company_url",
+            "email_signoff_html",
+            "email_signoff_text",
+            "support_email",
+        ]) {
+            expect(field in model).toBe(false);
+        }
+        const text = JSON.stringify(model);
         expect(text.includes(password)).toBe(false);
-        expect(/https?:|www\.|\/\/|\.one\b/.test(text)).toBe(false);
+        expect(/https?:|www\.|\/\/|\.one\b|<a\b|mailto:/i.test(text)).toBe(false);
     };
 
     test("set in Settings: one email, saying it was set, when, and what to do if it wasn't them", async () => {

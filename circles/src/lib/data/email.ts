@@ -40,7 +40,47 @@ const getTemplateString = (templateModel: Record<string, any>, ...keys: string[]
     return undefined;
 };
 
-export const applyEmailTemplateDefaults = (templateModel: Record<string, any>): Record<string, any> => {
+// Templates that must never contain a link (F19, Tim 2026-12-01): the "password-changed" email
+// (password-changed-email.ts). They don't get the shared defaults that are or contain links
+// (product_url, company_url, the email signoffs, support_email, action_url), and any other field that
+// looks like a link is dropped before sending.
+export const LINK_FREE_TEMPLATE_ALIASES: ReadonlySet<string> = new Set(["password-changed"]);
+const LINK_DEFAULT_FIELDS = [
+    "product_url",
+    "productUrl",
+    "company_url",
+    "email_signoff_html",
+    "email_signoff_text",
+    "support_email",
+    "action_url",
+    "actionUrl",
+] as const;
+const LOOKS_LIKE_LINK = /https?:|www\.|\/\/|<a\b|mailto:/i;
+
+const withoutLinks = (model: Record<string, any>, templateAlias: string): Record<string, any> => {
+    const clean: Record<string, any> = {};
+    for (const [key, value] of Object.entries(model)) {
+        if ((LINK_DEFAULT_FIELDS as readonly string[]).includes(key)) continue;
+        if (typeof value === "string" && LOOKS_LIKE_LINK.test(value)) {
+            console.error(`Email field "${key}" dropped (template ${templateAlias}): it must not contain a link.`);
+            continue;
+        }
+        clean[key] = value;
+    }
+    return clean;
+};
+
+export const applyEmailTemplateDefaults = (
+    templateModel: Record<string, any>,
+    templateAlias?: string,
+): Record<string, any> => {
+    if (templateAlias && LINK_FREE_TEMPLATE_ALIASES.has(templateAlias)) {
+        return withoutLinks(applySharedEmailTemplateDefaults(templateModel), templateAlias);
+    }
+    return applySharedEmailTemplateDefaults(templateModel);
+};
+
+const applySharedEmailTemplateDefaults = (templateModel: Record<string, any>): Record<string, any> => {
     const productUrl =
         getTemplateString(templateModel, "productUrl", "product_url") || process.env.CIRCLES_URL || "http://localhost:3000";
     const actionUrl = getTemplateString(templateModel, "actionUrl", "action_url");
@@ -124,7 +164,11 @@ export const createEmailSender = (
             return { ok: false, reason: "capture_refused", message: "Email capture mode is not allowed here." };
         }
         try {
-            const id = await active.store({ to, templateAlias, templateModel: applyEmailTemplateDefaults(templateModel) });
+            const id = await active.store({
+                to,
+                templateAlias,
+                templateModel: applyEmailTemplateDefaults(templateModel, templateAlias),
+            });
             console.log(`Email captured (template ${templateAlias}) for ${maskEmail(to)}`);
             return { ok: true, messageId: `captured:${id}` };
         } catch (error) {
@@ -148,7 +192,12 @@ export const createEmailSender = (
             return { ok: false, reason: "not_configured", message: "POSTMARK_SENDER_EMAIL is not configured." };
         }
 
-        const message = new TemplatedMessage(senderEmail, templateAlias, applyEmailTemplateDefaults(templateModel), to);
+        const message = new TemplatedMessage(
+            senderEmail,
+            templateAlias,
+            applyEmailTemplateDefaults(templateModel, templateAlias),
+            to,
+        );
 
         try {
             const response = await emailClient.sendEmailWithTemplate(message);
