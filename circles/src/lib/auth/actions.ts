@@ -24,6 +24,7 @@ import { deriveKeyFileKey } from "./key-file";
 import { logOutAllSessions } from "./session-version";
 import { createSession, generateUserToken } from "./jwt";
 import { hasOwnPassword } from "./password-status";
+import { sendPasswordChangedEmail } from "./password-changed-email";
 import { checkFailureDelay, clearFailures, rateLimitKey, recordFailure } from "../data/rate-limit";
 
 // Schema for the initiatePasswordReset action input
@@ -266,6 +267,8 @@ export async function resetPassword(token: string, newPassword: string): Promise
         // A new password logs the account out on every device (F13). This also covers the superadmin
         // handover (Reset password to a random value): every device the team used is logged out.
         await logOutAllSessions(existingDid);
+        // Tell the owner (never the password or a link); a failed send doesn't undo the reset.
+        await sendPasswordChangedEmail(user, "reset");
 
         return { success: true };
     } catch (error) {
@@ -379,7 +382,8 @@ export async function setPasswordAction(input: {
     }
 
     let currentPrivateKeyPem: string | undefined;
-    if (hasOwnPassword(account)) {
+    const hadOwnPassword = hasOwnPassword(account);
+    if (hadOwnPassword) {
         const failureKey = rateLimitKey("set-password:account", did);
         const delay = await checkFailureDelay(failureKey);
         if (!delay.allowed) {
@@ -433,6 +437,8 @@ export async function setPasswordAction(input: {
     // Every other device is logged out; this browser gets a fresh cookie and stays logged in.
     const version = await logOutAllSessions(did);
     await createSession(await generateUserToken(did, version));
+    // Tell the owner (never the password or a link); a failed send doesn't undo the change.
+    await sendPasswordChangedEmail(account, hadOwnPassword ? "changed" : "set");
     return { success: true };
 }
 

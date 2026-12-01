@@ -7,7 +7,9 @@
 //   works for logging in; every other device is logged out and this browser stays logged in;
 // - the optional "Set a password" card on the home page: shown to people without a password, gone
 //   after "Not now" (stored on the account) or once they have one;
-// - the Settings card asks for the current password only when there is one.
+// - the Settings card asks for the current password only when there is one;
+// - the owner gets an email whenever a password is set, changed or reset: what happened, when, how, and
+//   what to do if it wasn't them; never the password or a link; none for a refused attempt.
 // Real key files in a temporary folder, real JWT/session code with a cookie jar, the in-memory fake
 // database; the cards render in jsdom.
 
@@ -46,7 +48,7 @@ const appDir = fs.mkdtempSync(path.join(os.tmpdir(), "set-password-test-"));
 process.env.APP_DIR = appDir;
 afterAll(() => fs.rmSync(appDir, { recursive: true, force: true }));
 
-installPostmarkMock();
+const postmark = installPostmarkMock();
 const jar = new Map<string, string>();
 mock.module("next/headers", () => ({
     cookies: async () => ({
@@ -89,6 +91,7 @@ const { AUTH_COOKIE_NAME } = await import("./cookie");
 const { createUserAccount, getAuthenticatedUserDid, getUserPrivateKey, createUserSession } = await import("./auth");
 const { setPasswordAction, dismissSetPasswordPromptAction, resetPassword } = await import("./actions");
 const { hasOwnPassword, shouldOfferSetPassword } = await import("./password-status");
+const { buildPasswordChangedEmailModel, formatPasswordChangeTime } = await import("./password-changed-email");
 
 const doc = (handle: string) => fakeDb.col("Circles").docs.find((d) => d.handle === handle)!;
 const canLogIn = (did: string, password: string) => {
@@ -129,6 +132,7 @@ const onDevice = (token: string) => {
 beforeEach(() => {
     fakeDb.reset();
     jar.clear();
+    postmark.sent.length = 0;
     failuresRecorded.length = 0;
     failuresCleared.length = 0;
     delayedKeys = {};
@@ -273,6 +277,90 @@ describe("Not now", () => {
         expect(shouldOfferSetPassword(doc("sam"))).toBe(true);
         expect(await dismissSetPasswordPromptAction()).toEqual({ success: true });
         expect(shouldOfferSetPassword(doc("sam"))).toBe(false);
+    });
+});
+
+describe("the email to the owner", () => {
+    const passwordEmails = () => postmark.sent.filter((email) => email.templateAlias === "password-changed");
+    // No password and no link in any field the "password-changed" template uses. (Every email also gets
+    // the shared defaults, such as product_url and the linked signoff; that template doesn't use them.)
+    const TEMPLATE_FIELDS = ["subject", "name", "intro_text", "logged_out_text", "handover_text", "if_not_you_text"];
+    const expectNoSecretsOrLinks = (model: Record<string, any>, password: string) => {
+        const text = JSON.stringify(TEMPLATE_FIELDS.map((field) => model[field]));
+        expect(text.includes(password)).toBe(false);
+        expect(/https?:|www\.|\/\/|\.one\b/.test(text)).toBe(false);
+    };
+
+    test("set in Settings: one email, saying it was set, when, and what to do if it wasn't them", async () => {
+        const did = await pilotAccount("sam");
+        onDevice(await logInHere(did));
+        await setPasswordAction({ newPassword: "my new password" });
+
+        const sent = passwordEmails();
+        expect(sent.map((email) => email.to)).toEqual(["sam@example.test"]);
+        const model = sent[0].templateModel;
+        expect(model.subject).toBe("A password was set for your Peerify account");
+        expect(model.intro_text).toContain("in Settings while logged in");
+        expect(model.logged_out_text).toBe("Your account has been logged out on your other devices.");
+        expect(model.if_not_you_text).toContain('choose "Reset password"');
+        expect(model.if_not_you_text).toContain("let us know at hello@peerify.net.");
+        expect(JSON.stringify(model.if_not_you_text).includes("socialsystems")).toBe(false);
+        expectNoSecretsOrLinks(model, "my new password");
+    });
+
+    test("changed in Settings: 'changed'", async () => {
+        const did = await ordinaryAccount("ola", "chosen at signup");
+        onDevice(await logInHere(did));
+        await setPasswordAction({ currentPassword: "chosen at signup", newPassword: "something else" });
+        const model = passwordEmails()[0].templateModel;
+        expect(model.subject).toBe("Your Peerify password was changed");
+        expect(model.intro_text.startsWith("The password for your Peerify account was changed on")).toBe(true);
+        expectNoSecretsOrLinks(model, "something else");
+        expectNoSecretsOrLinks(model, "chosen at signup");
+    });
+
+    test("reset with a link: 'reset', logged out on all devices", async () => {
+        await ordinaryAccount("ola", "chosen at signup");
+        doc("ola").passwordResetToken = crypto.createHash("sha256").update("reset-token").digest("hex");
+        doc("ola").passwordResetTokenExpiry = new Date(Date.now() + 3600 * 1000);
+        expect(await resetPassword("reset-token", "after the reset")).toEqual({ success: true });
+
+        const sent = passwordEmails();
+        expect(sent.map((email) => email.to)).toEqual(["ola@example.test"]);
+        const model = sent[0].templateModel;
+        expect(model.intro_text).toContain("with a password reset link");
+        expect(model.logged_out_text).toBe("Your account has been logged out on all your devices.");
+        expect(model.handover_text).toBeUndefined();
+        expectNoSecretsOrLinks(model, "after the reset");
+        expectNoSecretsOrLinks(model, "reset-token");
+    });
+
+    test("the handover reset of an unclaimed team-built account says so; once claimed, it doesn't", () => {
+        const unclaimed = buildPasswordChangedEmailModel({ createdByAdminDid: "did-admin" }, "reset");
+        expect(unclaimed.handover_text).toContain("set up for you by the Peerify team");
+        expectNoSecretsOrLinks(unclaimed, "-");
+        const claimed = buildPasswordChangedEmailModel(
+            { createdByAdminDid: "did-admin", claimedAt: new Date() },
+            "reset",
+        );
+        expect(claimed.handover_text).toBeUndefined();
+        expect(buildPasswordChangedEmailModel({ createdByAdminDid: "did-admin" }, "set").handover_text).toBeUndefined();
+    });
+
+    test("refused attempts send nothing", async () => {
+        const did = await ordinaryAccount("ola", "chosen at signup");
+        onDevice(await logInHere(did));
+        await setPasswordAction({ currentPassword: "wrong", newPassword: "something else" });
+        await setPasswordAction({ newPassword: "short" });
+        expect(await resetPassword("unknown-token", "after the reset")).toEqual({
+            success: false,
+            error: "Invalid or expired reset token.",
+        });
+        expect(passwordEmails()).toEqual([]);
+    });
+
+    test("the time reads plainly, in UTC", () => {
+        expect(formatPasswordChangeTime(new Date("2026-12-01T14:05:00Z"))).toBe("1 December 2026 at 14:05 UTC");
     });
 });
 
