@@ -4,6 +4,8 @@
 // nothing; the artist spot search now asks only for places, neighbourhoods and addresses, and the hint
 // says to search for the area and then tap the map. Also, the search box no longer filters the results
 // a second time against the typed text (cmdk shouldFilter), which could hide results the API returned.
+// Password managers skip the field (2026-12-01): it isn't a login field, but read as a one-time-code box
+// it showed their inline icon.
 // Mounts the real picker in jsdom; mapbox-gl and fetch are stubs.
 
 import { beforeEach, describe, expect, mock, test } from "bun:test";
@@ -142,5 +144,45 @@ describe("the search results aren't filtered again", () => {
     test("other pickers don't ask for 'poi' either (unchanged)", async () => {
         const { types } = await search("personal", "Observatory");
         expect(types.includes("poi")).toBe(false);
+    });
+});
+
+describe("password managers skip the map search field", () => {
+    test("the field carries the skip attributes and keeps autocomplete one-time-code", async () => {
+        const store = createStore();
+        store.set(mapboxKeyAtom, "test-key");
+        const container = document.createElement("div");
+        document.body.appendChild(container);
+        const root = createRoot(container);
+        await act(async () => {
+            root.render(
+                <Provider store={store}>
+                    <LocationPicker
+                        value={undefined}
+                        onChange={() => undefined}
+                        compact
+                        profileLocation
+                        audience="artist-spot"
+                    />
+                </Provider>,
+            );
+        });
+        const input = container.querySelector("input[cmdk-input]") as HTMLInputElement;
+        const attributes = {
+            "data-1p-ignore": input.getAttribute("data-1p-ignore"),
+            "data-lpignore": input.getAttribute("data-lpignore"),
+            "data-bwignore": input.getAttribute("data-bwignore"),
+            "data-form-type": input.getAttribute("data-form-type"),
+            autocomplete: input.getAttribute("autocomplete"),
+        };
+        await act(async () => root.unmount());
+        container.remove();
+        expect(attributes).toEqual({
+            "data-1p-ignore": "true",
+            "data-lpignore": "true",
+            "data-bwignore": "true",
+            "data-form-type": "other",
+            autocomplete: "one-time-code",
+        });
     });
 });

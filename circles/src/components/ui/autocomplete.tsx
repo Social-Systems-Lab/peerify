@@ -40,6 +40,14 @@ export const LocationInput = React.forwardRef<React.ElementRef<typeof CommandPri
                     )}
                     {...props}
                     autoComplete="one-time-code"
+                    // A place search, not a login field: password managers skip it (their inline icon
+                    // showed in the field, read as a one-time-code box). 1Password, LastPass,
+                    // Bitwarden, Dashlane/others. The one-time-code value stays: it stops Chrome's
+                    // address autofill here.
+                    data-1p-ignore="true"
+                    data-lpignore="true"
+                    data-bwignore="true"
+                    data-form-type="other"
                 />
                 {showClearButton && (
                     <button
