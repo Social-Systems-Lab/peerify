@@ -34,8 +34,8 @@ export function RoleExplainerStep({ role, onGoToProfile, onContinueSetup }: Role
     return (
         <div className="space-y-6">
             <p className="text-sm text-muted-foreground">
-                It&apos;s off the public map by default, but findable by search — you can refine it anytime in
-                Settings. Now let&apos;s set up your <strong>public artist profile</strong>.
+                Your personal profile is never shown on the public map, but people can find it by searching. You can
+                change it anytime in Settings. Now let&apos;s set up your <strong>public artist profile</strong>.
             </p>
             <Button type="button" className="w-full" onClick={onContinueSetup}>
                 Continue with artist setup

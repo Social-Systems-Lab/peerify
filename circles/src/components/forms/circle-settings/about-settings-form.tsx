@@ -71,7 +71,7 @@ import {
     type PeerifyArtistProfile,
     type PeerifyVenueProfile,
 } from "@/lib/peerify/artist-profile";
-import { getArtistSpotNotice, usesArtistMapSpot } from "@/lib/artist-map-spot";
+import { canClearProfileLocation, getArtistSpotNotice, usesArtistMapSpot } from "@/lib/artist-map-spot";
 import { ArtistSpotNoticeBox } from "./artist-spot-notice";
 import { ARTIST_SPOT_HINT } from "@/lib/profile-location-copy";
 import { ABOUT_IMAGE_UPLOAD_MAX_BYTES, ABOUT_IMAGE_UPLOAD_MAX_MB } from "@/lib/image-upload-limits";
@@ -2286,6 +2286,8 @@ export function AboutSettingsForm({
                                         control={form.control as unknown as Control}
                                         isUser={isUserProfile}
                                         locationAudience={usesArtistMapSpot(circle) ? "artist-spot" : undefined}
+                                        // A published artist keeps a map spot (F14): it can be moved, not cleared.
+                                        allowLocationClear={canClearProfileLocation(circle)}
                                     />
                                 )}
                             />

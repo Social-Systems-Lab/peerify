@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Image from "next/image";
 import { FaCamera } from "react-icons/fa";
 import { updateCircleField } from "./actions";
@@ -37,6 +37,11 @@ const EditableImage: React.FC<EditableImageProps> = ({
     sizes = "(max-width: 768px) 100px, 150px",
 }) => {
     const [currentSrc, setCurrentSrc] = useState(src);
+    // A new picture saved elsewhere (Settings -> About) arrives as a new src when the page refreshes:
+    // show it, instead of the picture from first render until a full reload (F15).
+    useEffect(() => {
+        setCurrentSrc(src);
+    }, [src]);
     const { toast } = useToast();
 
     const handleFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {

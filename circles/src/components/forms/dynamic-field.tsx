@@ -56,6 +56,8 @@ type RenderFieldProps = {
     // Location fields only: overrides the picker audience worked out from isUser (artist profiles
     // pass "artist-spot").
     locationAudience?: ProfileLocationAudience;
+    // Location fields only: false hides the picker's clear button (a published artist profile, F14).
+    allowLocationClear?: boolean;
 };
 
 export const DynamicTextField: React.FC<RenderFieldProps> = ({ field, formField, collapse, readOnly, isUser }) => (
@@ -1065,6 +1067,7 @@ export const DynamicLocationField: React.FC<RenderFieldProps> = ({
     readOnly,
     isUser,
     locationAudience,
+    allowLocationClear,
 }) => {
     return (
         <FormItem>
@@ -1077,6 +1080,7 @@ export const DynamicLocationField: React.FC<RenderFieldProps> = ({
                     onChange={formField.onChange}
                     profileLocation
                     audience={locationAudience ?? (isUser ? "personal" : "default")}
+                    allowClear={allowLocationClear ?? true}
                 />
             </FormControl>
             {field.description && <FormDescription>{getUserOrCircleInfo(field.description, isUser)}</FormDescription>}

@@ -45,6 +45,9 @@ interface LocationPickerProps {
     // Profile locations only: whose location it is, which sets the checkbox wording and, in compact
     // mode, what unticked saves. See ProfileLocationAudience (lib/profile-location-copy.ts).
     audience?: ProfileLocationAudience;
+    // False hides the clear (x) button, e.g. on a published artist profile, which must keep its map
+    // spot (F14): picking a new spot still works.
+    allowClear?: boolean;
 }
 
 // Public rule for profile locations (lib/utils.ts): exact only with an explicit opt-in.
@@ -56,6 +59,7 @@ const LocationPicker: React.FC<LocationPickerProps> = ({
     compact = false,
     profileLocation = false,
     audience = "default",
+    allowClear = true,
 }) => {
     // Compact circle wizard: unticked is precision 4 without the opt-in (approximate public pin).
     const approximatePin = profileLocation && compact && audience === "map-approximate";
@@ -498,7 +502,7 @@ const LocationPicker: React.FC<LocationPickerProps> = ({
                 emptyMessage="No results found"
                 onSearch={fetchSuggestions}
                 isLocationConfirmed={isLocationConfirmed}
-                onClear={handleClearLocation}
+                onClear={allowClear ? handleClearLocation : undefined}
             />
             {!artistSpot && (
                 <Button

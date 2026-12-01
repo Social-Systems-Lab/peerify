@@ -42,7 +42,12 @@ export const LocationInput = React.forwardRef<React.ElementRef<typeof CommandPri
                     autoComplete="one-time-code"
                 />
                 {showClearButton && (
-                    <button type="button" onClick={onClear} className="ml-2 text-gray-500 hover:text-gray-700">
+                    <button
+                        type="button"
+                        onClick={onClear}
+                        aria-label="Clear location"
+                        className="ml-2 text-gray-500 hover:text-gray-700"
+                    >
                         <svg
                             xmlns="http://www.w3.org/2000/svg"
                             width="16"
@@ -174,7 +179,7 @@ export const AutoComplete = ({
                     disabled={disabled}
                     isConfirmed={isLocationConfirmed}
                     onClear={onClear}
-                    showClearButton={isLocationConfirmed}
+                    showClearButton={isLocationConfirmed && Boolean(onClear)}
                     className="text-base"
                 />
             </div>

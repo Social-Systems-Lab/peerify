@@ -37,7 +37,7 @@ import { FanDoneStep } from "./frames/fan/fan-done-step";
 import { ArtistTypeStep } from "./frames/artist/artist-type-step";
 import { WhatYouDoStep } from "./frames/artist/what-you-do-step";
 import { SongsStep } from "./frames/artist/songs-step";
-import { ArtistReadyStep } from "./frames/artist/artist-ready-step";
+import { ArtistReadyStep, getArtistReadyCopy } from "./frames/artist/artist-ready-step";
 
 // Known stock avatars a fresh circle can carry before any real upload — createPilotArtistCircle
 // always seeds the artist one, never the band one, regardless of the eventual A2 choice, so
@@ -127,6 +127,8 @@ export function PilotOnboardingFlow({
     const [, setUser] = useAtom(userAtom);
     const role: "fan" | "artist" = artistCircle ? "artist" : "fan";
     const [step, setStep] = useState<StepName>(initialStep ?? "photo");
+    // The end-of-setup screen's latest readiness check (F9); null until it has run.
+    const [artistReadyNow, setArtistReadyNow] = useState<boolean | null>(null);
     const [artistActFormat, setArtistActFormat] = useState(getInitialArtistActFormat(artistCircle));
 
     // Which phase `step` currently belongs to, and that phase's own step count — null for the
@@ -594,10 +596,11 @@ export function PilotOnboardingFlow({
             router.push(getCircleDefaultPath(artistCircle));
         };
 
+        const readyCopy = getArtistReadyCopy(artistReadyNow);
         return (
             <OnboardingCardShell
-                title="Your artist profile is set up"
-                subtitle="You can publish now, or add more information first."
+                title={readyCopy.title}
+                subtitle={readyCopy.subtitle}
                 stepLabel={stepLabel}
                 progress={progress}
             >
@@ -606,6 +609,7 @@ export function PilotOnboardingFlow({
                     initialReadiness={initialArtistReadiness}
                     onGoToProfile={goToArtistProfile}
                     onPublished={goToArtistProfile}
+                    onReadinessChecked={setArtistReadyNow}
                 />
             </OnboardingCardShell>
         );

@@ -24,6 +24,12 @@ export const usesArtistMapSpot = (circle?: Pick<Partial<Circle>, "circleType" | 
     );
 };
 
+// Settings: a published artist profile keeps a map spot (F14, Tim 2026-12-01), so its location field
+// has no clear button; the spot can still be moved. Drafts and every other profile can clear it.
+export const canClearProfileLocation = (
+    circle?: Pick<Partial<Circle>, "circleType" | "metadata" | "publishStatus"> | null,
+): boolean => !(usesArtistMapSpot(circle) && (circle?.publishStatus ?? "published") === "published");
+
 const hasValidLngLat = (location: Partial<Location> | null | undefined): boolean => {
     const lngLat = location?.lngLat;
     return Boolean(lngLat && Number.isFinite(lngLat.lng) && Number.isFinite(lngLat.lat));

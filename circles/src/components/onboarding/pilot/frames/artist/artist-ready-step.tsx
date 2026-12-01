@@ -14,7 +14,23 @@ type ArtistReadyStepProps = {
     initialReadiness: VerificationReadiness;
     onGoToProfile: () => void;
     onPublished: () => void;
+    // Each fresh readiness check (on mount, and after a refused publish), so the screen's heading can
+    // match it (F9).
+    onReadinessChecked?: (isReady: boolean) => void;
 };
+
+// The end-of-setup heading (F9, Tim 2026-12-01): "You can publish now" only when nothing is missing.
+// null while the first check is still running (the readiness from page load is out of date by now).
+export const getArtistReadyCopy = (isReady: boolean | null): { title: string; subtitle: string } =>
+    isReady === null
+        ? { title: "Your artist profile", subtitle: "Checking what's ready to publish…" }
+        : isReady
+          ? { title: "Your artist profile is set up", subtitle: "You can publish now, or add more information first." }
+          : {
+                title: "Almost there",
+                subtitle:
+                    "A few things are still missing before you can publish. They're listed below, and you can add them on your profile.",
+            };
 
 // Artist ready screen. `initialReadiness` was computed once, server-side, at page load —
 // stale by the time we get here since picture/About/location/guidelines may all have just
@@ -24,7 +40,13 @@ type ArtistReadyStepProps = {
 // disabled state reflect reality. Publish itself re-validates server-side again regardless
 // (publishCircleAction), so a stale client state here can never actually publish an
 // incomplete circle — this refetch is a UX nicety, not the enforcement boundary.
-export function ArtistReadyStep({ circleId, initialReadiness, onGoToProfile, onPublished }: ArtistReadyStepProps) {
+export function ArtistReadyStep({
+    circleId,
+    initialReadiness,
+    onGoToProfile,
+    onPublished,
+    onReadinessChecked,
+}: ArtistReadyStepProps) {
     const { toast } = useToast();
     const [readiness, setReadiness] = useState(initialReadiness);
     const [isRefreshing, setIsRefreshing] = useState(true);
@@ -39,6 +61,8 @@ export function ArtistReadyStep({ circleId, initialReadiness, onGoToProfile, onP
             }
             if (!cancelled) {
                 setIsRefreshing(false);
+                // If the check failed, the readiness from page load is all there is.
+                onReadinessChecked?.((fresh ?? initialReadiness).isReady);
             }
         })();
         return () => {
@@ -55,7 +79,10 @@ export function ArtistReadyStep({ circleId, initialReadiness, onGoToProfile, onP
             if (!result.success) {
                 toast({ title: "Not ready to publish yet", description: result.message, variant: "destructive" });
                 const fresh = await getPilotArtistReadinessAction(circleId);
-                if (fresh) setReadiness(fresh);
+                if (fresh) {
+                    setReadiness(fresh);
+                    onReadinessChecked?.(fresh.isReady);
+                }
                 return;
             }
             onPublished();
