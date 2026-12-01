@@ -53,6 +53,16 @@ interface LocationPickerProps {
 // Public rule for profile locations (lib/utils.ts): exact only with an explicit opt-in.
 const PROFILE_DEFAULT_PRECISION = 2;
 
+// What the search box asks Mapbox for, the same in every picker. The search only moves the map and the
+// pin: what's saved still follows the picker's precision, so a city-level picker can be found by street
+// and still saves only the city. Asking only for coarser types at city precision (the old
+// slice(0, precision + 1)) meant a street search found only cities (F16). Geocoding v5 no longer returns
+// points of interest, so "poi" isn't asked for: the artist spot hint says to search for the area and then
+// tap the map on the exact spot.
+export const LOCATION_SEARCH_TYPES = ["country", "region", "postcode", "place", "locality", "neighborhood", "address"];
+// Mapbox's default of 5 lets towns that share a street's name crowd the street out.
+const LOCATION_SEARCH_LIMIT = 10;
+
 const LocationPicker: React.FC<LocationPickerProps> = ({
     value,
     onChange,
@@ -342,14 +352,8 @@ const LocationPicker: React.FC<LocationPickerProps> = ({
 
             setIsLoading(true);
             try {
-                // An artist spot can also be a neighbourhood. Geocoding v5 no longer returns points of
-                // interest (venues, landmarks), so "poi" isn't asked for: the hint says to search for the
-                // area and then tap the map on the exact spot.
-                const types = artistSpot
-                    ? ["country", "region", "place", "locality", "neighborhood", "address"]
-                    : ["country", "region", "place", "address"].slice(0, precision + 1);
                 const response = await fetch(
-                    `https://api.mapbox.com/geocoding/v5/mapbox.places/${encodeURIComponent(query)}.json?access_token=${mapboxKey}&autocomplete=true&types=${types.join(",")}`,
+                    `https://api.mapbox.com/geocoding/v5/mapbox.places/${encodeURIComponent(query)}.json?access_token=${mapboxKey}&autocomplete=true&limit=${LOCATION_SEARCH_LIMIT}&types=${LOCATION_SEARCH_TYPES.join(",")}`,
                 );
                 const data = await response.json();
                 // validate response
@@ -369,7 +373,7 @@ const LocationPicker: React.FC<LocationPickerProps> = ({
                 setIsLoading(false);
             }
         },
-        [mapboxKey, precision, artistSpot],
+        [mapboxKey],
     );
 
     const handleSuggestionSelect = (option: Option) => {

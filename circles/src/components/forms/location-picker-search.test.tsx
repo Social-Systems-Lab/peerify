@@ -6,6 +6,9 @@
 // a second time against the typed text (cmdk shouldFilter), which could hide results the API returned.
 // Password managers skip the field (2026-12-01): it isn't a login field, but read as a one-time-code box
 // it showed their inline icon.
+// Street search (F16, 2026-12-01): searching a street found only cities, because a picker at city
+// precision (every profile location by default) asked Mapbox only for countries, regions and places.
+// Every picker now asks for the same types, addresses included; what's saved still follows the precision.
 // Mounts the real picker in jsdom; mapbox-gl and fetch are stubs.
 
 import { beforeEach, describe, expect, mock, test } from "bun:test";
@@ -144,6 +147,63 @@ describe("the search results aren't filtered again", () => {
     test("other pickers don't ask for 'poi' either (unchanged)", async () => {
         const { types } = await search("personal", "Observatory");
         expect(types.includes("poi")).toBe(false);
+    });
+});
+
+describe("street search in every picker (F16)", () => {
+    for (const audience of ["artist-spot", "personal", "default", "map-approximate"] as const) {
+        test(`${audience}: asks for streets and addresses, still no 'poi', up to 10 results`, async () => {
+            const { searchUrl, types } = await search(audience as any, "Hornsgatan");
+            for (const type of ["address", "neighborhood", "locality", "place"])
+                expect(types.includes(type)).toBe(true);
+            expect(types.includes("poi")).toBe(false);
+            expect(new URL(searchUrl!).searchParams.get("limit")).toBe("10");
+        });
+    }
+
+    test("a personal picker at city level found by street still saves only at city level", async () => {
+        const store = createStore();
+        store.set(mapboxKeyAtom, "test-key");
+        const container = document.createElement("div");
+        document.body.appendChild(container);
+        const root = createRoot(container);
+        const saved: any[] = [];
+        await act(async () => {
+            root.render(
+                <Provider store={store}>
+                    <LocationPicker
+                        value={undefined}
+                        onChange={(v) => saved.push(v)}
+                        compact
+                        profileLocation
+                        audience="personal"
+                    />
+                </Provider>,
+            );
+        });
+        const input = container.querySelector("input:not([type=checkbox])") as HTMLInputElement;
+        await act(async () => {
+            input.focus();
+            input.dispatchEvent(new window.FocusEvent("focus", { bubbles: true }));
+            const setValue = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value")!.set!;
+            setValue.call(input, "Hornsgatan");
+            input.dispatchEvent(new window.Event("input", { bubbles: true }));
+            await new Promise((resolve) => setTimeout(resolve, 30));
+        });
+        const option = [...container.querySelectorAll("[cmdk-item]")].find((el) =>
+            el.textContent?.includes(FEATURE.place_name),
+        ) as HTMLElement;
+        expect(option === undefined).toBe(false);
+        await act(async () => {
+            option.dispatchEvent(new window.MouseEvent("mousedown", { bubbles: true }));
+            option.click();
+            await new Promise((resolve) => setTimeout(resolve, 30));
+        });
+        await act(async () => root.unmount());
+        container.remove();
+        const last = saved.at(-1);
+        expect(last?.precision).toBe(2);
+        expect(last?.exactConfirmedAt).toBeUndefined();
     });
 });
 
