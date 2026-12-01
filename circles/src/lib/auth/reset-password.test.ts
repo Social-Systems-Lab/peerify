@@ -17,7 +17,8 @@ mock.module("@/lib/data/db", () => ({
     Circles: {
         findOne: (...args: Parameters<FakeCollection["findOne"]>) => circles.findOne(...args),
         updateOne: (...args: Parameters<FakeCollection["updateOne"]>) => circles.updateOne(...args),
-        findOneAndUpdate: (...args: Parameters<FakeCollection["findOneAndUpdate"]>) => circles.findOneAndUpdate(...args),
+        findOneAndUpdate: (...args: Parameters<FakeCollection["findOneAndUpdate"]>) =>
+            circles.findOneAndUpdate(...args),
     },
 }));
 // bun's module mocks are process-wide; this exposes everything src/lib/auth/actions.ts imports.
@@ -112,6 +113,16 @@ describe("resetPassword", () => {
         }
         expect(warnings.some((w) => w.includes("credential loss"))).toBe(false);
         expect(readPrivateKeyWithPassword(path.join(usersDir, "did-reset"), "new password 1").ok).toBe(true);
+    });
+
+    // F13 (2026-12-01): a reset logs the account out on every device (the superadmin handover's
+    // "Reset password to a random value" included); a refused reset logs nobody out.
+    test("a reset logs the account out everywhere; a refused one doesn't", async () => {
+        expect(await resetPassword(TOKEN, "new password 1")).toEqual({ success: true });
+        expect(circles.docs[0].sessionVersion).toBe(1);
+        seed(new Date(Date.now() - 1000));
+        await resetPassword(TOKEN, "new password 2");
+        expect(circles.docs[0].sessionVersion).toBeUndefined();
     });
 
     test("an unknown token is refused", async () => {

@@ -8,7 +8,8 @@ import { Account, AccountType, Challenge, Circle, Feature, Member, UserPrivate }
 import { ObjectId } from "mongodb";
 import { features, maxAccessLevel } from "../data/constants";
 import { cookies } from "next/headers";
-import { createSession, generateUserToken, verifyUserToken } from "./jwt";
+import { createSession, generateUserToken } from "./jwt";
+import { getAccountSessionVersion, LoggedOutSessionError, verifySessionToken } from "./session-version";
 import { readAuthToken } from "./cookie";
 import { createNewUser, getUserById, getUserPrivate } from "../data/user";
 import { addMember, getMembers } from "../data/member";
@@ -354,7 +355,14 @@ export const getAuthenticatedUserDid = async (): Promise<string | undefined> => 
         return undefined;
     }
 
-    let payload = await verifyUserToken(token);
+    let payload;
+    try {
+        payload = await verifySessionToken(token);
+    } catch (error) {
+        // Logged out everywhere since this cookie was issued: signed out, as without a cookie.
+        if (error instanceof LoggedOutSessionError) return undefined;
+        throw error;
+    }
     let userDid = payload.userDid as string;
     if (!userDid) {
         return undefined;
@@ -463,7 +471,8 @@ export const getAuthorizedMembers = async (circle: string | Circle, feature: Fea
 };
 
 export async function createUserSession(_user: UserPrivate, userDid: string): Promise<string> {
-    let token = await generateUserToken(userDid);
+    // Issued at the account's current session version, so a new login after "log out everywhere" works.
+    let token = await generateUserToken(userDid, await getAccountSessionVersion(userDid));
     await createSession(token);
 
     return token;

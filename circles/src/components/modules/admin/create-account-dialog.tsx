@@ -178,8 +178,8 @@ export function CreateAccountDialog({ onCreated }: { onCreated: () => void }) {
                                 </div>
                             </div>
                             <p className="text-xs text-muted-foreground">
-                                At handover: Reset password to a random value, log out on every device the team used,
-                                then the owner requests an email link from the login page.
+                                At handover: Reset password to a random value (this logs the account out on every device
+                                the team used), then the owner requests an email link from the login page.
                             </p>
                         </div>
                         <DialogFooter>

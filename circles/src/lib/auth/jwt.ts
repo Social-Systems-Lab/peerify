@@ -42,11 +42,13 @@ export const createSession = async (token: string) => {
     });
 };
 
-export const generateUserToken = async (did: string): Promise<string> => {
+// sessionVersion: the account's session version (session-version.ts). 0, the default, adds no claim,
+// so cookies for accounts never logged out everywhere are exactly as before.
+export const generateUserToken = async (did: string, sessionVersion = 0): Promise<string> => {
     const iat = Math.floor(Date.now() / 1000);
     const exp = iat + 24 * 60 * 60 * 90; // 90 days
 
-    return new SignJWT({ userDid: did })
+    return new SignJWT(sessionVersion > 0 ? { userDid: did, sv: sessionVersion } : { userDid: did })
         .setProtectedHeader({ alg: "HS256", typ: "JWT" })
         .setExpirationTime(exp)
         .setIssuedAt(iat)

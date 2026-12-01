@@ -1,7 +1,7 @@
 // actions.ts
 "use server";
 
-import { verifyUserToken } from "@/lib/auth/jwt";
+import { LoggedOutSessionError, verifySessionToken } from "@/lib/auth/session-version";
 import { getAuthenticatedUserDid } from "@/lib/auth/auth";
 import { updateCircle } from "@/lib/data/circle";
 import { getUserPrivate } from "@/lib/data/user";
@@ -31,7 +31,7 @@ export async function checkAuth(): Promise<CheckAuthResponse> {
 
     try {
         if (token) {
-            let payload = await verifyUserToken(token);
+            let payload = await verifySessionToken(token);
             // Only a session token with a userDid; getUserPrivate(undefined) would query { did: null }.
             if (payload && typeof payload.userDid === "string" && payload.userDid) {
                 // user is authenticated
@@ -41,14 +41,19 @@ export async function checkAuth(): Promise<CheckAuthResponse> {
             }
         }
     } catch (error) {
-        console.error("Error verifying token", error);
+        if (error instanceof LoggedOutSessionError) {
+            // Logged out everywhere since this cookie was issued (F13): expected, not an error. Clear the
+            // cookie so this browser is plainly signed out and the next page load doesn't check it again.
+            await clearAuthCookies();
+        } else {
+            console.error("Error verifying token", error);
+        }
     }
 
     return { user: undefined, authenticated: false };
 }
 
-export async function logOut(): Promise<void> {
-    // clear session
+const clearAuthCookies = async (): Promise<void> => {
     const cookieStore = await cookies();
     for (const cookieName of getAuthCookieNamesForClearing()) {
         cookieStore.set(cookieName, "", {
@@ -59,6 +64,11 @@ export async function logOut(): Promise<void> {
             maxAge: 0,
         });
     }
+};
+
+export async function logOut(): Promise<void> {
+    // clear session
+    await clearAuthCookies();
 
     // clear cache
     revalidatePath(`/`);

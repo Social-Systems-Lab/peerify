@@ -21,6 +21,7 @@ import { Circles } from "../data/db";
 import { getUserPrivate } from "../data/user";
 import { completeFirstEmailVerification } from "../data/first-email-verification";
 import { deriveKeyFileKey } from "./key-file";
+import { logOutAllSessions } from "./session-version";
 
 // Schema for the initiatePasswordReset action input
 const initiateResetSchema = z.object({
@@ -252,6 +253,10 @@ export async function resetPassword(token: string, newPassword: string): Promise
                 return { success: false, error: "Failed to update user record. Please contact support." };
             }
         }
+
+        // A new password logs the account out on every device (F13). This also covers the superadmin
+        // handover (Reset password to a random value): every device the team used is logged out.
+        await logOutAllSessions(existingDid);
 
         return { success: true };
     } catch (error) {

@@ -997,6 +997,9 @@ export const circleSchema = z.object({
     emailVerificationSendCount24h: z.number().optional(),
     // Login Link Fields (passwordless magic-link login, e.g. for pilot-signup accounts
     // whose password is a random value nobody knows)
+    // Session version (src/lib/auth/session-version.ts): raised to log the account out on every device.
+    // Absent means 0. Login cookies carry the version they were issued at.
+    sessionVersion: z.number().int().nonnegative().optional(),
     loginLinkToken: z.string().nullable().optional(),
     loginLinkTokenExpiry: z.date().nullable().optional(),
     // Login-link send limit (requestLoginLinkAction), same shape as the verification resend fields.

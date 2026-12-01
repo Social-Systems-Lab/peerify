@@ -1,6 +1,6 @@
 "use server";
 
-import { verifyUserToken } from "@/lib/auth/jwt";
+import { verifySessionToken } from "@/lib/auth/session-version";
 import { readAuthToken } from "@/lib/auth/cookie";
 import { addMember, canViewUnpublishedCircle, countAdmins, getMember, removeMember } from "@/lib/data/member";
 import { ChatRoom, Circle, UserPrivate } from "@/models/models";
@@ -116,7 +116,7 @@ export const followCircle = async (circle: Circle, answers?: Record<string, stri
             return { success: false, message: "You need to be logged in to follow a circle" };
         }
 
-        let payload = await verifyUserToken(token);
+        let payload = await verifySessionToken(token);
         let userDid = payload.userDid as string;
         if (!userDid) {
             return { success: false, message: "Authentication failed" };
@@ -209,7 +209,7 @@ export const applyForCrewMembership = async (circle: Circle, message: string): P
             return { success: false, message: "You need to be logged in to apply for Crew" };
         }
 
-        let payload = await verifyUserToken(token);
+        let payload = await verifySessionToken(token);
         let userDid = payload.userDid as string;
         if (!userDid) {
             return { success: false, message: "Authentication failed" };
@@ -276,7 +276,7 @@ export const leaveCircle = async (circle: Circle): Promise<CircleActionResponse>
             return { success: false, message: "You need to be logged in to leave a circle" };
         }
 
-        let payload = await verifyUserToken(token);
+        let payload = await verifySessionToken(token);
         let userDid = payload.userDid as string;
         if (!userDid) {
             return { success: false, message: "Authentication failed" };
@@ -321,7 +321,7 @@ export const cancelFollowRequest = async (circle: Circle): Promise<CircleActionR
             return { success: false, message: "You need to be logged in to cancel a follow request" };
         }
 
-        let payload = await verifyUserToken(token);
+        let payload = await verifySessionToken(token);
         let userDid = payload.userDid as string;
         if (!userDid) {
             return { success: false, message: "Authentication failed" };
@@ -364,7 +364,7 @@ export const toggleBookmarkAction = async (circleId: string): Promise<UserPrivat
             return undefined;
         }
 
-        const payload = await verifyUserToken(token);
+        const payload = await verifySessionToken(token);
         const userDid = payload.userDid as string;
         if (!userDid) {
             return undefined;
@@ -404,7 +404,7 @@ export const getBookmarkedCirclesAction = async (): Promise<Circle[]> => {
         if (!token) {
             return [];
         }
-        const payload = await verifyUserToken(token);
+        const payload = await verifySessionToken(token);
         const userDid = payload.userDid as string;
         if (!userDid) {
             return [];
@@ -430,7 +430,7 @@ export const pinCircleAction = async (circleId: string): Promise<UserPrivate | u
     const token = readAuthToken(await cookies());
     try {
         if (!token) return undefined;
-        const payload = await verifyUserToken(token);
+        const payload = await verifySessionToken(token);
         const userDid = payload.userDid as string;
         if (!userDid) return undefined;
         if (!(await canBookmarkCircle(circleId))) return undefined;
@@ -451,7 +451,7 @@ export const unpinCircleAction = async (circleId: string): Promise<UserPrivate |
     const token = readAuthToken(await cookies());
     try {
         if (!token) return undefined;
-        const payload = await verifyUserToken(token);
+        const payload = await verifySessionToken(token);
         const userDid = payload.userDid as string;
         if (!userDid) return undefined;
 

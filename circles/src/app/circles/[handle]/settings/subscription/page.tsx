@@ -2,6 +2,7 @@ import { getCircleByHandle } from "@/lib/data/circle";
 import { getAuthenticatedUserDid } from "@/lib/auth/auth";
 import { getUserPrivate } from "@/lib/data/user";
 import SubscriptionFormSettings from "./subscription-form-settings";
+import { LogOutEverywhereCard } from "./log-out-everywhere-card";
 
 type SubscriptionProps = {
     params: Promise<{ handle: string }>;
@@ -22,11 +23,14 @@ export default async function SubscriptionPage(props: SubscriptionProps) {
             <div className="max-w-3xl space-y-3">
                 <h1 className="text-3xl font-bold tracking-tight">Account Settings</h1>
                 <p className="text-muted-foreground">
-                    Manage your push notifications and email preferences.
+                    Manage your push notifications, email preferences and logins.
                 </p>
             </div>
             <div className="mt-8 max-w-5xl">
                 <SubscriptionFormSettings user={user} />
+            </div>
+            <div className="mt-8 max-w-5xl">
+                <LogOutEverywhereCard />
             </div>
         </div>
     );
