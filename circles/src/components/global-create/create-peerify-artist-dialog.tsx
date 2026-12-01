@@ -18,7 +18,7 @@ import { createPeerifyManagedArtistIdentityAction } from "@/components/circle-wi
 import { getUserPrivateAction } from "@/components/modules/home/actions";
 import { useAtom } from "jotai";
 import { userAtom } from "@/lib/data/atoms";
-import { ARTIST_SPOT_HINT } from "@/lib/profile-location-copy";
+import { ARTIST_MAP_LOCATION_LABEL, ARTIST_MAP_LOCATION_NEEDED, ARTIST_SPOT_HINT } from "@/lib/profile-location-copy";
 
 interface CreatePeerifyArtistDialogProps {
     isOpen: boolean;
@@ -256,10 +256,10 @@ export function CreatePeerifyArtistDialog({
                         </div>
 
                         <div className="space-y-2 sm:col-span-2">
-                            <Label>Map location</Label>
-                            <p className="text-sm text-muted-foreground">
-                                Optional. {ARTIST_SPOT_HINT} If you leave the base city text above blank, it will
-                                be derived from the spot you pick here. You can also set this later in Settings.
+                            <Label>{ARTIST_MAP_LOCATION_LABEL}</Label>
+                            <p className="text-sm text-muted-foreground" data-map-location-note>
+                                {ARTIST_MAP_LOCATION_NEEDED} {ARTIST_SPOT_HINT} If you leave the base city text above
+                                blank, it will be derived from the spot you pick here.
                             </p>
                             {/* The artist's public spot: shown exactly, with the city, never the street. */}
                             <LocationPicker

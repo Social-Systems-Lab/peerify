@@ -60,3 +60,9 @@ export const getExactLocationCopy = (audience: ProfileLocationAudience, compact:
 // Shown above the picker on the onboarding location frames.
 export const ROUGH_LOCATION_HINT =
     "It only needs to be roughly right: a nearby street or landmark is better than your home address.";
+
+// Create -> Artist dialog (F22, Tim 2026-12-01): the map location isn't optional for publishing (it's
+// on the publish checklist, "Set your map location"), so the dialog says so instead of "Optional".
+export const ARTIST_MAP_LOCATION_LABEL = "Map location (needed to publish)";
+export const ARTIST_MAP_LOCATION_NEEDED =
+    "Needed before the profile can be published. You can pick it now or later in Settings.";
