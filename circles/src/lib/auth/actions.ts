@@ -7,7 +7,7 @@ import { ObjectId } from "mongodb";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { passwordSchema } from "@/models/models";
-import { getAuthenticatedUserDid, createUserSession } from "./auth";
+import { getAuthenticatedUserDid, createUserSession, getUserPrivateKey, AuthenticationError } from "./auth";
 import {
     ENCRYPTION_ALGORITHM,
     ENCRYPTED_PRIVATE_KEY_FILENAME,
@@ -22,6 +22,9 @@ import { getUserPrivate } from "../data/user";
 import { completeFirstEmailVerification } from "../data/first-email-verification";
 import { deriveKeyFileKey } from "./key-file";
 import { logOutAllSessions } from "./session-version";
+import { createSession, generateUserToken } from "./jwt";
+import { hasOwnPassword } from "./password-status";
+import { checkFailureDelay, clearFailures, rateLimitKey, recordFailure } from "../data/rate-limit";
 
 // Schema for the initiatePasswordReset action input
 const initiateResetSchema = z.object({
@@ -130,18 +133,21 @@ async function rebuildPasswordCredentials(params: {
     did: string;
     newPassword: string;
     existingPublicKey?: string;
+    // The account's private key, when the caller has it (the set-password form, after checking the
+    // current password): it's kept and re-encrypted with the new password instead of replaced.
+    currentPrivateKeyPem?: string;
 }): Promise<{ publicKeyForUserRecord?: string }> {
-    const { accountPath, did, newPassword, existingPublicKey } = params;
+    const { accountPath, did, newPassword, existingPublicKey, currentPrivateKeyPem } = params;
     const plaintextPrivateKeyPath = path.join(accountPath, PRIVATE_KEY_FILENAME);
     const publicKeyPath = path.join(accountPath, PUBLIC_KEY_FILENAME);
 
     await fs.mkdir(USERS_DIR, { recursive: true });
     await fs.mkdir(accountPath, { recursive: true });
 
-    let privateKeyPem: string | undefined;
+    let privateKeyPem: string | undefined = currentPrivateKeyPem;
     let publicKeyForUserRecord = existingPublicKey;
 
-    if (await pathExists(plaintextPrivateKeyPath)) {
+    if (!privateKeyPem && (await pathExists(plaintextPrivateKeyPath))) {
         privateKeyPem = await fs.readFile(plaintextPrivateKeyPath, "utf8");
     }
 
@@ -254,6 +260,9 @@ export async function resetPassword(token: string, newPassword: string): Promise
             }
         }
 
+        // The new password may be the superadmin handover's random value, so it no longer counts as one
+        // the person chose with the Settings form (password-status.ts).
+        await Circles.updateOne({ did: existingDid }, { $unset: { passwordChosenAt: "" } });
         // A new password logs the account out on every device (F13). This also covers the superadmin
         // handover (Reset password to a random value): every device the team used is logged out.
         await logOutAllSessions(existingDid);
@@ -341,4 +350,96 @@ export async function consumeLoginLink(token: string): Promise<ConsumeLoginLinkR
         console.error("Error consuming login link:", error);
         return { success: false, error: "An unexpected error occurred. Please try again." };
     }
+}
+
+// --- Set a password while logged in (F13, Tim 2026-12-01) ---
+// Settings -> Account Settings. Someone with a password of their own (password-status.ts) types it
+// first, with the same growing delays after wrong attempts as the login form; someone who logs in with
+// email links (pilot signups, team-built accounts after handover) has none to type. Setting it logs
+// out every other device and keeps this browser logged in.
+
+export type SetPasswordResult = { success: true } | { success: false; error: string };
+
+const formatWait = (seconds: number): string =>
+    seconds < 90 ? `${seconds} seconds` : `${Math.ceil(seconds / 60)} minutes`;
+
+export async function setPasswordAction(input: {
+    currentPassword?: string;
+    newPassword: string;
+}): Promise<SetPasswordResult> {
+    const did = await getAuthenticatedUserDid();
+    if (!did) return { success: false, error: "You need to be logged in." };
+
+    const account = await Circles.findOne({ did });
+    if (!account) return { success: false, error: "You need to be logged in." };
+
+    const parsed = passwordSchema.safeParse(input?.newPassword);
+    if (!parsed.success) {
+        return { success: false, error: parsed.error.errors[0]?.message ?? "Choose a different password." };
+    }
+
+    let currentPrivateKeyPem: string | undefined;
+    if (hasOwnPassword(account)) {
+        const failureKey = rateLimitKey("set-password:account", did);
+        const delay = await checkFailureDelay(failureKey);
+        if (!delay.allowed) {
+            return {
+                success: false,
+                error: `Too many attempts. Please wait ${formatWait(delay.retryAfterSeconds)} and try again.`,
+            };
+        }
+        if (typeof input?.currentPassword !== "string" || input.currentPassword.length === 0) {
+            return { success: false, error: "Enter your current password." };
+        }
+        try {
+            currentPrivateKeyPem = getUserPrivateKey(did, input.currentPassword);
+        } catch (error) {
+            if (error instanceof AuthenticationError) {
+                await recordFailure(failureKey);
+                return { success: false, error: "Your current password isn't right." };
+            }
+            throw error;
+        }
+        await clearFailures(failureKey);
+    }
+
+    let publicKeyForUserRecord = account.publicKey as string | undefined;
+    try {
+        const rebuildResult = await rebuildPasswordCredentials({
+            accountPath: path.join(USERS_DIR, did),
+            did,
+            newPassword: parsed.data,
+            existingPublicKey: account.publicKey as string | undefined,
+            currentPrivateKeyPem,
+        });
+        publicKeyForUserRecord = rebuildResult.publicKeyForUserRecord;
+    } catch (fsError) {
+        console.error("Filesystem error while setting a password:", fsError);
+        return { success: false, error: "Couldn't save your password. Please try again." };
+    }
+
+    await Circles.updateOne(
+        { did },
+        {
+            $set: {
+                passwordChosenAt: new Date(),
+                ...(publicKeyForUserRecord && publicKeyForUserRecord !== account.publicKey
+                    ? { publicKey: publicKeyForUserRecord }
+                    : {}),
+            },
+        },
+    );
+
+    // Every other device is logged out; this browser gets a fresh cookie and stays logged in.
+    const version = await logOutAllSessions(did);
+    await createSession(await generateUserToken(did, version));
+    return { success: true };
+}
+
+// "Not now" on the optional "Set a password" card: it doesn't come back.
+export async function dismissSetPasswordPromptAction(): Promise<{ success: boolean }> {
+    const did = await getAuthenticatedUserDid();
+    if (!did) return { success: false };
+    await Circles.updateOne({ did }, { $set: { setPasswordPromptDismissedAt: new Date() } });
+    return { success: true };
 }

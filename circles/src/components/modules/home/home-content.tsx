@@ -22,6 +22,7 @@ import { BarChart3, Settings, Users } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { PublishManagedProfileButton } from "@/components/profiles/publish-managed-profile-button";
+import { SetPasswordPrompt } from "./set-password-prompt";
 import { VerifyAccountButton } from "../auth/verify-account-button";
 import JoinCrewDialog from "./join-crew-dialog";
 import { isCrewOn, showsCrewDashboardButton } from "@/lib/peerify/crew-visibility";
@@ -355,6 +356,8 @@ export default function HomeContent({
 
             <div className="flex flex-1 flex-row justify-center">
                 <div className="mb-0 ml-4 mr-4 flex max-w-[1100px] flex-1 flex-col">
+                    {/* F13: optional, for people who log in with email links (shouldOfferSetPassword). */}
+                    {isOwnLandingProfile && <SetPasswordPrompt />}
                     {showManagedDraftBanner && (
                         <div className="mb-4 flex flex-col gap-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950 sm:flex-row sm:items-center sm:justify-between">
                             <p>

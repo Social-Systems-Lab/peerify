@@ -1,0 +1,118 @@
+"use client";
+
+// Settings -> Account Settings: set or change the password while logged in (F13, Tim 2026-12-01).
+// askCurrentPassword comes from the server (hasOwnPassword, src/lib/auth/password-status.ts): people
+// who log in with email links have no password to type. setPasswordAction checks it again.
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { Loader2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { useToast } from "@/components/ui/use-toast";
+import { setPasswordAction } from "@/lib/auth/actions";
+
+export const SET_PASSWORD_DESCRIPTION =
+    "You log in with an email link. If you'd like, set a password so you can also log in with your email and password. Setting it logs you out on your other devices; you stay logged in here.";
+export const CHANGE_PASSWORD_DESCRIPTION =
+    "Changing your password logs you out on your other devices. You stay logged in here.";
+
+export function SetPasswordCard({ askCurrentPassword }: { askCurrentPassword: boolean }) {
+    const router = useRouter();
+    const { toast } = useToast();
+    const [currentPassword, setCurrentPassword] = useState("");
+    const [newPassword, setNewPassword] = useState("");
+    const [confirmPassword, setConfirmPassword] = useState("");
+    const [error, setError] = useState<string | null>(null);
+    const [isSaving, setIsSaving] = useState(false);
+
+    const handleSubmit = async (event: React.FormEvent) => {
+        event.preventDefault();
+        setError(null);
+        if (newPassword !== confirmPassword) {
+            setError("The two new passwords don't match.");
+            return;
+        }
+        setIsSaving(true);
+        try {
+            const result = await setPasswordAction({
+                currentPassword: askCurrentPassword ? currentPassword : undefined,
+                newPassword,
+            });
+            if (!result.success) {
+                setError(result.error);
+                return;
+            }
+            setCurrentPassword("");
+            setNewPassword("");
+            setConfirmPassword("");
+            toast({
+                title: askCurrentPassword ? "Password changed" : "Password set",
+                description: "You've been logged out on your other devices. You're still logged in here.",
+            });
+            // From now on the form asks for the current password.
+            router.refresh();
+        } finally {
+            setIsSaving(false);
+        }
+    };
+
+    return (
+        <Card id="password">
+            <CardHeader>
+                <CardTitle>{askCurrentPassword ? "Change password" : "Set a password"}</CardTitle>
+                <CardDescription>
+                    {askCurrentPassword ? CHANGE_PASSWORD_DESCRIPTION : SET_PASSWORD_DESCRIPTION}
+                </CardDescription>
+            </CardHeader>
+            <CardContent>
+                <form onSubmit={handleSubmit} className="max-w-sm space-y-4">
+                    {askCurrentPassword ? (
+                        <div className="space-y-2">
+                            <Label htmlFor="current-password">Current password</Label>
+                            <Input
+                                id="current-password"
+                                type="password"
+                                autoComplete="current-password"
+                                value={currentPassword}
+                                onChange={(event) => setCurrentPassword(event.target.value)}
+                            />
+                        </div>
+                    ) : null}
+                    <div className="space-y-2">
+                        <Label htmlFor="new-password">New password</Label>
+                        <Input
+                            id="new-password"
+                            type="password"
+                            autoComplete="new-password"
+                            value={newPassword}
+                            onChange={(event) => setNewPassword(event.target.value)}
+                        />
+                        <p className="text-xs text-muted-foreground">At least 8 characters.</p>
+                    </div>
+                    <div className="space-y-2">
+                        <Label htmlFor="confirm-password">New password again</Label>
+                        <Input
+                            id="confirm-password"
+                            type="password"
+                            autoComplete="new-password"
+                            value={confirmPassword}
+                            onChange={(event) => setConfirmPassword(event.target.value)}
+                        />
+                    </div>
+                    {error ? (
+                        <p role="alert" className="text-sm text-destructive">
+                            {error}
+                        </p>
+                    ) : null}
+                    <Button type="submit" disabled={isSaving || !newPassword}>
+                        {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                        {askCurrentPassword ? "Change password" : "Set password"}
+                    </Button>
+                </form>
+            </CardContent>
+        </Card>
+    );
+}

@@ -1000,6 +1000,11 @@ export const circleSchema = z.object({
     // Session version (src/lib/auth/session-version.ts): raised to log the account out on every device.
     // Absent means 0. Login cookies carry the version they were issued at.
     sessionVersion: z.number().int().nonnegative().optional(),
+    // Set when the person sets a password with the logged-in Settings form; a reset clears it
+    // (src/lib/auth/password-status.ts).
+    passwordChosenAt: z.date().optional(),
+    // "Not now" on the optional "Set a password" card.
+    setPasswordPromptDismissedAt: z.date().optional(),
     loginLinkToken: z.string().nullable().optional(),
     loginLinkTokenExpiry: z.date().nullable().optional(),
     // Login-link send limit (requestLoginLinkAction), same shape as the verification resend fields.

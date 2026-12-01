@@ -20,6 +20,8 @@ mock.module("@/lib/data/db", () => ({
         findOneAndUpdate: (...args: Parameters<FakeCollection["findOneAndUpdate"]>) =>
             circles.findOneAndUpdate(...args),
     },
+    // Imported by rate-limit.ts (the set-password action in the same module); unused by resetPassword.
+    RateLimits: Object.assign(createFakeCollection(), { createIndex: async () => "fake-index" }),
 }));
 // bun's module mocks are process-wide; this exposes everything src/lib/auth/actions.ts imports.
 mock.module("@/lib/auth/auth", () => ({
@@ -28,6 +30,9 @@ mock.module("@/lib/auth/auth", () => ({
     burnPasswordCheck: () => undefined,
     createUserSession: async () => "session",
     getAuthenticatedUserDid: async () => undefined,
+    getUserPrivateKey: () => {
+        throw new Error("not used by resetPassword");
+    },
     USERS_DIR: usersDir,
     SALT_FILENAME: "salt.bin",
     IV_FILENAME: "iv.bin",
