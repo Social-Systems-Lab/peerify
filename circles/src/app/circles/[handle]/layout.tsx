@@ -8,6 +8,7 @@ import {
     isPilotArtistCircleReadyToPublish,
     resolveViewerIsAdmin,
 } from "@/lib/data/circle";
+import { getDraftPublishMissing } from "@/lib/data/draft-publish-checklist";
 import { redirect } from "next/navigation";
 import HomeCover from "@/components/modules/home/home-cover";
 import HomeContent from "@/components/modules/home/home-content";
@@ -115,6 +116,11 @@ export default async function RootLayout(props: Props) {
     const pilotArtistCirclePublishReady = isDraftAutoProvisionedArtistCircle
         ? await isPilotArtistCircleReadyToPublish(circle)
         : true;
+    // The Draft banner's list (F24): only worked out where HomeContent shows that banner to an editor.
+    const draftPublishMissing =
+        authorizedToEdit && circle.circleType !== "user" && (circle.publishStatus ?? "published") === "draft"
+            ? await getDraftPublishMissing(circle, userDid)
+            : [];
 
     // Badge on the Crew Dashboard button: only looked up when that button shows (the same
     // showsCrewDashboardButton as HomeContent), and 0 unless the viewer manages applications.
@@ -135,6 +141,7 @@ export default async function RootLayout(props: Props) {
                     isOwnAutoProvisionedArtistCircle={isOwnAutoProvisionedArtistCircle}
                     hasAutoProvisionedArtistCircle={viewerHasAutoProvisionedArtistCircle}
                     pilotArtistCirclePublishReady={pilotArtistCirclePublishReady}
+                    draftPublishMissing={draftPublishMissing}
                     pendingCrewApplicationCount={pendingCrewApplicationCount}
                 />
             </>

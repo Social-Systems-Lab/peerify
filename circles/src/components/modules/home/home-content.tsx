@@ -21,7 +21,7 @@ import { Button } from "@/components/ui/button";
 import { BarChart3, Settings, Users } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { PublishManagedProfileButton } from "@/components/profiles/publish-managed-profile-button";
+import { ManagedDraftBanner } from "./managed-draft-banner";
 import { SetPasswordPrompt } from "./set-password-prompt";
 import { VerifyAccountButton } from "../auth/verify-account-button";
 import JoinCrewDialog from "./join-crew-dialog";
@@ -75,6 +75,8 @@ type HomeContentProps = {
     // met the auto-publish completion bar. Defaults to true so it never blocks the "Publish
     // profile" button for manually-created (CircleWizard) managed identities.
     pilotArtistCirclePublishReady?: boolean;
+    // F24: what the draft still needs before publishing, the creator's email included (getDraftPublishMissing).
+    draftPublishMissing?: string[];
     // Pending Crew applications, for the badge on the Crew Dashboard button. Server-computed and
     // 0 for anyone who can't manage applications (getPendingCrewApplicationCountForViewer).
     pendingCrewApplicationCount?: number;
@@ -89,6 +91,7 @@ export default function HomeContent({
     hasAutoProvisionedArtistCircle,
     isOwnAutoProvisionedArtistCircle,
     pilotArtistCirclePublishReady = true,
+    draftPublishMissing = [],
     pendingCrewApplicationCount = 0,
 }: HomeContentProps) {
     const isUser = circle?.circleType === "user";
@@ -359,55 +362,13 @@ export default function HomeContent({
                     {/* F13: optional, for people who log in with email links (shouldOfferSetPassword). */}
                     {isOwnLandingProfile && <SetPasswordPrompt />}
                     {showManagedDraftBanner && (
-                        <div className="mb-4 flex flex-col gap-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950 sm:flex-row sm:items-center sm:justify-between">
-                            <p>
-                                <span className="font-semibold">Draft profile</span> — only admins and moderators can see
-                                this.{" "}
-                                {pilotArtistCirclePublishReady
-                                    ? "Publish when you're ready to share it."
-                                    : "Add a picture, About text, and a map location here, and sign the Community Guidelines on your personal profile, before you can publish it."}
-                            </p>
-                            <div className="flex shrink-0 items-center gap-2">
-                                {/* Only for the pilot-auto-provisioned circle the guided wizard actually knows how
-                                    to resume — a manually-created (CircleWizard) managed identity isn't reachable
-                                    from /onboarding/pilot, which would otherwise silently land the owner on the
-                                    fan path instead of this circle. */}
-                                {!pilotArtistCirclePublishReady && isOwnAutoProvisionedArtistCircle ? (
-                                    <Button
-                                        variant="outline"
-                                        size="sm"
-                                        className="border-amber-900 text-amber-900 hover:bg-amber-100"
-                                        onClick={() => {
-                                            // A plain <Link> here can resolve to a stale RSC payload for
-                                            // /onboarding/pilot cached from earlier in this browser session
-                                            // (e.g. right after signup, before the personal phase — or this
-                                            // artist phase — was actually completed), because the route has no
-                                            // distinguishing search params and no loading.tsx to force a real
-                                            // fetch on click. page.tsx's own resume-point logic (which decides
-                                            // "photo" vs. "artist-solo-band") is already correct — confirmed by
-                                            // hitting the live server directly, bypassing the client entirely —
-                                            // so router.refresh() right after navigating (the same idiom
-                                            // PilotOnboardingFlow's own advanceStep already uses to keep itself
-                                            // fresh) is enough to force that correct logic to actually run,
-                                            // rather than reusing a stale cached instance.
-                                            router.push("/onboarding/pilot");
-                                            router.refresh();
-                                        }}
-                                    >
-                                        Continue setup
-                                    </Button>
-                                ) : null}
-                                {circle._id ? (
-                                    <PublishManagedProfileButton
-                                        circleId={circle._id}
-                                        label="Publish profile"
-                                        className="bg-amber-900 text-white hover:bg-amber-800"
-                                        disabled={!pilotArtistCirclePublishReady}
-                                        disabledReason="Complete this profile's picture, About text, and map location, and sign the Community Guidelines on your personal profile, before publishing."
-                                    />
-                                ) : null}
-                            </div>
-                        </div>
+                        <ManagedDraftBanner
+                            circleId={circle._id}
+                            missing={draftPublishMissing}
+                            showContinueSetup={
+                                !pilotArtistCirclePublishReady && Boolean(isOwnAutoProvisionedArtistCircle)
+                            }
+                        />
                     )}
                     <div className={`relative flex ${isCompact ? "flex-col items-center justify-center" : "flex-row"}`}>
                         <div
