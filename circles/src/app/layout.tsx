@@ -5,6 +5,7 @@ import "@app/globals.css";
 import { Toaster } from "@/components/ui/toaster";
 import { Provider } from "jotai";
 import { Authenticator } from "@/components/auth/authenticator";
+import { ConfirmEmailBanner } from "@/components/auth/confirm-email-banner";
 import GlobalNav from "@/components/layout/global-nav";
 import { ProfileMenu } from "@/components/layout/profile-menu";
 import "mapbox-gl/dist/mapbox-gl.css";
@@ -64,6 +65,7 @@ const RootLayout = async ({ children }: RootLayoutProps) => {
                             <GlobalNav />
                             <SidePanel />
                             <div className="relative min-h-app w-full overflow-x-hidden">
+                                <ConfirmEmailBanner />
                                 {children}
                             </div>
                         </div>
