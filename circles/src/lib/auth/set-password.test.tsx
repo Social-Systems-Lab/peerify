@@ -610,4 +610,19 @@ describe("the cards", () => {
         expect(changeHtml).toContain("Change password");
         expect(changeHtml).toContain("current-password");
     });
+
+    test("Settings: 'Forgot your current password?' under that field, to the normal reset", async () => {
+        const changeHtml = await render(<SetPasswordCard askCurrentPassword />);
+        const anchor = changeHtml.match(/<a[^>]*data-forgot-current-password[^>]*>([^<]*)<\/a>/);
+        expect(anchor?.[1]).toBe("Forgot your current password?");
+        expect(anchor?.[0]).toContain('href="/forgot-password"');
+        // Right after the Current password input, before the New password field.
+        const at = (needle: string) => changeHtml.indexOf(needle);
+        expect(at('id="current-password"') < at("data-forgot-current-password")).toBe(true);
+        expect(at("data-forgot-current-password") < at('id="new-password"')).toBe(true);
+        // Not when there's no current password to forget.
+        expect(await render(<SetPasswordCard askCurrentPassword={false} />)).not.toContain(
+            "data-forgot-current-password",
+        );
+    });
 });

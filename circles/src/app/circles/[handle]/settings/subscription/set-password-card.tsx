@@ -5,6 +5,7 @@
 // who log in with email links have no password to type. setPasswordAction checks it again.
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAtom } from "jotai";
 import { Loader2 } from "lucide-react";
@@ -23,6 +24,9 @@ export const SET_PASSWORD_DESCRIPTION =
 // When this browser didn't log in with an email link, or it isn't known (F17, login-method.ts).
 export const SET_PASSWORD_DESCRIPTION_OTHER =
     "You don't have a password of your own yet. If you'd like, set one so you can log in with your email and password. Setting it logs you out on your other devices; you stay logged in here.";
+// Under the Current password field: the normal reset (an emailed link), for when it's forgotten.
+export const FORGOT_CURRENT_PASSWORD_LINK = "Forgot your current password?";
+export const FORGOT_PASSWORD_PATH = "/forgot-password";
 export const CHANGE_PASSWORD_DESCRIPTION =
     "Changing your password logs you out on your other devices. You stay logged in here.";
 
@@ -101,6 +105,13 @@ export function SetPasswordCard({
                                 value={currentPassword}
                                 onChange={(event) => setCurrentPassword(event.target.value)}
                             />
+                            <Link
+                                href={FORGOT_PASSWORD_PATH}
+                                data-forgot-current-password
+                                className="inline-block text-sm text-muted-foreground underline hover:text-primary"
+                            >
+                                {FORGOT_CURRENT_PASSWORD_LINK}
+                            </Link>
                         </div>
                     ) : null}
                     <div className="space-y-2">
