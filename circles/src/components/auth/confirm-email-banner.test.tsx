@@ -155,6 +155,8 @@ describe("the banner", () => {
         expect(html).toContain(confirmEmailBannerText(SAM_EMAIL));
         expect(html).toContain("Confirm your email, sent to sam.typo@exmaple.test");
         expect(html).toContain("Resend email");
+        expect(html).toContain('href="/verify-email/change"');
+        expect(html).toContain("Wrong address? Change it");
     });
 
     test("not on a confirmation page, nor for a confirmed or logged-out visitor", async () => {

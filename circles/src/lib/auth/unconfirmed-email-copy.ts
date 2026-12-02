@@ -26,3 +26,22 @@ export const BANNER_HIDDEN_PATH_PREFIXES = [
 
 export const isConfirmEmailBannerHiddenPath = (pathname: string | null | undefined): boolean =>
     BANNER_HIDDEN_PATH_PREFIXES.some((prefix) => pathname === prefix || pathname?.startsWith(`${prefix}/`));
+
+// "Wrong address? Change it": a page under /verify-email, so the banner stays off it.
+export const CHANGE_EMAIL_LINK = "Wrong address? Change it";
+export const CHANGE_EMAIL_PATH = "/verify-email/change";
+export const CHANGE_EMAIL_SENT = (email: string) =>
+    `Done. We've sent a new confirmation link to ${email}. Earlier links no longer work.`;
+export const CHANGE_EMAIL_SAVED_NOT_SENT =
+    "We saved your new address, but couldn't send the confirmation email just now. Use Resend in a minute.";
+// Doesn't say whether another account has the address.
+export const CHANGE_EMAIL_CANT_USE = "We can't use that address. Please check it, or use another one.";
+export const CHANGE_EMAIL_INVALID = "Please enter a valid email address.";
+export const CHANGE_EMAIL_SAME = "That's the address we already have. Use Resend if the email didn't arrive.";
+export const CHANGE_EMAIL_ALREADY_CONFIRMED = "Your email address is already confirmed.";
+export const CHANGE_EMAIL_UNCLAIMED =
+    "This account was set up by the Peerify team and hasn't been claimed yet, so its address can't be changed here.";
+export const CHANGE_EMAIL_WAIT = "We just sent a confirmation email. Please wait a minute before changing the address.";
+export const CHANGE_EMAIL_DAILY_CAP =
+    "You've reached today's limit for confirmation emails. Please try again tomorrow.";
+export const CHANGE_EMAIL_FAILED = "Something went wrong. Please try again in a minute.";

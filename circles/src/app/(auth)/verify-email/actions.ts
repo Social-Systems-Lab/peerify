@@ -121,9 +121,10 @@ export async function verifyEmailAction(token: string): Promise<VerifyEmailRespo
             return { success: false, message: "Could not verify this account. Please contact support." };
         }
 
-        // Token is valid and not expired, verify the email
+        // Token is valid and not expired, verify the email. Matching on the token too: if the address was
+        // changed since the read above (F23), the token was replaced and this link confirms nothing.
         const updateResult = await Circles.updateOne(
-            { _id: user._id },
+            { _id: user._id, emailVerificationToken: hashedToken },
             {
                 $set: {
                     isEmailVerified: true,

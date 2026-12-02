@@ -1,15 +1,22 @@
 "use client";
 
 // "Confirm your email, sent to <address>" across the app while the address is unconfirmed (F23,
-// Tim 2026-12-01), with the usual Resend button (same limits as on "Check your email").
+// Tim 2026-12-01), with "Wrong address? Change it" and the usual Resend button (same limits as on
+// "Check your email").
 // Not on the login, signup and confirmation pages; asked again on every page change, so it goes away
 // once the address is confirmed.
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ResendVerificationEmail } from "@/components/auth/resend-verification-email";
 import { getConfirmEmailBannerAction, type ConfirmEmailBannerState } from "@/lib/auth/unconfirmed-email-actions";
-import { confirmEmailBannerText, isConfirmEmailBannerHiddenPath } from "@/lib/auth/unconfirmed-email-copy";
+import {
+    CHANGE_EMAIL_LINK,
+    CHANGE_EMAIL_PATH,
+    confirmEmailBannerText,
+    isConfirmEmailBannerHiddenPath,
+} from "@/lib/auth/unconfirmed-email-copy";
 
 export function ConfirmEmailBanner() {
     const pathname = usePathname();
@@ -41,6 +48,9 @@ export function ConfirmEmailBanner() {
             className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-[#f0d9c0] bg-[#fff6ec] px-4 py-3 pr-20 text-sm text-[#181512]"
         >
             <p className="font-medium">{confirmEmailBannerText(state.email)}</p>
+            <Link href={CHANGE_EMAIL_PATH} className="text-[#e8720c] underline hover:text-[#ff8c2a]">
+                {CHANGE_EMAIL_LINK}
+            </Link>
             <ResendVerificationEmail className="flex flex-wrap items-center gap-x-3 space-y-0" />
         </div>
     );
