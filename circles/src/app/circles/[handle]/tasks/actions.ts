@@ -49,6 +49,7 @@ import {
 import { getMember, getMembers, getMemberIdsByUserGroup, limitMemberRowsForViewer } from "@/lib/data/member"; // Will be created in member.ts
 import { updateAggregateRankCache } from "@/lib/data/ranking"; // Import cache update function
 import { getCirclesByDids } from "@/lib/data/circle";
+import { toIdentityCircle } from "@/lib/utils/public-circle";
 import { isTaskInCircle } from "@/lib/tasks/task-circle";
 import {
     ALL_PLACES_CONFIRMED,
@@ -367,7 +368,9 @@ export async function getShiftViewerContextAction(
             acceptedConnectionDids: acceptedConnections
                 .map((connection) => connection.did)
                 .filter((did): did is string => typeof did === "string" && did.length > 0),
-            reviewerProfiles,
+            // Name, handle and picture only (F28): the shift shows who confirmed attendance and
+            // nothing else, and anyone who can open the shift receives this.
+            reviewerProfiles: reviewerProfiles.map((profile) => toIdentityCircle(profile)),
         };
     } catch (error) {
         console.error("Error getting shift viewer context:", error);

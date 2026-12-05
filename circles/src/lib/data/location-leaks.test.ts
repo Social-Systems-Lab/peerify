@@ -7,6 +7,9 @@
 import { beforeEach, describe, expect, mock, test } from "bun:test";
 import { createFakeDb } from "@/lib/testing/fake-db";
 
+// Offer pin ids are keyed from the JWT secret (lib/offer-pin-id.ts). Test-only value.
+process.env.CIRCLES_JWT_SECRET = "test-only-secret-for-location-leaks-0123456789";
+
 const fakeDb = createFakeDb();
 mock.module("@/lib/data/db", () => fakeDb.module);
 

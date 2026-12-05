@@ -349,14 +349,17 @@ describe("event artists, invited users and the member picker", async () => {
         expect(leaks(members)).toEqual(NO_LEAKS);
     });
 
-    test("event artists: the coarse pin survives (redacted once, not twice)", async () => {
+    // F28 (2026-12-05): this "artist" is a personal profile (circleType user), so a stranger gets its
+    // town and country only, with no pin of any kind.
+    test("event artists: a personal profile's location is the city, with no pin", async () => {
         signedInAs(STRANGER);
         fakeDb.setAggregateResult("Events", [
             { _id: EVENT_ID, circleId: HOST_ID, title: "Show", stage: "open", additionalArtistCircleIds: [ARTIST_ID] },
         ]);
         const { bands } = await getEventArtistsAction("host", EVENT_ID);
         expect(bands).toHaveLength(1);
-        expect(bands[0].circle.location?.lngLat).not.toBeUndefined();
+        expect(bands[0].circle.location?.lngLat).toBeUndefined();
+        expect(bands[0].circle.location?.city === undefined).toBe(false);
         expect(leaks(bands)).toEqual(NO_LEAKS);
     });
 
@@ -430,9 +433,14 @@ describe("task shift reviewers (getShiftViewerContextAction)", async () => {
         expect(leaks(reviewerProfiles)).toEqual(NO_LEAKS);
     });
 
-    test("a platform admin still gets the whole document", async () => {
+    // F28: the shift only shows who confirmed attendance, so everyone, platform admins included,
+    // gets name, handle and picture.
+    test("a platform admin gets name, handle and picture only too", async () => {
         signedInAs(ADMIN);
         const { reviewerProfiles } = await getShiftViewerContextAction("host", "task-1");
-        expect(leaks(reviewerProfiles)).toEqual({ ...ALL_LEAKS, venueAddress: false });
+        expect(reviewerProfiles.map((c) => c.did)).toEqual([OWNER]);
+        const identityFields = ["_id", "circleType", "did", "handle", "name", "picture"];
+        expect(Object.keys(reviewerProfiles[0]).filter((key) => !identityFields.includes(key))).toEqual([]);
+        expect(leaks(reviewerProfiles)).toEqual(NO_LEAKS);
     });
 });

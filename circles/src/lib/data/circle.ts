@@ -52,6 +52,7 @@ import {
 import { buildVerifiedUserSet } from "@/lib/auth/verification";
 import { isCommunityGuidelinesCompleted } from "@/lib/community-guidelines";
 import { normalizeArtistSpotMarker } from "@/lib/artist-map-spot";
+import { getOfferPinId, OFFER_PIN_ID_PATTERN } from "@/lib/offer-pin-id";
 
 // Reaches anonymous viewers (e.g. the circle layout ships the whole document to the client), so
 // private fields — email, officialEmail, bookmarkedCircles, pinnedCircles, hiddenCancelledEventIds
@@ -363,10 +364,13 @@ const OFFER_MAP_PIN_PROJECTION = {
     "metadata.peerify.venueProfile.addressVisibility": 1,
     // Read here only to move the pin; never copied onto an OfferMapPin.
     offerPinOffset: 1,
+    // getOfferPinLocation: a personal profile's pin is never the real point (F28).
+    circleType: 1,
 } as const;
 
 type OfferMapCircleRow = {
     _id: string;
+    circleType?: Circle["circleType"];
     location?: Location;
     tourTeamOfferings?: TourTeamOffering[];
     name?: string;
@@ -451,7 +455,8 @@ export const getOfferMapPins = async (viewerDid?: string): Promise<OfferMapPin[]
         // Retired types (Show space) are kept on the circle but never pinned, for any viewer.
         for (const offering of (row.tourTeamOfferings ?? []).filter(isListedOffering)) {
             pins.push({
-                _id: `${row._id}:${offering.id}`,
+                // Opaque (F28): it doesn't contain or reveal the circle's id (lib/offer-pin-id.ts).
+                _id: getOfferPinId(String(row._id), String(offering.id)),
                 location: getOfferPinLocation(row),
                 offerType: offering.type,
                 offerLabel: offering.type === "custom" ? offering.label : undefined,
@@ -519,9 +524,9 @@ const OFFER_MEMBER_DETAIL_PROJECTION = {
 // enforced and only handles "does this offer exist and is it the kind of offer that's allowed to
 // be publicly discoverable at all".
 //
-// offerId is the same composite `${circleId}:${offeringId}` id getOfferMapPins already hands out
-// as OfferMapPin._id — reusing it (rather than minting a separate detail-lookup id) means the
-// client never needs a second id scheme to correlate a pin with its own details.
+// offerId is the pin's own id (OfferMapPin._id), so the client needs no second id scheme to
+// correlate a pin with its details. Since F28 (2026-12-05) it is opaque (lib/offer-pin-id.ts): the
+// circle is found by recomputing the id for the offers that can be on the map, never from the id.
 //
 // Gated by the same three conditions getOfferMapPins uses to decide whether an offer is pin-
 // eligible at all (published, user-or-venue circleType, offersVisible unless platform admin) —
@@ -532,16 +537,40 @@ export const getOfferDetailsForMember = async (
     offerId: string,
     viewerDid?: string,
 ): Promise<OfferMemberDetails | null> => {
-    const separatorIndex = offerId.indexOf(":");
-    if (separatorIndex <= 0 || separatorIndex === offerId.length - 1) return null;
-    const circleId = offerId.slice(0, separatorIndex);
-    const offeringId = offerId.slice(separatorIndex + 1);
+    if (typeof offerId !== "string" || !OFFER_PIN_ID_PATTERN.test(offerId)) return null;
+
+    // Every user-or-venue circle with an offer, matched by recomputing its pins' ids. The eligibility
+    // checks below then run on the one circle found, as before.
+    const candidates = (await Circles.find(
+        {
+            $and: [
+                { $or: [{ circleType: "user" }, { circleType: "circle", "metadata.peerify.identityType": "venue" }] },
+                { "tourTeamOfferings.0": { $exists: true } },
+            ],
+        },
+        // The whole field, not "tourTeamOfferings.id": same shape in every driver and test double.
+        // It stays on the server.
+        { projection: { _id: 1, tourTeamOfferings: 1 } },
+    ).toArray()) as unknown as { _id: unknown; tourTeamOfferings?: { id?: unknown }[] }[];
+    let match: { circleId: string; offeringId: string } | undefined;
+    for (const candidate of candidates) {
+        const circleId = String(candidate._id);
+        for (const offering of Array.isArray(candidate.tourTeamOfferings) ? candidate.tourTeamOfferings : []) {
+            if (typeof offering?.id === "string" && getOfferPinId(circleId, offering.id) === offerId) {
+                match = { circleId, offeringId: offering.id };
+                break;
+            }
+        }
+        if (match) break;
+    }
+    if (!match) return null;
+    const { circleId, offeringId } = match;
 
     let circle: any;
     try {
         circle = await Circles.findOne({ _id: new ObjectId(circleId) }, { projection: OFFER_MEMBER_DETAIL_PROJECTION });
     } catch {
-        return null; // malformed circleId half of offerId
+        return null;
     }
     if (!circle) return null;
 

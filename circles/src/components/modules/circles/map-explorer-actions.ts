@@ -91,8 +91,8 @@ export async function getOfferMapPinsAction(): Promise<OfferMapPin[]> {
 
 /**
  * Fetch full details (photos, description, type-specific fields) for a single offer a member
- * has already discovered via its map pin — offerId is that pin's own `_id`
- * (`${circleId}:${offeringId}`, see getOfferMapPins). Unlike getOfferMapPinsAction, this
+ * has already discovered via its map pin — offerId is that pin's own `_id` (opaque since F28,
+ * lib/offer-pin-id.ts; see getOfferMapPins). Unlike getOfferMapPinsAction, this
  * explicitly requires an authenticated session and returns null rather than silently treating
  * the caller as anonymous — pin-level type/location is meant to be public, but photos and
  * description are not, so obscurity is never the only gate here. getOfferDetailsForMember

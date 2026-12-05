@@ -232,6 +232,17 @@ const PUBLIC_LIST_EXTRA_FIELDS = [
 // can go close (F20, toPublicArtistSpotLocation). Output only; it tells nothing the pin doesn't.
 const PUBLIC_LIST_LOCATION_FIELDS = [...PUBLIC_LOCATION_FIELDS, "street", "lngLat", "exactPin"] as const;
 
+// A personal profile's location in a list, for anyone but its owner and platform admins (F28): the
+// town, region and country fields only, labelled city level at most.
+const PERSONAL_LIST_PRECISION_CEILING = 2;
+const toPersonalListLocation = (location: Location): Location => {
+    const kept = pickPresent(location as AnyRecord, PUBLIC_LOCATION_FIELDS) as Location;
+    if (typeof kept.precision === "number" && kept.precision > PERSONAL_LIST_PRECISION_CEILING) {
+        kept.precision = PERSONAL_LIST_PRECISION_CEILING;
+    }
+    return kept;
+};
+
 // Identity only: name, handle and picture, plus the ids and circleType the UI links and labels
 // with. For circles shown as a person or place behind something else (chat room, message sender),
 // where nothing else is rendered (Tim, 2026-10-20).
@@ -247,15 +258,23 @@ export function toIdentityCircle<T extends Circle>(circle: T): T {
 // confirmed "exact", venue addressVisibility ceiling) rather than dropped. Callers pass the
 // stored location — or undefined to hide it — and must not redact it themselves first.
 // Owners and platform admins get the circle back unchanged.
+// A personal profile (F28, Tim 2026-12-05) is never on a map, so everyone else gets its town, region
+// and country only, whatever was saved: no street, no pin of any kind, precision at most city. Only
+// the owner (its own did, not createdBy) and platform admins get more. These items reach chat,
+// event invite lists, shifts, bookmarks and the pickers.
 export function toPublicCircleListItem<T extends Circle>(circle: T, viewer: Omit<PublicCircleViewer, "viewerCanManage">): T {
     const { viewerDid, viewerIsPlatformAdmin } = viewer;
-    if (viewerIsPlatformAdmin || (!!viewerDid && (circle.did === viewerDid || circle.createdBy === viewerDid))) {
+    const isPersonal = circle.circleType === "user";
+    const isOwner = !!viewerDid && (circle.did === viewerDid || (!isPersonal && circle.createdBy === viewerDid));
+    if (viewerIsPlatformAdmin || isOwner) {
         return circle;
     }
     const item = pickPresent(circle as AnyRecord, [...PUBLIC_CIRCLE_FIELDS, ...PUBLIC_LIST_EXTRA_FIELDS]) as T;
     dropHiddenParent(circle, item);
     const location = redactCircleLocationForViewer(circle, { viewerDid, viewerIsAdmin: viewerIsPlatformAdmin });
-    if (location) {
+    if (location && isPersonal) {
+        item.location = toPersonalListLocation(location);
+    } else if (location) {
         item.location = pickPresent(location as AnyRecord, PUBLIC_LIST_LOCATION_FIELDS) as Location;
     }
     const metadata = toPublicMetadata(circle.metadata, !!viewerDid);

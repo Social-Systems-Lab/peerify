@@ -236,30 +236,34 @@ export function applyOfferPinOffset(
 }
 
 // Offers map pins (lib/data/circle.ts) — see the comment above its caller there. The same for
-// every viewer: the real pin only when the owner confirmed "exact" and, for a venue, its
-// addressVisibility is "public" (the same ceiling redactCircleLocationForViewer applies to the
-// venue's profile pin). The street goes out only for such a venue (2026-11-30, Tim): any other
-// confirmed-exact pin, a personal profile's for example, shows the city with no street. Otherwise
-// city level at most, with the pin moved by the circle's stored
-// offerPinOffset. A circle without a valid offset yet (before the backfill, or if writing it
-// failed) falls back to the public ~5 km grid, never to the real point. The street is never kept
-// on that path, with or without a pin.
+// every viewer, logged out included:
+// - a venue that confirmed "exact" and whose addressVisibility is "public" (the same ceiling
+//   redactCircleLocationForViewer applies to its profile pin): the real pin and the street;
+// - a personal profile (F28, Tim 2026-12-05): never the real point, ticked or not. Only the owner
+//   and platform admins ever receive a personal profile's street or exact coordinates;
+// - any other confirmed-exact pin (not on the Offers map today): the exact pin with the city, no
+//   street (2026-11-30);
+// - everything else: city level at most, with the pin moved by the circle's stored offerPinOffset,
+//   or, without a valid offset yet (before the backfill, or if writing it failed), snapped to the
+//   public ~5 km grid. Never the real point, never the street.
+// exactConfirmedAt and publicSpotAt never go out on any of these.
 // Venue is decided by identityType alone, the same test getOfferMapPins uses to attach identity.
 export function getOfferPinLocation(
-    circle: Pick<Circle, "location" | "metadata" | "offerPinOffset">,
+    circle: Pick<Circle, "location" | "metadata" | "offerPinOffset"> & Partial<Pick<Circle, "circleType">>,
 ): Location | undefined {
     const location = circle.location;
     if (!location) {
         return location;
     }
     const isVenue = circle.metadata?.peerify?.identityType === "venue";
+    const isPersonal = circle.circleType === "user";
     const venueAddressPublic = getPeerifyVenueProfile(circle).addressVisibility === "public";
     const { street: _street, exactConfirmedAt: _confirmed, publicSpotAt: _spot, ...rest } = location;
     if (hasConfirmedExactLocation(location) && isVenue && venueAddressPublic) {
-        const { publicSpotAt: _venueSpot, ...venueLocation } = location;
+        const { exactConfirmedAt: _venueConfirmed, publicSpotAt: _venueSpot, ...venueLocation } = location;
         return venueLocation;
     }
-    if (hasConfirmedExactLocation(location) && !isVenue) {
+    if (hasConfirmedExactLocation(location) && !isVenue && !isPersonal) {
         return { ...rest, precision: 2 };
     }
     const precision = Math.min(location.precision ?? 2, 2);

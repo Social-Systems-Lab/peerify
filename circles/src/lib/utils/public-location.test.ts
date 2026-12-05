@@ -127,10 +127,9 @@ assert.deepEqual(getOfferPinLocation(circleOf("venue", "circle", true, "public")
 assert.equal(getOfferPinLocation(circleOf("venue", "circle", true, "public"))?.street, STREET);
 
 // Since 2026-11-30 only a venue with a public address shows its street on an offer pin. Any other
-// confirmed-exact pin (a personal profile, an artist, a plain circle) keeps the exact pin and the
-// city, with no street and no opt-in timestamp.
+// confirmed-exact pin (an artist, a plain circle) keeps the exact pin and the city, with no street
+// and no opt-in timestamp. A personal profile never gets the exact pin (F28, below).
 for (const [label, circle] of [
-    ["personal profile", circleOf(undefined, "user", true)],
     ["artist", circleOf("artist", "circle", true)],
     ["plain circle", circleOf(undefined, "circle", true)],
 ] as const) {
@@ -140,6 +139,19 @@ for (const [label, circle] of [
     assert.equal(pin?.city, "Amsterdam", `${label}, confirmed exact: the city on the offer pin`);
     assert.equal(pin?.exactConfirmedAt, undefined, `${label}, confirmed exact: no opt-in timestamp`);
 }
+
+// F28 (2026-12-05): a personal profile's offer pin is never the real point, even ticked "exact":
+// the ~5 km grid without an offset, as for any other location. No street, no opt-in timestamp.
+assertNotExact(
+    "personal profile, confirmed exact / offers pin",
+    getOfferPinLocation(circleOf(undefined, "user", true)),
+);
+// A venue with a public address keeps its street and exact pin, but not the opt-in timestamp.
+assert.equal(
+    getOfferPinLocation(circleOf("venue", "circle", true, "public"))?.exactConfirmedAt,
+    undefined,
+    "public venue: no opt-in timestamp on the offer pin",
+);
 
 // No coordinates: still no street (it used to come back unchanged).
 const streetOnly = {

@@ -123,11 +123,14 @@ describe("getCirclesByIds / getCirclesByDids: safe by default", () => {
         expect(leaks(await getCirclesByDids([OWNER, "did:test:venue"]))).toEqual(NO_LEAKS);
     });
 
-    test("an unconfirmed exact location keeps the city and the public grid pin", async () => {
+    // F28 (2026-12-05): "Artist" here is a personal profile (circleType user). A personal profile is
+    // never on a map, so a stranger gets its town and country only: no pin, not even the grid one.
+    test("a personal profile's unconfirmed exact location: the city, no pin at all", async () => {
         const [circle] = await getCirclesByDids([OWNER], { viewerDid: STRANGER });
         expect(circle.name).toBe("Artist");
         expect(circle.location?.city).toBe("Stockholm");
-        expect(circle.location?.lngLat).toEqual(coarsenLngLat(EXACT));
+        expect(circle.location?.lngLat).toBeUndefined();
+        expect(circle.location?.precision).toBe(2);
         expect(circle.metadata?.peerify?.intent).toBe("artist");
     });
 
@@ -234,9 +237,10 @@ describe("circle distances come from the location the viewer may see", () => {
         expect(circle.metrics?.distance).toBe(realDistance);
     });
 
-    test("following tab (getCirclesByIds + getMetricsForCircles): distance to the grid pin", async () => {
+    // F28: a followed personal profile has no pin for a stranger, so no distance either.
+    test("following tab (getCirclesByIds + getMetricsForCircles): no distance to a personal profile", async () => {
         const circles = await getCirclesByIds([ARTIST_ID], { viewerDid: STRANGER });
         const [circle] = await getMetricsForCircles(circles, STRANGER, "near");
-        expect(circle.metrics?.distance).toBe(gridDistance);
+        expect(circle.metrics?.distance).toBeUndefined();
     });
 });
