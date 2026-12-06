@@ -45,11 +45,14 @@ const FAILURE_MAX_DELAY_SECONDS = 15 * 60;
 const FAILURE_MEMORY_MS = 24 * 3600 * 1000;
 
 // After `failures` failed attempts, how long the next one has to wait: none for the first
-// FAILURE_FREE_ATTEMPTS - 1, then 30 s doubling per failure (60 s, 2 min, 4 min, 8 min), capped at 15 min.
-export const failureDelaySeconds = (failures: number): number =>
-    failures < FAILURE_FREE_ATTEMPTS
+// freeAttempts - 1, then 30 s doubling per failure (60 s, 2 min, 4 min, 8 min), capped at 15 min.
+const delayAfterFailures = (failures: number, freeAttempts: number): number =>
+    failures < freeAttempts
         ? 0
-        : Math.min(FAILURE_BASE_DELAY_SECONDS * 2 ** (failures - FAILURE_FREE_ATTEMPTS), FAILURE_MAX_DELAY_SECONDS);
+        : Math.min(FAILURE_BASE_DELAY_SECONDS * 2 ** (failures - freeAttempts), FAILURE_MAX_DELAY_SECONDS);
+
+// The schedule login and password reset use (FAILURE_FREE_ATTEMPTS free).
+export const failureDelaySeconds = (failures: number): number => delayAfterFailures(failures, FAILURE_FREE_ATTEMPTS);
 
 export const checkFailureDelay = async (key: string, now: Date = new Date()): Promise<MinimumWaitResult> => {
     const doc = await RateLimits.findOne({ _id: key }, { projection: { until: 1, expiresAt: 1 } });
@@ -60,8 +63,13 @@ export const checkFailureDelay = async (key: string, now: Date = new Date()): Pr
 };
 
 // Counts one failure and starts the delay it earns. Concurrent failures each count ($inc); the
-// delay only ever grows ($max).
-export const recordFailure = async (key: string, now: Date = new Date()): Promise<{ failures: number }> => {
+// delay only ever grows ($max). freeAttempts is FAILURE_FREE_ATTEMPTS unless a caller sets its own
+// (the artist contact email reveal: 20).
+export const recordFailure = async (
+    key: string,
+    now: Date = new Date(),
+    { freeAttempts = FAILURE_FREE_ATTEMPTS }: { freeAttempts?: number } = {},
+): Promise<{ failures: number }> => {
     // A counter older than its memory starts over (the TTL index removes it only eventually).
     await RateLimits.deleteOne({ _id: key, expiresAt: { $lte: now } });
     const count = () =>
@@ -86,7 +94,7 @@ export const recordFailure = async (key: string, now: Date = new Date()): Promis
         counted = await count();
     }
     const failures = counted?.failures ?? 1;
-    const delay = failureDelaySeconds(failures);
+    const delay = delayAfterFailures(failures, freeAttempts);
     if (delay > 0) {
         await RateLimits.findOneAndUpdate({ _id: key }, { $max: { until: new Date(now.getTime() + delay * 1000) } });
     }

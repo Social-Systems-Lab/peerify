@@ -173,6 +173,17 @@ describe("failed-attempt delay", () => {
         expect(await recordFailure("k", at(0))).toEqual({ failures: 2 });
     });
 
+    test("a caller's own free count (the contact email reveal's 20); the default stays 5", async () => {
+        for (let i = 1; i <= 19; i++) await recordFailure("k", at(0), { freeAttempts: 20 });
+        expect(await checkFailureDelay("k", at(0))).toEqual({ allowed: true });
+        await recordFailure("k", at(0), { freeAttempts: 20 });
+        expect(await checkFailureDelay("k", at(0))).toEqual({ allowed: false, retryAfterSeconds: 30 });
+        await recordFailure("k", at(0), { freeAttempts: 20 });
+        expect(await checkFailureDelay("k", at(0))).toEqual({ allowed: false, retryAfterSeconds: 60 });
+        for (let i = 1; i <= 5; i++) await recordFailure("login", at(0));
+        expect(await checkFailureDelay("login", at(0))).toEqual({ allowed: false, retryAfterSeconds: 30 });
+    });
+
     test("keys are independent", async () => {
         for (let i = 0; i < 5; i++) await recordFailure("a", at(0));
         expect(await checkFailureDelay("b", at(0))).toEqual({ allowed: true });

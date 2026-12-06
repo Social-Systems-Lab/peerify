@@ -1,5 +1,6 @@
 import type { Circle, Location } from "@/models/models";
 import { toPublicOffers } from "@/lib/legacy-offers-needs";
+import { checkPublicContactEmail } from "@/lib/peerify/artist-contact-email";
 import { redactCircleLocationForViewer } from "@/lib/utils";
 import { isListedOffering } from "@/lib/data/tour-team-offerings";
 import { showsParentCircleBadge } from "@/lib/peerify/parent-circle-badge";
@@ -104,6 +105,8 @@ const LOGGED_IN_VENUE_PROFILE_FIELDS = new Set(["contactEmail", "phone", "bookin
 
 type AnyRecord = Record<string, unknown>;
 
+const asString = (value: unknown): string => (typeof value === "string" ? value.trim() : "");
+
 const asRecord = (value: unknown): AnyRecord | undefined =>
     value && typeof value === "object" && !Array.isArray(value) ? (value as AnyRecord) : undefined;
 
@@ -137,6 +140,11 @@ export const toPublicMetadata = (metadata: Circle["metadata"], viewerLoggedIn: b
     const artistProfile = asRecord(peerify.artistProfile);
     if (artistProfile) {
         const publicArtistProfile = pickPresent(artistProfile, PUBLIC_ARTIST_PROFILE_FIELDS);
+        // The public contact email never goes out (it isn't on the list above): only that there is
+        // one, so the profile can show its "Email" button (lib/peerify/artist-contact-email.ts).
+        if (checkPublicContactEmail(artistProfile.publicContactEmail).ok && asString(artistProfile.publicContactEmail)) {
+            publicArtistProfile.hasPublicContactEmail = true;
+        }
         const bookingSettings = asRecord(artistProfile.bookingSettings);
         if (artistProfile.bookingEnabled === true && bookingSettings) {
             publicArtistProfile.bookingSettings = pickPresent(

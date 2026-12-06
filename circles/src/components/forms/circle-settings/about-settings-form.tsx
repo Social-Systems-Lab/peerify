@@ -75,6 +75,7 @@ import {
 } from "@/lib/peerify/artist-profile";
 import { canClearProfileLocation, getArtistSpotNotice, usesArtistMapSpot } from "@/lib/artist-map-spot";
 import { ARTIST_LINK_RULES, describeInvalidArtistLinks, findInvalidArtistLinks } from "@/lib/peerify/artist-links";
+import { checkPublicContactEmail, PUBLIC_CONTACT_EMAIL_NOTE } from "@/lib/peerify/artist-contact-email";
 import { ArtistSpotNoticeBox } from "./artist-spot-notice";
 import { ARTIST_SPOT_HINT } from "@/lib/profile-location-copy";
 import { ABOUT_IMAGE_UPLOAD_MAX_BYTES, ABOUT_IMAGE_UPLOAD_MAX_MB } from "@/lib/image-upload-limits";
@@ -113,6 +114,7 @@ type AboutSettingsFormValues = {
         genresText: string;
         baseCity: string;
         musicLinks: Record<string, string>;
+        publicContactEmail: string;
         lookingFor: string[];
         bookingEnabled: boolean;
         bookingSettings: {
@@ -173,6 +175,8 @@ const buildArtistProfileFormDefaults = (circle: Circle): AboutSettingsFormValues
             instagram: artistProfile.musicLinks.instagram || "",
             website: artistProfile.musicLinks.website || "",
         },
+        // Only ever the stored public address: never the login email (Tim, 2026-12-06).
+        publicContactEmail: artistProfile.publicContactEmail || "",
         lookingFor: artistProfile.lookingFor,
         bookingEnabled: artistProfile.bookingEnabled,
         bookingSettings: {
@@ -631,6 +635,8 @@ export function AboutSettingsForm({
     // Only on artist profiles (the card is theirs; the old personal-profile artist path has no card).
     const watchedArtistLinks = form.watch("peerifyArtistProfile.musicLinks");
     const invalidArtistLinks = findInvalidArtistLinks(watchedArtistLinks);
+    const watchedContactEmail = form.watch("peerifyArtistProfile.publicContactEmail");
+    const contactEmailCheck = checkPublicContactEmail(watchedContactEmail);
 
     const onSubmit = async (data: AboutSettingsFormValues) => {
         const invalidLinks = findInvalidArtistLinks(data.peerifyArtistProfile?.musicLinks);
@@ -638,6 +644,15 @@ export function AboutSettingsForm({
             toast({
                 title: "Error",
                 description: describeInvalidArtistLinks(invalidLinks, PEERIFY_MUSIC_LINK_LABELS),
+                variant: "destructive",
+            });
+            return;
+        }
+        const submittedContactEmail = checkPublicContactEmail(data.peerifyArtistProfile?.publicContactEmail);
+        if (isPeerifyManagedArtistCircle && !submittedContactEmail.ok) {
+            toast({
+                title: "Error",
+                description: `Public contact email: ${submittedContactEmail.error}`,
                 variant: "destructive",
             });
             return;
@@ -661,6 +676,9 @@ export function AboutSettingsForm({
                         ([, value]) => (value?.trim().length ?? 0) > 0,
                     ),
                 ),
+                ...(data.peerifyArtistProfile.publicContactEmail?.trim()
+                    ? { publicContactEmail: data.peerifyArtistProfile.publicContactEmail.trim() }
+                    : {}),
                 lookingFor: data.peerifyArtistProfile.lookingFor,
                 bookingEnabled: data.peerifyArtistProfile.bookingEnabled,
                 bookingSettings: {
@@ -1531,6 +1549,31 @@ export function AboutSettingsForm({
                                     />
                                 ))}
                             </div>
+                        </CardContent>
+                    </Card>
+                ) : null}
+
+                {isPeerifyManagedArtistCircle ? (
+                    <Card>
+                        <CardHeader>
+                            <CardTitle>Public contact email</CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                            <Controller
+                                name="peerifyArtistProfile.publicContactEmail"
+                                control={form.control}
+                                render={({ field }) => (
+                                    <ArtistTextField
+                                        label="Public contact email"
+                                        placeholder="booking@yourband.com"
+                                        type="email"
+                                        value={field.value}
+                                        onChange={field.onChange}
+                                        description={PUBLIC_CONTACT_EMAIL_NOTE}
+                                        error={contactEmailCheck.ok ? undefined : contactEmailCheck.error}
+                                    />
+                                )}
+                            />
                         </CardContent>
                     </Card>
                 ) : null}

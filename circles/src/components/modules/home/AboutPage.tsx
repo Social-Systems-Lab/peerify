@@ -18,6 +18,8 @@ import {
     SiInstagram,
 } from "react-icons/si";
 import { getDisplayableArtistLinks } from "@/lib/peerify/artist-links";
+import { hasPublicContactEmail } from "@/lib/peerify/artist-contact-email";
+import { ArtistContactEmailButton } from "./artist-contact-email-button";
 import { getInterestLabel } from "@/lib/data/interests";
 import { getSkillDefinitionByHandle, skillCategoryLabels } from "@/lib/data/skills";
 import { useIsCompact } from "@/components/utils/use-is-compact";
@@ -207,8 +209,12 @@ export default function AboutPage({
     const peerifyMusicLinks = getDisplayableArtistLinks(peerifyArtistProfile.musicLinks);
     const peerifyBandInfoWebsite = peerifyMusicLinks.find(([key]) => key === "website")?.[1];
     const peerifyBandInfoSocialLinks = peerifyMusicLinks.filter(([key]) => key !== "website");
+    // The "Email" button: published artist profiles with a public contact email. Only the flag is in
+    // the page for others; the address comes from the server on click (artist-contact-email-button).
+    const showContactEmailButton = isPeerifyArtistProfile && hasPublicContactEmail(circle) && !!circle._id;
     const hasBandInfoContent =
-        isPeerifyArtistProfile && Boolean(peerifyBandInfoWebsite || peerifyBandInfoSocialLinks.length > 0);
+        isPeerifyArtistProfile &&
+        Boolean(peerifyBandInfoWebsite || peerifyBandInfoSocialLinks.length > 0 || showContactEmailButton);
     const profileOfferSkills = circle.offers?.skills?.length ? circle.offers.skills : circle.skills || [];
     const currentUserOfferSkills = !isUserProfile
         ? user?.offers?.skills?.length
@@ -812,6 +818,15 @@ export default function AboutPage({
                                                 <ExternalLink className="h-4 w-4 flex-shrink-0 text-muted-foreground" />
                                                 <span>Visit website</span>
                                             </a>
+                                        </div>
+                                    )}
+
+                                    {showContactEmailButton && (
+                                        <div className="mb-6 flex w-full flex-col text-sm text-muted-foreground">
+                                            <div className="mb-1.5 text-xs font-medium uppercase text-muted-foreground">
+                                                Contact
+                                            </div>
+                                            <ArtistContactEmailButton circleId={String(circle._id)} />
                                         </div>
                                     )}
 

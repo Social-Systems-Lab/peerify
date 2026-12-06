@@ -58,6 +58,9 @@ export type PeerifyArtistProfile = {
     primaryGenres: string[];
     primaryGenreOther?: string;
     musicLinks: Partial<Record<PeerifyMusicLinkKey, string>>;
+    // Public contact email (Tim, 2026-12-06): optional, never the login email, never sent to others;
+    // see lib/peerify/artist-contact-email.ts.
+    publicContactEmail?: string;
     lookingFor: string[];
     bookingEnabled: boolean;
     bookingSettings: {
@@ -585,6 +588,7 @@ export const normalizePeerifyArtistProfile = (value: unknown): PeerifyArtistProf
         primaryGenres: normalizePrimaryGenres(input.primaryGenres),
         primaryGenreOther: asString(input.primaryGenreOther),
         musicLinks: normalizeMusicLinks(input.musicLinks),
+        ...(asString(input.publicContactEmail) ? { publicContactEmail: asString(input.publicContactEmail) } : {}),
         lookingFor: asStringArray(input.lookingFor),
         bookingEnabled: input.bookingEnabled === true,
         bookingSettings: {

@@ -65,6 +65,7 @@ import { normalizeEventTags, type EventTagsValue } from "@/lib/peerify/event-tag
 import { classifyLocationInput, toUsableLocation } from "@/lib/utils/event-location";
 import { describeInvalidArtistLinks, findInvalidArtistLinks, toCheckedArtistLinks } from "@/lib/peerify/artist-links";
 import { PEERIFY_MUSIC_LINK_LABELS } from "@/lib/peerify/artist-profile";
+import { checkPublicContactEmail } from "@/lib/peerify/artist-contact-email";
 
 // Artist links (Tim, 2026-12-06): a save with a link that fails the https host check is refused,
 // naming each one, whatever the client checked (lib/peerify/artist-links.ts).
@@ -980,6 +981,10 @@ export async function saveAbout(values: {
             } else {
                 const linksRefusal = refuseInvalidArtistLinks(values.peerifyArtistProfile);
                 if (linksRefusal) return linksRefusal;
+                const contactEmail = checkPublicContactEmail(
+                    (values.peerifyArtistProfile as { publicContactEmail?: unknown } | undefined)?.publicContactEmail,
+                );
+                if (!contactEmail.ok) return { success: false, message: `Public contact email: ${contactEmail.error}` };
                 const normalizedArtistProfile = withCheckedArtistLinks(
                     normalizePeerifyArtistProfile(values.peerifyArtistProfile),
                 );
