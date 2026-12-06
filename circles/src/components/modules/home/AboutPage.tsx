@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { LEGACY_OFFERS_NEEDS_SHOWN } from "@/lib/legacy-offers-needs";
 import Link from "next/link";
 import { Circle, EventDisplay } from "@/models/models";
 import { Badge } from "@/components/ui/badge";
@@ -283,8 +284,12 @@ export default function AboutPage({
             !!(!isUserProfile && circle.causes && circle.causes.length > 0) ||
             !!circle.websiteUrl ||
             !!(isUserProfile && (profileOfferSkills.length > 0 || profileInterests.length > 0)));
+    // Legacy "Offers and needs" (Tim, 2026-12-06): the Needs / Matching card is off for everyone.
     const hasNeedsMatchingDetails =
-        !isUserProfile && !isPeerifyVenueProfile && (visibleNeeds.length > 0 || hasMatchingOfferNeeds);
+        LEGACY_OFFERS_NEEDS_SHOWN &&
+        !isUserProfile &&
+        !isPeerifyVenueProfile &&
+        (visibleNeeds.length > 0 || hasMatchingOfferNeeds);
     // Hidden per request: re-enable via VERIFIED_CONTRIBUTIONS_PANEL_ENABLED (shared with home/page.tsx,
     // which skips loading the panel's data while it's off).
     const shouldShowVerifiedContributions =
@@ -431,7 +436,9 @@ export default function AboutPage({
     // even though every current managed-identity creation path (circle-wizard/actions.ts) already
     // hardcodes circleType: "circle" for artist identities too (so isUserProfile alone already
     // excludes them in practice) — kept explicit in case that invariant ever changes.
-    const shouldShowOffersCard = !isUserProfile && !isPeerifyArtistProfile && !isPeerifyVenueProfile;
+    // Legacy "Offers and needs" (Tim, 2026-12-06): "Our offers & skills" (offers.text) is off too.
+    const shouldShowOffersCard =
+        LEGACY_OFFERS_NEEDS_SHOWN && !isUserProfile && !isPeerifyArtistProfile && !isPeerifyVenueProfile;
     const shouldShowTourTeamOfferingsCard = (isUserProfile && !isPeerifyArtistProfile) || isPeerifyVenueProfile;
     const aboutHeading = isPeerifyArtistProfile
         ? circle.name

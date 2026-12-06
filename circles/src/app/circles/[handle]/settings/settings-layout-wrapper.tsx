@@ -10,6 +10,7 @@ import { usePathname } from "next/navigation";
 import { isOwnerOrCircleAdmin } from "@/lib/auth/client-auth";
 import { CommunityParticipationBanner } from "@/components/modules/community/community-participation-banner";
 import { isPeerifyVenueIdentity } from "@/lib/peerify/artist-profile";
+import { usesPresenceSettings } from "@/lib/legacy-offers-needs";
 
 type SettingsForm = {
     name: string | UserAndCircleInfo;
@@ -103,6 +104,13 @@ export const SettingsLayoutWrapper = ({ children, circle }: SettingsLayoutWrappe
             // page itself 404s for anyone else).
             if (item.handle === "spaces") {
                 return isUser && user?.handle === circle.handle;
+            }
+
+            // Offers: personal profiles and venues only (Crew offers). For artists and plain circles it
+            // was the legacy Kamooni "Offers and needs" page, hidden since 2026-12-06 (Tim): see
+            // lib/legacy-offers-needs.ts. The page redirects them to About.
+            if (item.handle === "presence") {
+                return usesPresenceSettings(circle);
             }
 
             // Questionnaire is legacy Kamooni functionality (pre-join screening questions), not

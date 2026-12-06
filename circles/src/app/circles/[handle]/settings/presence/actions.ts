@@ -1,6 +1,7 @@
 "use server";
 
 import { getAuthenticatedUserDid, isAuthorized } from "@/lib/auth/auth";
+import { usesPresenceSettings } from "@/lib/legacy-offers-needs";
 import { ensureOfferPinOffset, getCircleById, getCirclePath, updateCircle } from "@/lib/data/circle";
 import { features } from "@/lib/data/constants";
 import { getTourTeamOfferingLabel, isRetiredOfferType } from "@/lib/data/tour-team-offerings";
@@ -123,6 +124,13 @@ export async function savePresence(data: Circle): Promise<FormSubmitResponse> {
         const authorized = await isAuthorized(userDid, circleId, features.settings.edit_about);
         if (!authorized) {
             return { success: false, message: "You are not authorized to edit circle settings" };
+        }
+
+        // Artists and plain circles no longer have this page (legacy "Offers and needs", Tim
+        // 2026-12-06, decision 1a): nothing is written for them, so a direct call can't add
+        // opportunities or needs that nobody sees. What they have stored stays as it is.
+        if (!usesPresenceSettings(await getCircleById(circleId))) {
+            return { success: false, message: "Offers and needs are no longer used for this profile." };
         }
 
         const engagementInterests = data.engagements?.interests;

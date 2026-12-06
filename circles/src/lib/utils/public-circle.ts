@@ -1,4 +1,5 @@
 import type { Circle, Location } from "@/models/models";
+import { toPublicOffers } from "@/lib/legacy-offers-needs";
 import { redactCircleLocationForViewer } from "@/lib/utils";
 import { isListedOffering } from "@/lib/data/tour-team-offerings";
 import { showsParentCircleBadge } from "@/lib/peerify/parent-circle-badge";
@@ -55,8 +56,10 @@ const PUBLIC_CIRCLE_FIELDS = [
     "interests",
     "causes",
     "skills",
+    // offers: the skills only (toPublicOffers). needs is never sent: legacy "Offers and needs",
+    // hidden since 2026-12-06 (Tim, lib/legacy-offers-needs.ts). Owners, managers and platform
+    // admins still get both.
     "offers",
-    "needs",
     "engagements",
     "socialLinks",
     "websiteUrl",
@@ -163,6 +166,14 @@ const dropHiddenParent = (circle: Circle, shaped: Circle): void => {
     if (!showsParentCircleBadge(circle)) delete shaped.parentCircleId;
 };
 
+// The shaped copy's offers keep the skills only (never the legacy offers.text), or go entirely.
+const dropLegacyOffersText = (shaped: Circle): void => {
+    if (!("offers" in shaped)) return;
+    const offers = toPublicOffers(shaped.offers);
+    if (offers) shaped.offers = offers;
+    else delete shaped.offers;
+};
+
 // Pure: never mutates `circle`. Managers, platform admins and the circle's own owner get it back
 // unchanged (same reference); everyone else gets a new, allow-listed object.
 export function toPublicCircle(
@@ -181,6 +192,7 @@ export function toPublicCircle(
 
     const publicCircle = pickPresent(circle as AnyRecord, PUBLIC_CIRCLE_FIELDS) as Circle;
     dropHiddenParent(circle, publicCircle);
+    dropLegacyOffersText(publicCircle);
 
     // Redact first, from the untouched circle — redaction reads metadata.peerify's identityType
     // and venueProfile.addressVisibility, which must still be present when it runs. Street and
@@ -271,6 +283,7 @@ export function toPublicCircleListItem<T extends Circle>(circle: T, viewer: Omit
     }
     const item = pickPresent(circle as AnyRecord, [...PUBLIC_CIRCLE_FIELDS, ...PUBLIC_LIST_EXTRA_FIELDS]) as T;
     dropHiddenParent(circle, item);
+    dropLegacyOffersText(item);
     const location = redactCircleLocationForViewer(circle, { viewerDid, viewerIsAdmin: viewerIsPlatformAdmin });
     if (location && isPersonal) {
         item.location = toPersonalListLocation(location);

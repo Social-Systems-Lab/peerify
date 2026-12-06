@@ -19,6 +19,9 @@ const OTHER = "665f000000000000000000bb";
 const PHOTO_FILE = "0123456789abcdef0123456789abcdef.jpg";
 const offsetCalls: string[] = [];
 let storedOfferings: Record<string, unknown>[] = [];
+// The saved-to circle's type: a personal profile by default (the Offers page is for personal
+// profiles and venues only since 2026-12-06).
+let storedCircle: Record<string, unknown> = { circleType: "user" };
 
 mock.module("@/lib/auth/auth", () => ({
     getAuthenticatedUserDid: async () => "did-attacker",
@@ -28,7 +31,7 @@ mock.module("@/lib/auth/auth", () => ({
     },
 }));
 mock.module("@/lib/data/circle", () => ({
-    getCircleById: async (id: string) => ({ _id: id, handle: "victim", tourTeamOfferings: storedOfferings }),
+    getCircleById: async (id: string) => ({ _id: id, handle: "victim", tourTeamOfferings: storedOfferings, ...storedCircle }),
     getCirclePath: async () => "/circles/victim/",
     updateCircle: async (circle: Record<string, unknown>) => {
         updateCalls.push(circle);
@@ -199,5 +202,49 @@ describe("savePresence offer photos (private, /api/offer-photo)", () => {
         const legacy = { url: `/storage/${OWN}/offer-photo1.png`, fileName: "offer-photo1.png", originalName: "a.png" };
         await savePresence({ _id: OWN, tourTeamOfferings: [offering([legacy])] } as any);
         expect(savedPhotos()).toEqual([legacy]);
+    });
+});
+
+// Legacy "Offers and needs" (Tim, 2026-12-06, decision 1a): artists and plain circles no longer have
+// the page, so the action writes nothing for them, whatever is sent. Personal profiles and venues
+// still save their Crew offers.
+describe("savePresence and the legacy Offers and needs", () => {
+    const managed = (identityType: string) => ({
+        circleType: "circle",
+        metadata: { peerify: { managedIdentity: true, identityType } },
+    });
+
+    beforeEach(() => {
+        allow = true;
+        updateCalls.length = 0;
+        saveFileCalls.length = 0;
+        storedOfferings = [];
+    });
+
+    test("a band, an artist and a plain circle: refused, nothing written or uploaded", async () => {
+        for (const circle of [managed("band"), managed("artist"), { circleType: "circle" }, { circleType: "project" }]) {
+            storedCircle = circle;
+            const result = await savePresence({
+                _id: OWN,
+                offers: { text: "CANARY opportunities" },
+                needs: { text: "CANARY needs", tags: ["sound-engineering"] },
+                tourTeamOfferings: [{ id: "o1", type: "home_cooked_meal", photos: [{ file: { __testFile: true } }] }],
+            } as any);
+            expect(result.success).toBe(false);
+            expect(result.message).toBe("Offers and needs are no longer used for this profile.");
+        }
+        expect(updateCalls).toHaveLength(0);
+        expect(saveFileCalls).toHaveLength(0);
+    });
+
+    test("a personal profile and a venue still save", async () => {
+        for (const circle of [{ circleType: "user" }, managed("venue")]) {
+            storedCircle = circle;
+            updateCalls.length = 0;
+            const result = await savePresence({ _id: OWN, tourTeamOfferings: [] } as any);
+            expect(result.success).toBe(true);
+            expect(updateCalls).toHaveLength(1);
+        }
+        storedCircle = { circleType: "user" };
     });
 });

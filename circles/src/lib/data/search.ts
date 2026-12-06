@@ -24,12 +24,11 @@ const SEARCHABLE_FIELDS = [
     "interests",
     "causes",
     "primaryGenres",
-    "offers.text",
+    // Not offers.text, needs.text or needs.tags: legacy "Offers and needs", hidden since 2026-12-06
+    // (Tim), so a profile must not match on text nobody can see (lib/legacy-offers-needs.ts).
     "offers.skills",
     "engagements.text",
     "engagements.interests",
-    "needs.text",
-    "needs.tags",
     "location.city",
     "location.region",
     "location.country",
@@ -88,7 +87,6 @@ const getStructuredTerms = (circle: Circle) =>
         ...toStringArray(circle.primaryGenres),
         ...toStringArray(circle.offers?.skills),
         ...toStringArray(circle.engagements?.interests),
-        ...toStringArray(circle.needs?.tags),
         ...getLocationTerms(circle),
     ].filter(Boolean);
 
@@ -97,9 +95,7 @@ const getLongTextTerms = (circle: Circle) =>
         circle.description,
         circle.mission,
         circle.content,
-        circle.offers?.text,
         circle.engagements?.text,
-        circle.needs?.text,
     ]
         .map((value) => normalizeValue(value))
         .filter(Boolean);

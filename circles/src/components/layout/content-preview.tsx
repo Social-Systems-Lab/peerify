@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect } from "react";
+import { LEGACY_OFFERS_NEEDS_SHOWN } from "@/lib/legacy-offers-needs";
 import { useAtom } from "jotai";
 import { Button } from "@/components/ui/button";
 import { contentPreviewAtom, imageGalleryAtom, userAtom } from "@/lib/data/atoms";
@@ -498,8 +499,8 @@ export const CirclePreview = ({ circle: openerCircle, circleType }: CirclePrevie
                             </div>
                         )} */}
 
-                        {/* Offers & Skills */}
-                        {circle.circleType !== "user" && circle.offers && (
+                        {/* Offers & Skills: legacy "Offers and needs", off since 2026-12-06 (Tim) */}
+                        {LEGACY_OFFERS_NEEDS_SHOWN && circle.circleType !== "user" && circle.offers && (
                             <div className="mt-4">
                                 <h3 className="mb-1.5 text-xs font-medium uppercase text-gray-500">Offers & Skills</h3>
                                 {circle.offers.text && <p className="text-sm text-gray-700">{circle.offers.text}</p>}
@@ -562,8 +563,8 @@ export const CirclePreview = ({ circle: openerCircle, circleType }: CirclePrevie
                                 </div>
                             )}
 
-                        {/* Needs */}
-                        {circle.circleType !== "user" && circle.needs && (
+                        {/* Needs: legacy "Offers and needs", off since 2026-12-06 (Tim) */}
+                        {LEGACY_OFFERS_NEEDS_SHOWN && circle.circleType !== "user" && circle.needs && (
                             <div className="mt-4">
                                 <h3 className="mb-1.5 text-xs font-medium uppercase text-gray-500">
                                     What we need help with

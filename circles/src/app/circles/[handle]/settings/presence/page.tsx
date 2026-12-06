@@ -4,6 +4,7 @@ import { getAuthenticatedUserDid, isAuthorized } from "@/lib/auth/auth";
 import { getCircleByHandle } from "@/lib/data/circle";
 import { features } from "@/lib/data/constants";
 import { isPeerifyVenueIdentity } from "@/lib/peerify/artist-profile";
+import { usesPresenceSettings } from "@/lib/legacy-offers-needs";
 
 type PageProps = {
     params: Promise<{ handle: string }>;
@@ -29,6 +30,12 @@ export default async function PresenceSettingsPage(props: PageProps) {
     const canManage = await isAuthorized(userDid, circle._id, features.settings.edit_about);
     if (!canManage) {
         redirect(`/circles/${handle}/access-denied?module=settings&redirectTo=/circles/${handle}/settings/presence`);
+    }
+
+    // Artists and plain circles: the legacy "Offers and needs" page is hidden (Tim, 2026-12-06), so an
+    // old link or bookmark goes to About instead. The stored data is untouched.
+    if (!usesPresenceSettings(circle)) {
+        redirect(`/circles/${handle}/settings/about`);
     }
 
     const isUser = circle.circleType === "user";
