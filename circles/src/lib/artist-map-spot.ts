@@ -3,7 +3,8 @@ import { getPeerifyMetadata, PEERIFY_ARTIST_IDENTITY_TYPES } from "@/lib/peerify
 
 // Artist map spots (Tim, 2026-11-30). An artist, band, DJ or producer profile picks a public spot for
 // its map pin (a neighbourhood, a venue they play, a landmark). The public sees the pin exactly where
-// it was put, with the city name but never the street.
+// it was put and can zoom in to street level; the label stops at the city and the street name is
+// never sent.
 //
 // - location.publicSpotAt marks a spot picked with the artist picker. Only that picker sets it, so a
 //   location saved under the old wording never becomes an exact public pin by itself: without the
@@ -49,7 +50,8 @@ export const hasPublicArtistSpot = (location: Location | undefined): boolean =>
     hasValidLngLat(location) &&
     (isValidDate(location.publicSpotAt) || isValidDate(location.exactConfirmedAt));
 
-// What the public sees of an artist's spot: the exact pin, the city/region/country, never the street.
+// What the public sees of an artist's spot: the exact pin and the city/region/country. The street name
+// is dropped, but the pin itself is exact, so the wording never says the street is hidden (F25).
 // Precision 2 so labels stop at the city. Callers must not redact the result again (city level would
 // then drop the pin), the same as toUnconfirmedExactPublicLocation in lib/utils.ts.
 // exactPin (F20): output only, so the Explore map's "Zoom in" can go close on an exact pin that's
@@ -107,15 +109,17 @@ export const toPickedArtistSpot = (location: Location, pickedAt: Date = new Date
 // - "approximate": published, precision 4 with coordinates but no marker; the public sees the ~5 km
 //   grid pin.
 // - "off-map": published, no coordinates or a precision below 4; the public sees no pin.
+// Each says the spot will be exact and zoomable by anyone, labelled with the town or city (F25, Tim
+// 2026-12-05).
 export type ArtistSpotNotice = { kind: "draft" | "approximate" | "off-map"; text: string };
 
 export const ARTIST_SPOT_NOTICE_APPROXIMATE =
-    "Your map pin is approximate at the moment: the public sees it within about 5 km of where you put it. Pick a spot where you'd like fans to find you, and save. It will then be shown exactly there, with your town or city but never the street.";
+    "Your map pin is approximate at the moment: the public sees it within about 5 km of where you put it. Pick a spot where you'd like fans to find you, and save. It will then be shown exactly there on the map, where anyone can zoom in to it, labelled with your town or city.";
 export const ARTIST_SPOT_NOTICE_OFF_MAP =
-    "Your profile isn't on the public map at the moment. Pick a spot where you'd like fans to find you, and save. It will be shown exactly there, with your town or city but never the street.";
+    "Your profile isn't on the public map at the moment. Pick a spot where you'd like fans to find you, and save. It will be shown exactly there on the map, where anyone can zoom in to it, labelled with your town or city.";
 
 export const ARTIST_SPOT_NOTICE_DRAFT =
-    "Pick a spot where you'd like fans to find you. Once your profile is published, it will be shown exactly there, with your town or city but never the street.";
+    "Pick a spot where you'd like fans to find you. Once your profile is published, it will be shown exactly there on the map, where anyone can zoom in to it, labelled with your town or city.";
 
 // published: the circle's publishStatus is "published" (or unset, which counts as published, as in
 // checkPublishedArtistLocation).

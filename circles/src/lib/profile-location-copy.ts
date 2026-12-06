@@ -15,7 +15,8 @@
 //   visibility caps anyway). Unticked saves city level, with no pin.
 // - "artist-spot" (2026-11-30): artist, band, DJ and producer profiles, in onboarding, Create → Artist
 //   and Settings. No checkbox and no precision slider: the owner picks a public spot and the pin is
-//   shown exactly there, with the city but never the street (lib/artist-map-spot.ts). The circle
+//   shown exactly there, to anyone, down to street level; the label stops at the city and the street
+//   name is never sent (lib/artist-map-spot.ts). The circle
 //   wizard (circles, projects) keeps "map-approximate".
 export type ProfileLocationAudience = "personal" | "map-approximate" | "default" | "artist-spot";
 
@@ -24,10 +25,13 @@ export const getCompactProfilePrecision = (audience: ProfileLocationAudience, ex
     exactTicked || audience === "map-approximate" || audience === "artist-spot" ? 4 : 2;
 
 // Artist spot wording (Tim, 2026-11-30). The hint goes above the picker; the note sits under the map.
+// The note (F25, Tim 2026-12-05) says what the public really gets (toPublicArtistSpotLocation): the
+// exact pin, which the Explore map's "Zoom in" takes to street level (getFocusZoom), and a label that
+// stops at the town or city. It must never suggest the street is hidden.
 export const ARTIST_SPOT_HINT =
     "Search for your area, then tap the map to place your pin where you'd like fans to find you, such as your neighbourhood, a venue you play or a landmark. Please don't use your home address.";
 export const ARTIST_SPOT_PUBLIC_NOTE =
-    "Your pin is shown exactly where you put it. People see your town or city, never the street.";
+    "Anyone, including people who aren't logged in, can see your pin exactly where you put it and zoom in to the street. Your profile shows only your town or city.";
 
 export type ExactLocationCopy = { ticked: string; unticked: string };
 

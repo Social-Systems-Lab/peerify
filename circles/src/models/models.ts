@@ -90,8 +90,8 @@ export const locationSchema = z.object({
     exactConfirmedAt: z.coerce.date().optional(),
     // Artist, band, DJ and producer profiles only (2026-11-30): set when the owner picks the public
     // spot for their map pin with the artist picker. The public then sees the pin exactly there,
-    // with the city but never the street (lib/artist-map-spot.ts). Stripped on save for any other
-    // circle (updateCircle/createCircle).
+    // labelled with the city, without the street name (lib/artist-map-spot.ts). Stripped on save for
+    // any other circle (updateCircle/createCircle).
     publicSpotAt: z.coerce.date().optional(),
 });
 

@@ -261,7 +261,7 @@ export function CreatePeerifyArtistDialog({
                                 {ARTIST_MAP_LOCATION_NEEDED} {ARTIST_SPOT_HINT} If you leave the base city text above
                                 blank, it will be derived from the spot you pick here.
                             </p>
-                            {/* The artist's public spot: shown exactly, with the city, never the street. */}
+                            {/* The artist's public spot: an exact public pin, labelled with the city. */}
                             <LocationPicker
                                 value={form.location}
                                 onChange={handleLocationChange}

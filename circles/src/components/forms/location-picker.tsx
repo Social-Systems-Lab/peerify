@@ -74,8 +74,8 @@ const LocationPicker: React.FC<LocationPickerProps> = ({
     // Compact circle wizard: unticked is precision 4 without the opt-in (approximate public pin).
     const approximatePin = profileLocation && compact && audience === "map-approximate";
     // Artist, band, DJ and producer profiles (2026-11-30): the owner picks a public spot, shown exactly
-    // with the city and never the street. No checkbox, no slider, no "Use Current Location" (that is
-    // usually home). Only a pick changes the value (toPickedArtistSpot): an old location shown here is
+    // to anyone (zoomable to street level), labelled with the city. No checkbox, no slider, no "Use
+    // Current Location" (that is usually home). Only a pick changes the value (toPickedArtistSpot): an old location shown here is
     // left exactly as stored until the owner picks a spot, so it keeps its grid pin or no pin.
     const artistSpot = profileLocation && audience === "artist-spot";
     // Artist spot only: the picked spot is within 250 m of the person's own personal-profile location

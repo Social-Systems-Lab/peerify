@@ -67,6 +67,7 @@ describe("ArtistSpotNoticeBox", () => {
             <ArtistSpotNoticeBox notice={{ kind: "off-map", text: ARTIST_SPOT_NOTICE_OFF_MAP }} />,
         );
         expect(offMap).toContain("isn&#x27;t on the public map");
-        expect(offMap).toContain("never the street");
+        expect(offMap).toContain("anyone can zoom in to it");
+        expect(offMap).not.toContain("never the street");
     });
 });

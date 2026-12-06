@@ -394,7 +394,7 @@ export function redactCircleLocationForViewer(
         return circle.location;
     }
     // Artist, band, DJ and producer profiles (2026-11-30): a picked spot, or an exact location
-    // confirmed under the old checkbox, is shown as an exact pin with the city but never the street.
+    // confirmed under the old checkbox, is shown as an exact pin labelled with the city (no street name).
     // Anything else falls through to the usual rule (grid pin at precision 4, no pin below).
     if (usesArtistMapSpot(circle) && hasPublicArtistSpot(circle.location)) {
         return toPublicArtistSpotLocation(circle.location);

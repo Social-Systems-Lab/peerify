@@ -24,7 +24,15 @@ mock.module("@/lib/auth/auth", () => ({
 const { saveLocationAction } = await import("@/components/circle-wizard/actions");
 const { getSwipeCircles } = await import("@/lib/data/circle");
 const { redactCircleLocationForViewer, coarsenLngLat } = await import("@/lib/utils");
-const { normalizeArtistSpotMarker, usesArtistMapSpot } = await import("./artist-map-spot");
+const {
+    ARTIST_SPOT_NOTICE_APPROXIMATE,
+    ARTIST_SPOT_NOTICE_DRAFT,
+    ARTIST_SPOT_NOTICE_OFF_MAP,
+    normalizeArtistSpotMarker,
+    usesArtistMapSpot,
+} = await import("./artist-map-spot");
+const { ARTIST_SPOT_PUBLIC_NOTE } = await import("./profile-location-copy");
+const { getFocusZoom, MAX_FOCUSED_PIN_ZOOM } = await import("./map-focus-zoom");
 
 const SPOT = { lng: 18.07123, lat: 59.33456 };
 const PICKED = new Date("2026-11-30T10:00:00Z");
@@ -102,6 +110,49 @@ describe("what the public sees of an artist's location", () => {
         const location = { ...base, precision: 4, publicSpotAt: PICKED };
         const shown = redactCircleLocationForViewer({ ...band, location }, { viewerDid: band.did });
         expect(shown).toBe(location);
+    });
+});
+
+// F25 (Tim, 2026-12-05): the note under the map and the three Settings notices must match what an
+// anonymous visitor really gets for a picked spot: the exact pin, zoomed by "Zoom in" to street level,
+// and a label at the town or city. None may suggest the street is hidden.
+describe("the wording matches what the public gets", () => {
+    const shown = redactCircleLocationForViewer(
+        { ...band, location: { ...base, precision: 4, publicSpotAt: PICKED } },
+        ANON,
+    )!;
+    const texts = [
+        ARTIST_SPOT_PUBLIC_NOTE,
+        ARTIST_SPOT_NOTICE_APPROXIMATE,
+        ARTIST_SPOT_NOTICE_OFF_MAP,
+        ARTIST_SPOT_NOTICE_DRAFT,
+    ];
+
+    test("the pin is exact and zooms to street level: every text says so", () => {
+        expect(shown.lngLat).toEqual(SPOT);
+        expect(getFocusZoom(shown)).toBe(MAX_FOCUSED_PIN_ZOOM);
+        expect(ARTIST_SPOT_PUBLIC_NOTE).toContain("including people who aren't logged in");
+        expect(ARTIST_SPOT_PUBLIC_NOTE).toContain("exactly where you put it and zoom in to the street");
+        for (const text of [ARTIST_SPOT_NOTICE_APPROXIMATE, ARTIST_SPOT_NOTICE_OFF_MAP, ARTIST_SPOT_NOTICE_DRAFT]) {
+            expect(text).toContain("exactly there on the map, where anyone can zoom in to it");
+        }
+    });
+
+    test("the label stops at the town or city: every text says so", () => {
+        expect(shown.precision).toBe(2);
+        expect(shown.city).toBe("Stockholm");
+        expect(shown.street).toBeUndefined();
+        expect(ARTIST_SPOT_PUBLIC_NOTE).toContain("Your profile shows only your town or city.");
+        for (const text of [ARTIST_SPOT_NOTICE_APPROXIMATE, ARTIST_SPOT_NOTICE_OFF_MAP, ARTIST_SPOT_NOTICE_DRAFT]) {
+            expect(text).toContain("labelled with your town or city.");
+        }
+    });
+
+    test("no text says the street is hidden", () => {
+        for (const text of texts) {
+            expect(text.toLowerCase()).not.toContain("never the street");
+            expect(text.toLowerCase()).not.toContain("street is hidden");
+        }
     });
 });
 
