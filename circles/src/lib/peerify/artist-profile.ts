@@ -38,6 +38,9 @@ export type PeerifyMusicLinkKey =
     | "appleMusic"
     | "youtube"
     | "linktree"
+    // Facebook and Instagram (Tim, 2026-12-06). Every key's link is checked in lib/peerify/artist-links.ts.
+    | "facebook"
+    | "instagram"
     | "website";
 
 export type PeerifyArtistProfile = {
@@ -389,6 +392,8 @@ export const PEERIFY_MUSIC_LINK_LABELS: Record<PeerifyMusicLinkKey, string> = {
     appleMusic: "Apple Music",
     youtube: "YouTube",
     linktree: "Linktree",
+    facebook: "Facebook",
+    instagram: "Instagram",
     website: "Website",
 };
 

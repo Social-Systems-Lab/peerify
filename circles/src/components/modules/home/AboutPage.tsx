@@ -7,7 +7,17 @@ import { Circle, EventDisplay } from "@/models/models";
 import { Badge } from "@/components/ui/badge";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { MapPin, ExternalLink, Mail, Phone, CalendarRange, CheckCircle2 } from "lucide-react";
-import { SiSpotify, SiBandcamp, SiSoundcloud, SiApplemusic, SiYoutube, SiLinktree } from "react-icons/si";
+import {
+    SiSpotify,
+    SiBandcamp,
+    SiSoundcloud,
+    SiApplemusic,
+    SiYoutube,
+    SiLinktree,
+    SiFacebook,
+    SiInstagram,
+} from "react-icons/si";
+import { getDisplayableArtistLinks } from "@/lib/peerify/artist-links";
 import { getInterestLabel } from "@/lib/data/interests";
 import { getSkillDefinitionByHandle, skillCategoryLabels } from "@/lib/data/skills";
 import { useIsCompact } from "@/components/utils/use-is-compact";
@@ -110,6 +120,8 @@ const PEERIFY_SOCIAL_LINK_ICONS: Partial<Record<PeerifyMusicLinkKey, React.Compo
     appleMusic: SiApplemusic,
     youtube: SiYoutube,
     linktree: SiLinktree,
+    facebook: SiFacebook,
+    instagram: SiInstagram,
 };
 
 // No existing URL-to-display-text utility found elsewhere in the codebase (social-links.tsx's
@@ -190,10 +202,10 @@ export default function AboutPage({
         : "";
     const peerifyIdentityLabel = getPeerifyArtistIdentityLabel(circle);
     const bookingSettings = peerifyArtistProfile.bookingSettings;
-    const peerifyMusicLinks = (
-        Object.entries(peerifyArtistProfile.musicLinks) as [PeerifyMusicLinkKey, string][]
-    ).filter(([, url]) => Boolean(url));
-    const peerifyBandInfoWebsite = peerifyArtistProfile.musicLinks.website;
+    // Only links that pass the https host check (lib/peerify/artist-links.ts): an old stored value that
+    // fails is shown to its owner in Settings with the error, never here.
+    const peerifyMusicLinks = getDisplayableArtistLinks(peerifyArtistProfile.musicLinks);
+    const peerifyBandInfoWebsite = peerifyMusicLinks.find(([key]) => key === "website")?.[1];
     const peerifyBandInfoSocialLinks = peerifyMusicLinks.filter(([key]) => key !== "website");
     const hasBandInfoContent =
         isPeerifyArtistProfile && Boolean(peerifyBandInfoWebsite || peerifyBandInfoSocialLinks.length > 0);

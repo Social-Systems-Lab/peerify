@@ -63,6 +63,24 @@ import { getImageUploadRejection } from "@/lib/image-upload-limits";
 import { PROFILE_TEXT_FIELDS, validateProfileText } from "@/lib/profile-text-limits";
 import { normalizeEventTags, type EventTagsValue } from "@/lib/peerify/event-tags";
 import { classifyLocationInput, toUsableLocation } from "@/lib/utils/event-location";
+import { describeInvalidArtistLinks, findInvalidArtistLinks, toCheckedArtistLinks } from "@/lib/peerify/artist-links";
+import { PEERIFY_MUSIC_LINK_LABELS } from "@/lib/peerify/artist-profile";
+
+// Artist links (Tim, 2026-12-06): a save with a link that fails the https host check is refused,
+// naming each one, whatever the client checked (lib/peerify/artist-links.ts).
+const refuseInvalidArtistLinks = (artistProfile: unknown): { success: false; message: string } | null => {
+    const links = (artistProfile as { musicLinks?: unknown } | undefined)?.musicLinks;
+    const invalid = findInvalidArtistLinks(links);
+    return Object.keys(invalid).length > 0
+        ? { success: false, message: describeInvalidArtistLinks(invalid, PEERIFY_MUSIC_LINK_LABELS) }
+        : null;
+};
+
+// Stores each link in its checked form (https:// added, parsed and re-serialised).
+const withCheckedArtistLinks = (profile: PeerifyArtistProfile): PeerifyArtistProfile => ({
+    ...profile,
+    musicLinks: toCheckedArtistLinks(profile.musicLinks),
+});
 
 const normalizeWebsiteUrl = (url?: string) => {
     if (!url) return undefined;
@@ -915,6 +933,8 @@ export async function saveAbout(values: {
 
             if (values.peerifyArtistIntent) {
                 existingPeerify.intent = "artist";
+                // The old personal-profile artist path has no links card, so its stored links are
+                // passed through as before; the profile shows only the ones that pass anyway.
                 const normalizedArtistProfile = normalizePeerifyArtistProfile(values.peerifyArtistProfile);
                 existingPeerify.artistProfile = normalizedArtistProfile;
                 circleUpdateData.primaryGenres =
@@ -958,7 +978,11 @@ export async function saveAbout(values: {
                     venueProfile.addressVisibility,
                 );
             } else {
-                const normalizedArtistProfile = normalizePeerifyArtistProfile(values.peerifyArtistProfile);
+                const linksRefusal = refuseInvalidArtistLinks(values.peerifyArtistProfile);
+                if (linksRefusal) return linksRefusal;
+                const normalizedArtistProfile = withCheckedArtistLinks(
+                    normalizePeerifyArtistProfile(values.peerifyArtistProfile),
+                );
                 existingPeerify.artistProfile = normalizedArtistProfile;
                 // The default hero, avatar and label key off identityType: keep it in step with
                 // the chosen act format (Settings is the only place it can change after signup).

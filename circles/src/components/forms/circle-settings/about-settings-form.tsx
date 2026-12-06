@@ -65,13 +65,16 @@ import {
     PEERIFY_EVENT_TYPE_OPTIONS,
     PRIMARY_GENRE_OPTIONS,
     PRIMARY_GENRE_MAX_SELECTIONS,
+    PEERIFY_MUSIC_LINK_LABELS,
     VENUE_TAG_OPTIONS,
     type PeerifyActFormat,
+    type PeerifyMusicLinkKey,
     type PeerifyActOffer,
     type PeerifyArtistProfile,
     type PeerifyVenueProfile,
 } from "@/lib/peerify/artist-profile";
 import { canClearProfileLocation, getArtistSpotNotice, usesArtistMapSpot } from "@/lib/artist-map-spot";
+import { ARTIST_LINK_RULES, describeInvalidArtistLinks, findInvalidArtistLinks } from "@/lib/peerify/artist-links";
 import { ArtistSpotNoticeBox } from "./artist-spot-notice";
 import { ARTIST_SPOT_HINT } from "@/lib/profile-location-copy";
 import { ABOUT_IMAGE_UPLOAD_MAX_BYTES, ABOUT_IMAGE_UPLOAD_MAX_MB } from "@/lib/image-upload-limits";
@@ -166,6 +169,8 @@ const buildArtistProfileFormDefaults = (circle: Circle): AboutSettingsFormValues
             appleMusic: artistProfile.musicLinks.appleMusic || "",
             youtube: artistProfile.musicLinks.youtube || "",
             linktree: artistProfile.musicLinks.linktree || "",
+            facebook: artistProfile.musicLinks.facebook || "",
+            instagram: artistProfile.musicLinks.instagram || "",
             website: artistProfile.musicLinks.website || "",
         },
         lookingFor: artistProfile.lookingFor,
@@ -240,6 +245,7 @@ const ArtistTextField = ({
     value,
     onChange,
     type = "text",
+    error,
 }: {
     label: string;
     placeholder?: string;
@@ -247,6 +253,7 @@ const ArtistTextField = ({
     value?: string;
     onChange: (value: string) => void;
     type?: string;
+    error?: string;
 }) => (
     <div className="space-y-2">
         <Label>{label}</Label>
@@ -254,9 +261,15 @@ const ArtistTextField = ({
             type={type}
             placeholder={placeholder}
             value={value || ""}
+            aria-invalid={error ? true : undefined}
             onChange={(event) => onChange(event.target.value)}
         />
         {description ? <p className="text-sm text-muted-foreground">{description}</p> : null}
+        {error ? (
+            <p role="alert" className="text-sm text-destructive">
+                {error}
+            </p>
+        ) : null}
     </div>
 );
 
@@ -613,7 +626,22 @@ export function AboutSettingsForm({
         ? getArtistSpotNotice(watchedLocation, (circle.publishStatus ?? "published") === "published")
         : null;
 
+    // Artist links (Tim, 2026-12-06): the error shows under a typed or stored value that fails the
+    // https host check, and the form won't save until it's fixed or cleared (the server refuses too).
+    // Only on artist profiles (the card is theirs; the old personal-profile artist path has no card).
+    const watchedArtistLinks = form.watch("peerifyArtistProfile.musicLinks");
+    const invalidArtistLinks = findInvalidArtistLinks(watchedArtistLinks);
+
     const onSubmit = async (data: AboutSettingsFormValues) => {
+        const invalidLinks = findInvalidArtistLinks(data.peerifyArtistProfile?.musicLinks);
+        if (isPeerifyManagedArtistCircle && Object.keys(invalidLinks).length > 0) {
+            toast({
+                title: "Error",
+                description: describeInvalidArtistLinks(invalidLinks, PEERIFY_MUSIC_LINK_LABELS),
+                variant: "destructive",
+            });
+            return;
+        }
         setIsSubmitting(true);
         try {
             const peerifyArtistProfile: PeerifyArtistProfile = {
@@ -1478,37 +1506,26 @@ export function AboutSettingsForm({
                 {isPeerifyManagedArtistCircle ? (
                     <Card>
                         <CardHeader>
-                            <CardTitle>Music Links</CardTitle>
+                            <CardTitle>Music and social links</CardTitle>
                         </CardHeader>
                         <CardContent className="space-y-4">
-                            <div>
-                                <Label>Music links</Label>
-                                <p className="mt-1 text-sm text-muted-foreground">
-                                    Add the places where listeners can hear, buy, or follow this project.
-                                </p>
-                            </div>
+                            <p className="text-sm text-muted-foreground">
+                                Add the places where people can hear, buy or follow this project. Links must
+                                start with https://.
+                            </p>
                             <div className="grid gap-4 md:grid-cols-2">
-                                {(
-                                    [
-                                        ["spotify", "Spotify"],
-                                        ["bandcamp", "Bandcamp"],
-                                        ["soundcloud", "SoundCloud"],
-                                        ["appleMusic", "Apple Music"],
-                                        ["youtube", "YouTube"],
-                                        ["linktree", "Linktree"],
-                                        ["website", "Website"],
-                                    ] as const
-                                ).map(([key, label]) => (
+                                {(Object.keys(ARTIST_LINK_RULES) as PeerifyMusicLinkKey[]).map((key) => (
                                     <Controller
                                         key={key}
                                         name={`peerifyArtistProfile.musicLinks.${key}` as const}
                                         control={form.control}
                                         render={({ field }) => (
                                             <ArtistTextField
-                                                label={label}
-                                                placeholder={`https://${label.toLowerCase().replace(/\s+/g, "")}.com/...`}
+                                                label={PEERIFY_MUSIC_LINK_LABELS[key]}
+                                                placeholder={ARTIST_LINK_RULES[key].placeholder}
                                                 value={field.value}
                                                 onChange={field.onChange}
+                                                error={invalidArtistLinks[key]}
                                             />
                                         )}
                                     />
