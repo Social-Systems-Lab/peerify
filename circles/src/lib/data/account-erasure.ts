@@ -68,6 +68,7 @@ export const ERASURE_COLLECTIONS = [
     "members",
     "userRelationships",
     "humanityVerifications",
+    "reviews",
     "verificationMessages",
     "verifications",
     "adminInvitations",
@@ -553,6 +554,12 @@ export async function planAccountErasure(did: string): Promise<ErasurePlan> {
     del("humanityVerifications", await findAll("humanityVerifications", { subjectDid: inDids }));
     for (const h of await findAll("humanityVerifications", { verifierDid: inDids })) {
         update("humanityVerifications", h, { verifierDid: DELETED_USER_DID });
+    }
+    // Reviews (reviews, step 3): theirs and those of their own circles go; a reply they wrote on
+    // someone else's review is dropped, the review stays.
+    del("reviews", await findAll("reviews", { $or: [{ authorDid: inDids }, { subjectCircleId: inOwn }] }));
+    for (const r of await findAll("reviews", { "reply.authorDid": inDids })) {
+        update("reviews", r, {}, ["reply"]);
     }
     const verifications = del(
         "verifications",

@@ -123,6 +123,31 @@ export const features = {
             module: "crew",
         } as Feature,
     },
+    // Reviews (reviews, step 3, 2026-12-07): public to view, logged out included. Artist circles only.
+    reviews: {
+        view: {
+            name: "View Reviews",
+            handle: "view",
+            description: "View the public reviews on the Reviews tab",
+            defaultUserGroups: ["admins", "moderators", "members", "everyone"],
+            module: "reviews",
+        } as Feature,
+        reply: {
+            name: "Reply to Reviews",
+            handle: "reply",
+            description: "Write the artist's public reply to a review",
+            defaultUserGroups: ["admins"],
+            module: "reviews",
+            needsToBeVerified: true,
+        } as Feature,
+        feature: {
+            name: "Feature Reviews",
+            handle: "feature",
+            description: "Choose which reviews show in the Reviews highlights card",
+            defaultUserGroups: ["admins"],
+            module: "reviews",
+        } as Feature,
+    },
     communities: {
         view: {
             name: "View Communities",
@@ -847,6 +872,12 @@ export const modules: ModuleInfo[] = [
         handle: "crew",
         description:
             "Shows approved Crew members for this artist/band circle, respecting each member's own visibility preference.",
+    },
+    {
+        name: "Reviews",
+        handle: "reviews",
+        description:
+            "Public reviews of the artist from people who came to their shows, with the artist's replies. Switched on by the first public review; once switched off, it stays off.",
     },
     {
         name: "Circles",

@@ -33,6 +33,7 @@ import {
     Notification,
     PushSubscriptionDoc,
     HumanityVerification,
+    Review,
     PlatformSettings,
     SpaceDoc,
 } from "@/models/models";
@@ -114,6 +115,7 @@ let PlatformBroadcastMessages: Collection<PlatformBroadcastMessage>;
 let StripeWebhookEvents: Collection<any>;
 let UserRelationships: Collection<any>;
 let HumanityVerifications: Collection<HumanityVerification>;
+let Reviews: Collection<Review>;
 let RateLimits: Collection<RateLimitDoc>;
 let UsedAltchaChallenges: Collection<UsedAltchaChallengeDoc>;
 let CapturedEmails: Collection<CapturedEmailDoc>;
@@ -172,6 +174,8 @@ if (process.env.IS_BUILD !== "true") {
     StripeWebhookEvents = db.collection("stripeWebhookEvents");
     UserRelationships = db.collection("userRelationships");
     HumanityVerifications = db.collection<HumanityVerification>("humanityVerifications");
+    // Event and member reviews (lib/data/review.ts). Public reads go through shapeReviewForPublic only.
+    Reviews = db.collection<Review>("reviews");
     PlatformSettingsCollection = db.collection<PlatformSettings>("platformSettings");
     RateLimits = db.collection<RateLimitDoc>("rateLimits");
     UsedAltchaChallenges = db.collection<UsedAltchaChallengeDoc>("usedAltchaChallenges");
@@ -231,6 +235,7 @@ export {
     StripeWebhookEvents,
     UserRelationships,
     HumanityVerifications,
+    Reviews,
     PlatformSettingsCollection,
     RateLimits,
     UsedAltchaChallenges,

@@ -9,6 +9,7 @@ import { Circle, ModuleInfo } from "@/models/models";
 import { useRouter } from "next/navigation";
 import { setModuleEnabledAction } from "@/app/circles/[handle]/settings/pages/actions";
 import { hiddenPublicModuleHandles, modules } from "@/lib/data/constants";
+import { isPeerifyArtistIdentity } from "@/lib/peerify/artist-profile";
 import { useAtom } from "jotai";
 import { userAtom } from "@/lib/data/atoms";
 import { getUserPrivateAction } from "@/components/modules/home/actions";
@@ -19,8 +20,13 @@ interface PagesSettingsFormProps {
 
 export function PagesSettingsForm({ circle }: PagesSettingsFormProps): React.ReactElement {
     // Get all available modules from features
+    // Reviews are of artists only (reviews, step 3); other circles don't see the toggle unless it's on.
     const availableModules: ModuleInfo[] = modules.filter(
-        (module) => !hiddenPublicModuleHandles.includes(module.handle),
+        (module) =>
+            !hiddenPublicModuleHandles.includes(module.handle) &&
+            (module.handle !== "reviews" ||
+                isPeerifyArtistIdentity(circle) ||
+                (circle.enabledModules ?? []).includes("reviews")),
     );
 
     return (

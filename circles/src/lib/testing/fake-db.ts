@@ -48,6 +48,7 @@ const COLLECTION_NAMES = [
     "StripeWebhookEvents",
     "UserRelationships",
     "HumanityVerifications",
+    "Reviews",
     "PlatformSettingsCollection",
     "RateLimits",
     "UsedAltchaChallenges",

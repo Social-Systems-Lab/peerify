@@ -882,6 +882,10 @@ export const circleSchema = z.object({
     // true (missing/true = enabled) so existing circles are unaffected. Pure visibility gate —
     // toggling this off never touches Members docs, "crew" userGroup tags, or Post documents.
     crewEnabled: z.boolean().default(true).optional(),
+    // Set the first time a public review switched the Reviews module on (reviews, B4). Once set, the
+    // module is never switched on automatically again, so an artist who turns it off keeps it off.
+    // Server-only: not in any circle projection.
+    reviewsAutoEnabledAt: z.date().optional(),
     // Artist's own on/off switch for Pledges (PledgesEnabledToggle), like crewEnabled: absent or
     // true means on. Off hides the Pledge button and refuses new pledges; existing pledges are
     // kept and stay on the Pledges dashboard.
@@ -2581,6 +2585,45 @@ export type HumanityVerification = z.infer<typeof humanityVerificationSchema>;
 export interface HumanityVerificationDisplay extends HumanityVerification {
     verifier?: Circle | null;
 }
+
+// Reviews (reviews, step 3, 2026-12-07). Written text only, no ratings. An event review is written
+// by an attended guest or crew; a member review needs no event. One per author per artist (and per
+// event). Read publicly only through shapeReviewForPublic (lib/data/review.ts), which drops the author
+// of an anonymous review. Host feedback (ratings, tags, the evening comment) lives elsewhere.
+export const reviewKindSchema = z.enum(["event", "member"]);
+export const reviewAuthorRoleSchema = z.enum(["guest", "crew", "member"]);
+export const reviewVisibilitySchema = z.enum(["private", "public_anonymous", "public_named"]);
+export const reviewHiddenReasonSchema = z.enum(["artist_flag", "superadmin"]);
+
+export const reviewSchema = z.object({
+    _id: z.any().optional(),
+    kind: reviewKindSchema,
+    subjectCircleId: z.string(),
+    eventId: z.string().optional(),
+    authorDid: didSchema,
+    authorRole: reviewAuthorRoleSchema,
+    text: z.string(),
+    visibility: reviewVisibilitySchema,
+    featuredAt: z.date().optional(),
+    reply: z
+        .object({
+            text: z.string(),
+            authorDid: didSchema,
+            createdAt: z.date(),
+            updatedAt: z.date(),
+        })
+        .optional(),
+    hiddenAt: z.date().optional(),
+    hiddenReason: reviewHiddenReasonSchema.optional(),
+    removedAt: z.date().optional(),
+    createdAt: z.date(),
+    updatedAt: z.date(),
+});
+
+export type ReviewKind = z.infer<typeof reviewKindSchema>;
+export type ReviewAuthorRole = z.infer<typeof reviewAuthorRoleSchema>;
+export type ReviewVisibility = z.infer<typeof reviewVisibilitySchema>;
+export type Review = z.infer<typeof reviewSchema>;
 
 export const notificationSchema = z.object({
     _id: z.any().optional(),

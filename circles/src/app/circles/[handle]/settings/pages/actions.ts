@@ -6,6 +6,7 @@ import { revalidatePath } from "next/cache";
 import { getAuthenticatedUserDid, isAuthorized } from "@/lib/auth/auth";
 import { features, modules } from "@/lib/data/constants";
 import { getUserPrivate } from "@/lib/data/user";
+import { isPeerifyArtistIdentity } from "@/lib/peerify/artist-profile";
 
 // Each module toggle auto-saves on click (see ModuleEnabledToggle in pages-settings-form.tsx),
 // so this only ever touches the single module it's called for. Still runs the same funding/
@@ -48,6 +49,11 @@ export async function setModuleEnabledAction(
             if (user.isAdmin !== true) {
                 return { success: false, message: "Only Super Admins can enable or disable Funding Needs." };
             }
+        }
+
+        // Reviews are of artists only (reviews, step 3). Switching it off is always allowed.
+        if (moduleHandle === "reviews" && enabled && !isPeerifyArtistIdentity(existingCircle)) {
+            return { success: false, message: "Reviews can only be switched on for an artist profile." };
         }
 
         let updatedModules = existingCircle.enabledModules ?? [];

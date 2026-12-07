@@ -49,6 +49,7 @@ const NAMES = [
     "messageEmailReminders",
     "userRelationships",
     "humanityVerifications",
+    "reviews",
     "capturedEmails",
     "verifications",
     "verificationMessages",
@@ -287,6 +288,14 @@ function seed() {
     d.userNotificationSettings.docs.push({ _id: oid(), userId: A, entityId: s(V_ID) }, { _id: oid(), userId: B, entityId: s(A_ID), entityType: "USER" });
     d.userRelationships.docs.push({ _id: oid(), fromDid: A, toDid: B }, { _id: oid(), fromDid: C, toDid: A }, { _id: id("bcRel"), fromDid: B, toDid: C });
     d.humanityVerifications.docs.push({ _id: oid(), subjectDid: A, verifierDid: B }, { _id: id("bVouchedByA"), subjectDid: B, verifierDid: A });
+    const OTHER_ARTIST = s(id("otherArtist"));
+    const review = (extra: Record<string, unknown>) => ({ kind: "event", authorRole: "guest", text: "Great", visibility: "public_named", ...extra });
+    d.reviews.docs.push(
+        { _id: id("aReview"), ...review({ authorDid: A, subjectCircleId: OTHER_ARTIST }) },
+        { _id: id("artReview"), ...review({ authorDid: B, subjectCircleId: s(ART_ID) }) },
+        { _id: id("aReplied"), ...review({ authorDid: C, subjectCircleId: OTHER_ARTIST, reply: { text: "Thanks", authorDid: A } }) },
+        { _id: id("cReview"), ...review({ authorDid: C, subjectCircleId: OTHER_ARTIST }) },
+    );
     d.verifications.docs.push({ _id: id("aVerif"), userDid: A, targetCircleId: s(A_ID) }, { _id: id("cVerif"), userDid: C, reviewedBy: A });
     d.verificationMessages.docs.push(
         { _id: oid(), requestId: s(id("aVerif")), senderDid: B, attachments: [{ url: `/storage/${s(A_ID)}/proof1700.pdf` }] },
@@ -495,6 +504,12 @@ describe("eraseAccount", () => {
 
         // Verification and requests.
         expect(find("humanityVerifications", id("bVouchedByA"))!.verifierDid).toBe(DELETED_USER_DID);
+        // Reviews: hers and those of her artist go; her reply on someone else's review is dropped.
+        expect(find("reviews", id("aReview"))).toBeUndefined();
+        expect(find("reviews", id("artReview"))).toBeUndefined();
+        expect(find("reviews", id("aReplied"))!.reply).toBeUndefined();
+        expect(find("reviews", id("aReplied"))!.text).toBe("Great");
+        expect(find("reviews", id("cReview"))).not.toBeUndefined();
         expect(find("verifications", id("cVerif"))!.reviewedBy).toBe(DELETED_USER_DID);
         const detach = find("detachCircleRequests", id("detach"))!;
         expect(detach.requiredAdminDids).toEqual([B]);
