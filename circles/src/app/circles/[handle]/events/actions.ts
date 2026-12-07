@@ -45,7 +45,7 @@ import {
     countConfirmedGuests,
     parseEventCapacity,
 } from "@/lib/events/guest-capacity";
-import { countsAsAttended, eventHasStarted } from "@/lib/events/guest-attendance";
+import { EVENT_HAS_ENDED, countsAsAttended, eventHasEnded, eventHasStarted } from "@/lib/events/guest-attendance";
 
 // Data layer
 import {
@@ -1837,6 +1837,10 @@ export async function cancelRsvpAction(
         if (!event || String(event.circleId) !== String(circle._id)) {
             return { success: false, message: RSVP_EVENT_NOT_FOUND };
         }
+
+        // Reviews, step 4: once a (non-repeating) event has ended its RSVPs stay as they are; who
+        // clicked Attend decides who can be ticked as having come.
+        if (eventHasEnded(event)) return { success: false, message: EVENT_HAS_ENDED };
 
         // D4: a confirmed guest (often paid) can't cancel themselves: an organiser undoes the
         // confirmation first.

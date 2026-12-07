@@ -58,6 +58,9 @@ import InviteModal from "./invite-modal";
 import AttendeesList from "./attendees-list";
 import RsvpDialog from "./rsvp-dialog";
 import RsvpPanel from "./rsvp-panel";
+import ReviewShowDialog from "./review-show-dialog";
+import { getEventReviewStateAction, type EventReviewState } from "@/app/circles/[handle]/events/review-actions";
+import { eventHasEnded } from "@/lib/events/guest-attendance";
 import EventTasksPanel from "./event-tasks-panel";
 import ShareEventButton from "./share-event-button";
 import { eventSignInHref } from "@/lib/events/event-share";
@@ -186,6 +189,37 @@ export default function EventDetail({
             mounted = false;
         };
     }, [circleHandle, eventId, viewerDidForGuestDetails, guestDetailsVersion, event.userRsvpStatus]);
+    // Reviews, step 4: an ended event's RSVP box says so, and offers "Review this show" to those who
+    // may review it (the action decides; nothing for anyone else).
+    const ended = eventHasEnded(event);
+    const [reviewState, setReviewState] = useState<EventReviewState | null>(null);
+    const [reviewStateVersion, setReviewStateVersion] = useState(0);
+    const [isReviewDialogOpen, setReviewDialogOpen] = useState(false);
+    useEffect(() => {
+        if (!ended || !viewerDidForGuestDetails || !eventId || !circleHandle) {
+            setReviewState(null);
+            return;
+        }
+        let mounted = true;
+        getEventReviewStateAction(circleHandle, eventId)
+            .then((state) => {
+                if (mounted) setReviewState(state);
+            })
+            .catch((error) => console.error("Failed to load review state:", error));
+        return () => {
+            mounted = false;
+        };
+    }, [ended, circleHandle, eventId, viewerDidForGuestDetails, reviewStateVersion]);
+    const reviewButton =
+        reviewState?.canReview === true
+            ? {
+                  label: reviewState.myReviews.length ? "Edit your review" : "Review this show",
+                  hint: reviewState.myReviews.length
+                      ? `You can edit it until ${new Date(reviewState.closesAt).toLocaleDateString(undefined, { day: "numeric", month: "long" })}.`
+                      : undefined,
+                  onClick: () => setReviewDialogOpen(true),
+              }
+            : null;
     // The "You're confirmed" notice: clicking it while this page is open (the link alone reloads
     // nothing here), or its arrival while the viewer waits as someone who clicked Attend.
     useEffect(() => {
@@ -240,8 +274,7 @@ export default function EventDetail({
         return groups
             .map(
                 (g) =>
-                    circle?.userGroups?.find((ug) => ug.handle === g)?.name ||
-                    g.charAt(0).toUpperCase() + g.slice(1),
+                    circle?.userGroups?.find((ug) => ug.handle === g)?.name || g.charAt(0).toUpperCase() + g.slice(1),
             )
             .join(", ");
     };
@@ -423,7 +456,11 @@ export default function EventDetail({
             } else if (res.pending) {
                 toast({ title: "Approval requested", description: res.message });
             } else {
-                toast({ title: "Error", description: res.message || "Failed to change event host", variant: "destructive" });
+                toast({
+                    title: "Error",
+                    description: res.message || "Failed to change event host",
+                    variant: "destructive",
+                });
             }
         });
     };
@@ -632,6 +669,8 @@ export default function EventDetail({
                             onInterested={() => onRsvp("interested")}
                             onCancel={onCancelRsvp}
                             onMessageOrganisers={onMessageOrganisers}
+                            ended={ended}
+                            review={reviewButton}
                         />
                     </div>
                 </div>
@@ -677,6 +716,17 @@ export default function EventDetail({
                         await refreshOpenEventPreview();
                     }}
                 />
+                {reviewState?.canReview === true && (
+                    <ReviewShowDialog
+                        open={isReviewDialogOpen}
+                        onOpenChange={setReviewDialogOpen}
+                        circleHandle={circleHandle}
+                        eventId={eventId}
+                        eventTitle={event.title}
+                        state={reviewState}
+                        onSaved={() => setReviewStateVersion((version) => version + 1)}
+                    />
+                )}
             </div>
         );
     }
@@ -924,6 +974,8 @@ export default function EventDetail({
                             onInterested={() => onRsvp("interested")}
                             onCancel={onCancelRsvp}
                             onMessageOrganisers={onMessageOrganisers}
+                            ended={ended}
+                            review={reviewButton}
                         />
                     </div>
                     <EventArtistList
@@ -1068,6 +1120,18 @@ export default function EventDetail({
                     await refreshOpenEventPreview();
                 }}
             />
+            {reviewState?.canReview === true && (
+                <ReviewShowDialog
+                    open={isReviewDialogOpen}
+                    onOpenChange={setReviewDialogOpen}
+                    circleHandle={circleHandle}
+                    eventId={eventId}
+                    eventTitle={event.title}
+                    state={reviewState}
+                    onSaved={() => setReviewStateVersion((version) => version + 1)}
+                />
+            )}
+
             <AlertDialog open={isDeleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
                 <AlertDialogContent>
                     <AlertDialogHeader>

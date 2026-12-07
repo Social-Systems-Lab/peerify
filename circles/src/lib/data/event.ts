@@ -29,6 +29,7 @@ import { isAcceptedConnectionForUserDid } from "./relationships";
 import { canViewUnpublishedCircle, isCircleAdmin, isCircleAdminOfAny } from "./member";
 import { isPeerifyManagedIdentity } from "@/lib/peerify/artist-profile";
 import { placesTakenExpr } from "@/lib/events/guest-capacity";
+import { EVENT_HAS_ENDED, eventHasEnded } from "@/lib/events/guest-attendance";
 
 // Safe projection for event queries
 export const SAFE_EVENT_PROJECTION = {
@@ -273,6 +274,8 @@ export const getEventRsvpRefusal = async (
     const isManager = await canManageEvent(event, viewerDid);
     if (!isManager && !(await shapeEventForViewer(event, viewerDid))) return RSVP_EVENT_NOT_FOUND;
     if (event.stage !== "open") return RSVP_EVENT_NOT_OPEN;
+    // Reviews, step 4: no RSVP changes once a (non-repeating) event has ended, organisers included.
+    if (eventHasEnded(event)) return EVENT_HAS_ENDED;
     if (isManager) return null;
     const invited = await isEventInvitee(event, viewerDid);
     if (

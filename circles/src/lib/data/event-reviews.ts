@@ -1,0 +1,221 @@
+// Writing an event review (reviews, step 4, 2026-12-07). Who may review a show, which artists on its
+// bill they may review, and saving or editing their reviews. Who may read reviews is lib/data/review.ts.
+//
+// Rules (build plan step 4, G2, G8):
+// - the event is open, not repeating, has ended, and ended less than REVIEW_WINDOW_DAYS ago;
+// - the viewer is a confirmed guest who isn't marked a no-show, or a confirmed crew member on a shift
+//   linked to the event who wasn't marked absent (label "Crew");
+// - the viewer's profile is verified;
+// - only artist circles on the bill (the host circle and the additional artists) can be reviewed, and
+//   not one the viewer is an admin, moderator or crew member of.
+
+import { ObjectId } from "mongodb";
+import { Circles, Events, Members, Reviews, Tasks } from "./db";
+import { IDENTITY_CIRCLE_PROJECTION } from "./circle";
+import { isVerifiedUser } from "@/lib/auth/verification";
+import { isPeerifyArtistIdentity } from "@/lib/peerify/artist-profile";
+import { eventHasEnded } from "@/lib/events/guest-attendance";
+import { REVIEW_MAX_LENGTH, REVIEW_WINDOW_DAYS } from "@/lib/reviews/review-display";
+import { reviewVisibilitySchema, type ReviewAuthorRole, type ReviewVisibility } from "@/models/models";
+
+export { REVIEW_MAX_LENGTH, REVIEW_WINDOW_DAYS };
+const DAY = 24 * 60 * 60 * 1000;
+
+export const REVIEW_NOT_ATTENDED = "Only guests who came to this show, and its crew, can review it.";
+export const REVIEW_NOT_ENDED = "You can review this show once it has ended.";
+export const REVIEW_WINDOW_CLOSED = `Reviews can be written up to ${REVIEW_WINDOW_DAYS} days after the show.`;
+export const REVIEW_NEEDS_VERIFIED =
+    "Only verified profiles can write reviews. Add a profile picture and a short bio to get verified.";
+export const REVIEW_NOT_AVAILABLE = "This show can't be reviewed.";
+export const REVIEW_NO_ARTISTS = "There's no artist on this show you can review.";
+export const REVIEW_NEEDS_TEXT = "Write a review for at least one artist.";
+export const REVIEW_TOO_LONG = `Each review can be up to ${REVIEW_MAX_LENGTH} characters.`;
+
+export type ReviewableArtist = {
+    circleId: string;
+    handle?: string;
+    name?: string;
+    picture?: { url?: string };
+};
+
+export type EventReviewEligibility =
+    | { eligible: true; role: Extract<ReviewAuthorRole, "guest" | "crew">; artists: ReviewableArtist[]; closesAt: Date }
+    | { eligible: false; reason: string };
+
+type StoredEvent = {
+    _id: ObjectId;
+    circleId: string;
+    additionalArtistCircleIds?: string[];
+    stage?: string;
+    recurrence?: unknown;
+    endAt?: Date;
+    guestConfirmations?: { userDid: string; attendance?: string }[];
+};
+
+const eventObjectId = (eventId: string): ObjectId | null =>
+    ObjectId.isValid(String(eventId)) && !String(eventId).includes("_") ? new ObjectId(String(eventId)) : null;
+
+// A guest who came: confirmed and not marked a no-show (step 1).
+const isAttendedGuest = (event: StoredEvent, did: string) =>
+    (event.guestConfirmations ?? []).some((c) => c.userDid === did && c.attendance !== "no_show");
+
+// Crew who worked the show: confirmed on a shift linked to the event and not marked absent.
+const isEventCrew = async (eventId: string, did: string) =>
+    !!(await Tasks.findOne(
+        {
+            eventId: String(eventId),
+            taskType: "shift",
+            participants: {
+                $elemMatch: {
+                    userDid: did,
+                    verifiedAt: { $exists: true },
+                    attendanceStatus: { $ne: "did_not_attend" },
+                },
+            },
+        } as any,
+        { projection: { _id: 1 } },
+    ));
+
+/**
+ * Whether this person may review this event now, as what, and which artists. Reads only; the caller
+ * checks that the viewer may see the event at all.
+ */
+export const getEventReviewEligibility = async (
+    eventId: string,
+    viewerDid: string | undefined,
+    now: Date = new Date(),
+): Promise<EventReviewEligibility> => {
+    if (!viewerDid) return { eligible: false, reason: REVIEW_NOT_ATTENDED };
+    const _id = eventObjectId(eventId);
+    if (!_id) return { eligible: false, reason: REVIEW_NOT_AVAILABLE };
+    const event = (await Events.findOne(
+        { _id },
+        {
+            projection: {
+                circleId: 1,
+                additionalArtistCircleIds: 1,
+                stage: 1,
+                recurrence: 1,
+                endAt: 1,
+                guestConfirmations: 1,
+            },
+        },
+    )) as StoredEvent | null;
+    if (!event || event.stage !== "open" || event.recurrence) return { eligible: false, reason: REVIEW_NOT_AVAILABLE };
+    if (!eventHasEnded(event, now)) return { eligible: false, reason: REVIEW_NOT_ENDED };
+    const closesAt = new Date(new Date(event.endAt!).getTime() + REVIEW_WINDOW_DAYS * DAY);
+    if (now.getTime() >= closesAt.getTime()) return { eligible: false, reason: REVIEW_WINDOW_CLOSED };
+
+    const role: "guest" | "crew" | null = isAttendedGuest(event, viewerDid)
+        ? "guest"
+        : (await isEventCrew(eventId, viewerDid))
+          ? "crew"
+          : null;
+    if (!role) return { eligible: false, reason: REVIEW_NOT_ATTENDED };
+
+    const viewer = await Circles.findOne(
+        { did: viewerDid, circleType: "user" },
+        { projection: { isVerified: 1, verificationStatus: 1 } },
+    );
+    if (!isVerifiedUser(viewer as any)) return { eligible: false, reason: REVIEW_NEEDS_VERIFIED };
+
+    const artists = await getReviewableArtists(event, viewerDid);
+    if (!artists.length) return { eligible: false, reason: REVIEW_NO_ARTISTS };
+    return { eligible: true, role, artists, closesAt };
+};
+
+// The artist circles on the bill this person may review: not ones they admin, moderate or crew for.
+const getReviewableArtists = async (event: StoredEvent, viewerDid: string): Promise<ReviewableArtist[]> => {
+    const ids = Array.from(new Set([event.circleId, ...(event.additionalArtistCircleIds ?? [])].map(String))).filter(
+        (id) => ObjectId.isValid(id),
+    );
+    if (!ids.length) return [];
+    const circles = await Circles.find({ _id: { $in: ids.map((id) => new ObjectId(id)) } } as any, {
+        projection: IDENTITY_CIRCLE_PROJECTION,
+    }).toArray();
+    const memberships = await Members.find({ userDid: viewerDid, circleId: { $in: ids } } as any).toArray();
+    const conflicted = new Set(
+        memberships
+            .filter((m) => (m.userGroups ?? []).some((g) => g === "admins" || g === "moderators" || g === "crew"))
+            .map((m) => String(m.circleId)),
+    );
+    const byId = new Map(circles.map((c) => [String(c._id), c]));
+    return ids
+        .map((id) => byId.get(id))
+        .filter((c): c is NonNullable<typeof c> => !!c && isPeerifyArtistIdentity(c as any))
+        .filter((c) => !conflicted.has(String(c._id)) && c.did !== viewerDid)
+        .map((c) => ({
+            circleId: String(c._id),
+            ...(c.handle ? { handle: c.handle } : {}),
+            ...(c.name ? { name: c.name } : {}),
+            ...(c.picture?.url ? { picture: { url: c.picture.url } } : {}),
+        }));
+};
+
+export type MyEventReview = { subjectCircleId: string; text: string; visibility: ReviewVisibility };
+
+// The viewer's own reviews of this event (owner-only read).
+export const getMyEventReviews = async (eventId: string, authorDid: string): Promise<MyEventReview[]> => {
+    const reviews = await Reviews.find(
+        { kind: "event", eventId: String(eventId), authorDid, removedAt: { $exists: false } } as any,
+        { projection: { subjectCircleId: 1, text: 1, visibility: 1 } },
+    ).toArray();
+    return reviews.map((r) => ({ subjectCircleId: String(r.subjectCircleId), text: r.text, visibility: r.visibility }));
+};
+
+export type SaveEventReviewsInput = {
+    visibility: ReviewVisibility;
+    // Text per artist circle id. An empty text removes that artist's review.
+    texts: Record<string, string>;
+};
+
+export type SaveEventReviewsResult =
+    | { ok: true; saved: string[]; removed: string[]; visibility: ReviewVisibility }
+    | { ok: false; message: string };
+
+/**
+ * Save or edit this person's reviews of a show: one per artist with text, all with the one visibility.
+ * Eligibility is checked again here. A cleared box removes that artist's review.
+ */
+export const saveEventReviews = async (
+    eventId: string,
+    authorDid: string,
+    input: SaveEventReviewsInput,
+    now: Date = new Date(),
+): Promise<SaveEventReviewsResult> => {
+    const visibility = reviewVisibilitySchema.safeParse(input?.visibility);
+    if (!visibility.success) return { ok: false, message: "Choose who can see your review." };
+    const eligibility = await getEventReviewEligibility(eventId, authorDid, now);
+    if (!eligibility.eligible) return { ok: false, message: eligibility.reason };
+
+    const allowed = new Set(eligibility.artists.map((a) => a.circleId));
+    const texts = new Map<string, string>();
+    for (const [circleId, raw] of Object.entries(input?.texts ?? {})) {
+        if (!allowed.has(circleId)) continue;
+        const text = typeof raw === "string" ? raw.trim() : "";
+        if (text.length > REVIEW_MAX_LENGTH) return { ok: false, message: REVIEW_TOO_LONG };
+        texts.set(circleId, text);
+    }
+    if (![...texts.values()].some(Boolean)) return { ok: false, message: REVIEW_NEEDS_TEXT };
+
+    const saved: string[] = [];
+    const removed: string[] = [];
+    for (const [subjectCircleId, text] of texts) {
+        const key = { kind: "event" as const, eventId: String(eventId), authorDid, subjectCircleId };
+        if (!text) {
+            const result = await Reviews.deleteOne(key as any);
+            if (result.deletedCount) removed.push(subjectCircleId);
+            continue;
+        }
+        await Reviews.updateOne(
+            key as any,
+            {
+                $set: { text, visibility: visibility.data, authorRole: eligibility.role, updatedAt: now },
+                $setOnInsert: { createdAt: now },
+            } as any,
+            { upsert: true },
+        );
+        saved.push(subjectCircleId);
+    }
+    return { ok: true, saved, removed, visibility: visibility.data };
+};

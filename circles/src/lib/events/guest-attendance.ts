@@ -21,3 +21,16 @@ export const eventHasStarted = (event: { startAt?: Date | string | null }, now: 
     const start = new Date(event.startAt).getTime();
     return Number.isFinite(start) && start <= now.getTime();
 };
+
+export const EVENT_HAS_ENDED = "This event has ended";
+
+// Whether the event has ended (reviews, step 4): its end time has passed. Repeating events never count
+// as ended here; their RSVP box and reviews work as before.
+export const eventHasEnded = (
+    event: { endAt?: Date | string | null; recurrence?: unknown },
+    now: Date = new Date(),
+): boolean => {
+    if (event.recurrence || !event.endAt) return false;
+    const end = new Date(event.endAt).getTime();
+    return Number.isFinite(end) && end <= now.getTime();
+};

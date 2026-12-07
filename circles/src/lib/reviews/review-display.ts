@@ -11,6 +11,10 @@ import type { ReviewAuthorRole } from "@/models/models";
 
 export const ANONYMOUS_REVIEWER_NAME = "Verified guest";
 
+// Event reviews can be written and edited for this many days after the show ends (step 4).
+export const REVIEW_WINDOW_DAYS = 30;
+export const REVIEW_MAX_LENGTH = 2000;
+
 export const REVIEW_BADGES: Record<ReviewAuthorRole, string> = {
     guest: "Verified attendee",
     crew: "Crew",

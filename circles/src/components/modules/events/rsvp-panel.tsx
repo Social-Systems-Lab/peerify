@@ -44,7 +44,13 @@ type Props = {
     onCancel: () => void;
     // A confirmed guest's "Message the organisers" button. No button without it.
     onMessageOrganisers?: () => void;
+    // Reviews, step 4: the event has ended. The box says so instead of offering RSVP buttons.
+    ended?: boolean;
+    // On an ended event, for someone who may review it: "Review this show" (or "Edit your review").
+    review?: { label: string; hint?: string; onClick: () => void } | null;
 };
+
+export const EVENT_ENDED_TEXT = "This event has ended.";
 
 const formatAddress = (location: Location) =>
     [location.street, location.city, location.region, location.country].filter(Boolean).join(", ");
@@ -96,8 +102,36 @@ export default function RsvpPanel({
     onInterested,
     onCancel,
     onMessageOrganisers,
+    ended,
+    review,
 }: Props) {
     const text = size === "compact" ? "text-xs" : "text-sm";
+    if (ended) {
+        return (
+            <>
+                <div
+                    className={
+                        size === "compact"
+                            ? "mb-2 text-xs text-muted-foreground"
+                            : "mb-2 text-sm font-medium text-muted-foreground"
+                    }
+                >
+                    RSVP
+                </div>
+                <p className={`m-0 ${text} font-medium text-foreground`} data-testid="event-ended">
+                    {EVENT_ENDED_TEXT}
+                </p>
+                {review && (
+                    <div className="mt-2">
+                        <Button size="sm" disabled={isPending} onClick={review.onClick}>
+                            {review.label}
+                        </Button>
+                        {review.hint && <p className={`mb-0 mt-1 ${text} text-muted-foreground`}>{review.hint}</p>}
+                    </div>
+                )}
+            </>
+        );
+    }
     const placesLeft = formatEventPlacesLeft(event);
     const isConfirmed = !!guestDetails?.isConfirmed;
     const status = event.userRsvpStatus;
