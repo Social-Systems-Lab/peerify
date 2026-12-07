@@ -1,24 +1,126 @@
+import Link from "next/link";
 import { MessageSquareQuote } from "lucide-react";
+import { getAuthenticatedUserDid } from "@/lib/auth/auth";
+import { getReviewsForCircle, type ReviewForViewer } from "@/lib/data/review";
 import { Circle } from "@/models/models";
 
 type ReviewsModuleProps = {
     circle: Circle;
 };
 
-// The Reviews tab (reviews, step 3, 2026-12-07). Empty for now: public reviews arrive in step 5.
-export default function ReviewsModule({ circle }: ReviewsModuleProps) {
+const VISIBILITY_LABEL: Record<string, string> = {
+    public_anonymous: "Public, anonymous",
+    public_named: "Public, with your name",
+    private: "Private",
+};
+
+const formatDate = (value: Date | string) =>
+    new Date(value).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+
+// The Reviews tab (reviews, steps 3 and 5, 2026-12-07). Public reviews, newest first, for everyone,
+// signed out included. Private reviews only to the artist's admins (without their authors), and each
+// reviewer sees their own private reviews. The data comes shaped from getReviewsForCircle: an anonymous
+// review carries no author at all.
+export default async function ReviewsModule({ circle }: ReviewsModuleProps) {
+    const viewerDid = await getAuthenticatedUserDid();
+    const reviews = circle?._id
+        ? await getReviewsForCircle(String(circle._id), viewerDid)
+        : { public: [], privateToAdmins: [], myPrivate: [], viewerIsAdmin: false };
+    const isEmpty = !reviews.public.length && !reviews.privateToAdmins.length && !reviews.myPrivate.length;
+
     return (
         <div className="mx-auto max-w-[1100px] px-0 py-0 md:px-4 md:py-6">
-            <div
-                className="flex flex-col items-center rounded-[15px] bg-muted/20 px-6 py-12 text-center shadow-lg"
-                data-testid="reviews-empty"
-            >
-                <MessageSquareQuote className="h-8 w-8 text-muted-foreground" aria-hidden="true" />
-                <h2 className="mt-3 text-base font-semibold text-foreground">No reviews yet</h2>
-                <p className="mt-1 max-w-md text-sm text-muted-foreground">
-                    Reviews from people who came to {circle.name || "this artist"}&rsquo;s shows will appear here.
-                </p>
-            </div>
+            {isEmpty ? (
+                <div
+                    className="flex flex-col items-center rounded-[15px] bg-muted/20 px-6 py-12 text-center shadow-lg"
+                    data-testid="reviews-empty"
+                >
+                    <MessageSquareQuote className="h-8 w-8 text-muted-foreground" aria-hidden="true" />
+                    <h2 className="mt-3 text-base font-semibold text-foreground">No reviews yet</h2>
+                    <p className="mt-1 max-w-md text-sm text-muted-foreground">
+                        Reviews from people who came to {circle.name || "this artist"}&rsquo;s shows will appear here.
+                    </p>
+                </div>
+            ) : (
+                <div className="flex flex-col gap-8">
+                    {reviews.myPrivate.length > 0 && (
+                        <ReviewSection
+                            title="Your private reviews"
+                            hint="Only you and the artist's admins can read these."
+                            reviews={reviews.myPrivate}
+                        />
+                    )}
+                    {reviews.privateToAdmins.length > 0 && (
+                        <ReviewSection
+                            title="Private to you"
+                            hint="Reviews written for the artist's admins only. They aren't shown to anyone else."
+                            reviews={reviews.privateToAdmins}
+                        />
+                    )}
+                    <ReviewSection
+                        title="Reviews"
+                        reviews={reviews.public}
+                        empty={reviews.public.length ? undefined : "No public reviews yet."}
+                    />
+                </div>
+            )}
         </div>
+    );
+}
+
+function ReviewSection({
+    title,
+    hint,
+    reviews,
+    empty,
+}: {
+    title: string;
+    hint?: string;
+    reviews: ReviewForViewer[];
+    empty?: string;
+}) {
+    return (
+        <section>
+            <h2 className="text-base font-semibold text-foreground">{title}</h2>
+            {hint && <p className="mt-1 text-sm text-muted-foreground">{hint}</p>}
+            {empty ? (
+                <p className="mt-3 text-sm text-muted-foreground">{empty}</p>
+            ) : (
+                <ul className="mt-3 flex flex-col gap-4">
+                    {reviews.map((review) => (
+                        <ReviewCard key={review._id} review={review} />
+                    ))}
+                </ul>
+            )}
+        </section>
+    );
+}
+
+function ReviewCard({ review }: { review: ReviewForViewer }) {
+    return (
+        <li className="rounded-[15px] bg-white p-5 shadow-sm" data-testid="review">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+                {review.author?.handle ? (
+                    <Link
+                        href={`/circles/${review.author.handle}`}
+                        className="font-medium text-foreground hover:underline"
+                    >
+                        {review.authorName}
+                    </Link>
+                ) : (
+                    <span className="font-medium text-foreground">{review.authorName}</span>
+                )}
+                <span className="rounded-full border border-[#93ab83] bg-[#edf4e7] px-2 py-0.5 text-xs font-medium text-[#42553b]">
+                    {review.badge}
+                </span>
+                {review.isMine && (
+                    <span className="rounded-full border px-2 py-0.5 text-xs text-muted-foreground">
+                        Yours{review.visibility ? ` · ${VISIBILITY_LABEL[review.visibility]}` : ""}
+                    </span>
+                )}
+            </div>
+            <div className="mt-1 text-xs text-muted-foreground">{review.eventLine ?? formatDate(review.createdAt)}</div>
+            <p className="mb-0 mt-3 whitespace-pre-wrap text-sm text-foreground">{review.text}</p>
+        </li>
     );
 }

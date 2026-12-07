@@ -4,9 +4,15 @@
 // step 5.
 
 import { ObjectId } from "mongodb";
-import { Circles, Reviews } from "./db";
+import { Circles, Events, Members, Reviews } from "./db";
+import { getCirclesByDids } from "./circle";
 import { features } from "./constants";
-import { ANONYMOUS_REVIEWER_NAME, reviewBadge, reviewEventLine } from "@/lib/reviews/review-display";
+import {
+    ANONYMOUS_REVIEWER_NAME,
+    publicVenueCircleId,
+    reviewBadge,
+    reviewEventLine,
+} from "@/lib/reviews/review-display";
 import type { Review, ReviewAuthorRole, ReviewKind } from "@/models/models";
 
 // One review per author per artist per event, and one member review per author per artist.
@@ -85,6 +91,17 @@ type ShapeContext = {
  */
 export const shapeReviewForPublic = (review: Partial<Review>, context: ShapeContext = {}): PublicReview | null => {
     if (review.visibility !== "public_anonymous" && review.visibility !== "public_named") return null;
+    return shapeReview(review, context);
+};
+
+// The same shape for a private review, for the artist's admins and the review's own author: always
+// without the author (a private review was never meant to name anyone but to its writer).
+export const shapePrivateReview = (review: Partial<Review>, context: ShapeContext = {}): PublicReview | null => {
+    if (review.visibility !== "private") return null;
+    return shapeReview(review, { ...context, author: null });
+};
+
+const shapeReview = (review: Partial<Review>, context: ShapeContext): PublicReview | null => {
     if (review.hiddenAt || review.removedAt) return null;
     if (!review._id || !review.kind || !review.subjectCircleId || !review.text) return null;
 
@@ -150,4 +167,134 @@ export const enableReviewsModuleIfFirstTime = async (circleId: string, now: Date
         { $set: { "accessRules.reviews": defaultReviewsAccessRules() } } as any,
     );
     return true;
+};
+
+// Fields of an event a review's show line may read: its public location fields only.
+const REVIEW_EVENT_PROJECTION = {
+    startAt: 1,
+    endAt: 1,
+    "tags.venueType": 1,
+    "metadata.peerify.venueDisclosure": 1,
+    "metadata.peerify.venueCircleId": 1,
+    "metadata.peerify.publicLocationLabel": 1,
+    "metadata.peerify.publicMapLocation.city": 1,
+    guestConfirmations: 1,
+} as const;
+
+type ReviewEventDoc = Parameters<typeof reviewEventLine>[0] & {
+    _id: ObjectId;
+    guestConfirmations?: { userDid: string; attendance?: string }[];
+};
+
+export type ReviewForViewer = PublicReview & {
+    // Only on the viewer's own reviews.
+    isMine?: true;
+    visibility?: Review["visibility"];
+};
+
+export type CircleReviewsForViewer = {
+    // Public reviews, newest first. The viewer's own are marked isMine (to them only).
+    public: ReviewForViewer[];
+    // Private reviews: to the artist's admins only, without their authors.
+    privateToAdmins: ReviewForViewer[];
+    // The viewer's own private reviews (their public ones are in the list above).
+    myPrivate: ReviewForViewer[];
+    viewerIsAdmin: boolean;
+};
+
+/**
+ * The reviews of an artist circle this viewer may see. Read-time rules (build plan G8): a guest's event
+ * review shows only while its author is still a confirmed guest of that event who isn't marked a
+ * no-show; hidden and removed reviews never show.
+ */
+export const getReviewsForCircle = async (
+    circleId: string,
+    viewerDid?: string | null,
+): Promise<CircleReviewsForViewer> => {
+    const membership = viewerDid ? await Members.findOne({ userDid: viewerDid, circleId: String(circleId) }) : null;
+    const viewerIsAdmin = !!membership?.userGroups?.includes("admins");
+
+    const visibilityFilter = viewerIsAdmin
+        ? {}
+        : viewerDid
+          ? { $or: [{ visibility: { $in: ["public_anonymous", "public_named"] } }, { authorDid: viewerDid }] }
+          : { visibility: { $in: ["public_anonymous", "public_named"] } };
+    const reviews = (await Reviews.find(
+        {
+            subjectCircleId: String(circleId),
+            hiddenAt: { $exists: false },
+            removedAt: { $exists: false },
+            ...visibilityFilter,
+        } as any,
+        { projection: SAFE_REVIEW_PROJECTION },
+    )
+        .sort({ createdAt: -1 })
+        .toArray()) as Review[];
+
+    // The shows, for the guest check and the show lines.
+    const eventIds = Array.from(
+        new Set(reviews.filter((r) => r.kind === "event" && r.eventId).map((r) => String(r.eventId))),
+    ).filter((id) => ObjectId.isValid(id));
+    const events = eventIds.length
+        ? ((await Events.find({ _id: { $in: eventIds.map((id) => new ObjectId(id)) } } as any, {
+              projection: REVIEW_EVENT_PROJECTION,
+          }).toArray()) as unknown as ReviewEventDoc[])
+        : [];
+    const eventById = new Map(events.map((event) => [String(event._id), event]));
+
+    const shown = reviews.filter((review) => {
+        if (review.kind !== "event") return true;
+        const event = eventById.get(String(review.eventId));
+        if (!event) return false;
+        if (review.authorRole !== "guest") return true;
+        return (event.guestConfirmations ?? []).some(
+            (c) => c.userDid === review.authorDid && c.attendance !== "no_show",
+        );
+    });
+
+    // Venue names, only for venues the event shows publicly.
+    const venueIds = Array.from(
+        new Set(events.map((event) => publicVenueCircleId(event)).filter((id): id is string => !!id)),
+    ).filter((id) => ObjectId.isValid(id));
+    const venues = venueIds.length
+        ? await Circles.find({ _id: { $in: venueIds.map((id) => new ObjectId(id)) } } as any, {
+              projection: { name: 1 },
+          }).toArray()
+        : [];
+    const venueName = new Map(venues.map((venue) => [String(venue._id), venue.name as string | undefined]));
+
+    // Authors: only of named public reviews.
+    const namedDids = Array.from(new Set(shown.filter((r) => r.visibility === "public_named").map((r) => r.authorDid)));
+    const authors = namedDids.length ? await getCirclesByDids(namedDids, { identityOnly: true }) : [];
+    const authorByDid = new Map(authors.map((author) => [author.did, author]));
+
+    const contextFor = (review: Review): ShapeContext => {
+        const event = review.kind === "event" ? eventById.get(String(review.eventId)) : undefined;
+        const venueId = event ? publicVenueCircleId(event) : null;
+        return {
+            author: review.visibility === "public_named" ? (authorByDid.get(review.authorDid) as any) : null,
+            event: event
+                ? { startAt: event.startAt, endAt: event.endAt, tags: event.tags, metadata: event.metadata }
+                : null,
+            publicVenueName: venueId ? venueName.get(venueId) : null,
+        };
+    };
+    const mine = (review: Review, shaped: PublicReview): ReviewForViewer =>
+        viewerDid && review.authorDid === viewerDid
+            ? { ...shaped, isMine: true, visibility: review.visibility }
+            : shaped;
+
+    const result: CircleReviewsForViewer = { public: [], privateToAdmins: [], myPrivate: [], viewerIsAdmin };
+    for (const review of shown) {
+        const publicShape = shapeReviewForPublic(review, contextFor(review));
+        if (publicShape) {
+            result.public.push(mine(review, publicShape));
+            continue;
+        }
+        const privateShape = shapePrivateReview(review, contextFor(review));
+        if (!privateShape) continue;
+        if (viewerDid && review.authorDid === viewerDid) result.myPrivate.push(mine(review, privateShape));
+        else if (viewerIsAdmin) result.privateToAdmins.push(privateShape);
+    }
+    return result;
 };

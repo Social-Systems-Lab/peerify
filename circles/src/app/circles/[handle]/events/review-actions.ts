@@ -72,6 +72,9 @@ export async function saveEventReviewsAction(
         if (!result.ok) return { success: false, message: result.message };
 
         revalidatePath(`/circles/${circleHandle}/events/${eventId}`);
+        for (const handle of result.touchedHandles) {
+            revalidatePath(`/circles/${handle}`, "layout");
+        }
         return { success: true, message: "Your review was saved." };
     } catch (error) {
         console.error("Error in saveEventReviewsAction:", error);

@@ -16,6 +16,7 @@ import { isVerifiedUser } from "@/lib/auth/verification";
 import { isPeerifyArtistIdentity } from "@/lib/peerify/artist-profile";
 import { eventHasEnded } from "@/lib/events/guest-attendance";
 import { REVIEW_MAX_LENGTH, REVIEW_WINDOW_DAYS } from "@/lib/reviews/review-display";
+import { enableReviewsModuleIfFirstTime } from "./review";
 import { reviewVisibilitySchema, type ReviewAuthorRole, type ReviewVisibility } from "@/models/models";
 
 export { REVIEW_MAX_LENGTH, REVIEW_WINDOW_DAYS };
@@ -170,7 +171,14 @@ export type SaveEventReviewsInput = {
 };
 
 export type SaveEventReviewsResult =
-    | { ok: true; saved: string[]; removed: string[]; visibility: ReviewVisibility }
+    | {
+          ok: true;
+          saved: string[];
+          removed: string[];
+          visibility: ReviewVisibility;
+          // Handles of the artists whose reviews changed, for revalidating their Reviews tabs.
+          touchedHandles: string[];
+      }
     | { ok: false; message: string };
 
 /**
@@ -217,5 +225,13 @@ export const saveEventReviews = async (
         );
         saved.push(subjectCircleId);
     }
-    return { ok: true, saved, removed, visibility: visibility.data };
+    // Step 5 (B4): a public review switches the artist's Reviews module on, the first time only.
+    if (visibility.data !== "private") {
+        for (const subjectCircleId of saved) await enableReviewsModuleIfFirstTime(subjectCircleId, now);
+    }
+    const changed = new Set([...saved, ...removed]);
+    const touchedHandles = eligibility.artists
+        .filter((artist) => changed.has(artist.circleId) && artist.handle)
+        .map((artist) => artist.handle!);
+    return { ok: true, saved, removed, visibility: visibility.data, touchedHandles };
 };
