@@ -49,6 +49,23 @@ export async function countVerifiedVouches(subjectDid: string): Promise<number> 
     return active.filter((verification) => verified.has(verification.verifierDid)).length;
 }
 
+// Of these people, those with at least one active vouch from a verified voucher (member reviews, G5).
+// Batched for review lists: one query for the vouches, one for their vouchers.
+export async function getDidsWithVerifiedVouch(subjectDids: string[]): Promise<Set<string>> {
+    const unique = Array.from(new Set(subjectDids.filter(Boolean)));
+    if (!unique.length) return new Set();
+    const active = (await HumanityVerifications.find(
+        { subjectDid: { $in: unique }, ...ACTIVE_VERIFICATION_QUERY } as any,
+        { projection: { subjectDid: 1, verifierDid: 1 } },
+    ).toArray()) as HumanityVerification[];
+    const verified = await getVerifiedUserDids(active.map((verification) => verification.verifierDid));
+    return new Set(
+        active
+            .filter((verification) => verified.has(verification.verifierDid))
+            .map((verification) => verification.subjectDid),
+    );
+}
+
 export type HumanityVerificationSummary = {
     realPersonCount: number;
     metInRealLifeCount: number;

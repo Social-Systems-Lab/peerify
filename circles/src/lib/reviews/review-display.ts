@@ -13,6 +13,10 @@
 import type { ReviewAuthorRole } from "@/models/models";
 
 export const ANONYMOUS_REVIEWER_NAME = "Verified guest";
+// An anonymous member review (step 7): its author needn't have been a guest.
+export const ANONYMOUS_MEMBER_REVIEWER_NAME = "Verified member";
+export const anonymousReviewerName = (kind?: string): string =>
+    kind === "member" ? ANONYMOUS_MEMBER_REVIEWER_NAME : ANONYMOUS_REVIEWER_NAME;
 
 // Event reviews can be written and edited for this many days after the show ends (step 4).
 export const REVIEW_WINDOW_DAYS = 30;

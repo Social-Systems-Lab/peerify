@@ -8,12 +8,13 @@ import { Circles, Events, Members, Reviews, Tasks } from "./db";
 import { getCirclesByDids } from "./circle";
 import { features } from "./constants";
 import {
-    ANONYMOUS_REVIEWER_NAME,
+    anonymousReviewerName,
     publicVenueCircleId,
     reviewBadge,
     reviewEventLine,
 } from "@/lib/reviews/review-display";
 import type { Review, ReviewAuthorRole, ReviewKind } from "@/models/models";
+import { memberReviewAuthorsInGoodStanding } from "./member-reviews";
 
 // One review per author per artist per event, and one member review per author per artist.
 Reviews?.createIndex(
@@ -60,7 +61,8 @@ export type PublicReview = {
     _id: string;
     kind: ReviewKind;
     subjectCircleId: string;
-    // "Verified guest" on an anonymous review, the author's name on a named one.
+    // "Verified guest" ("Verified member" for a member review) on an anonymous review, the author's
+    // name on a named one.
     authorName: string;
     // Only on a named review.
     author?: PublicReviewAuthor;
@@ -119,8 +121,8 @@ const shapeReview = (review: Partial<Review>, context: ShapeContext): PublicRevi
         kind: review.kind,
         subjectCircleId: String(review.subjectCircleId),
         authorName: named
-            ? context.author?.name || context.author?.handle || ANONYMOUS_REVIEWER_NAME
-            : ANONYMOUS_REVIEWER_NAME,
+            ? context.author?.name || context.author?.handle || anonymousReviewerName(review.kind)
+            : anonymousReviewerName(review.kind),
         ...(author ? { author } : {}),
         badge: reviewBadge((review.authorRole ?? "member") as ReviewAuthorRole),
         text: review.text,
@@ -206,9 +208,9 @@ export type CircleReviewsForViewer = {
 };
 
 /**
- * The reviews of an artist circle this viewer may see. Read-time rules (build plan G8): a guest's event
- * review shows only while its author is still a confirmed guest of that event who isn't marked a
- * no-show; hidden and removed reviews never show.
+ * The reviews of an artist circle this viewer may see. Read-time rules: an event review shows only
+ * while its author still counts as having come (G8); a member review only while its author still
+ * meets the member-review rules (G5); hidden and removed reviews never show.
  */
 export const getReviewsForCircle = async (
     circleId: string,
@@ -259,11 +261,20 @@ export const getReviewsForCircle = async (
         ),
     );
 
+    // A member review shows only while its author still meets the rules: verified, vouched for by a
+    // verified account, not an admin or moderator of the artist (G5). Not deleted: it comes back when
+    // they meet them again.
+    const memberAuthorsInGoodStanding = await memberReviewAuthorsInGoodStanding(
+        String(circleId),
+        reviews.filter((r) => r.kind === "member").map((r) => r.authorDid),
+    );
+
     // An event review shows only while its author still counts as having come: a confirmed guest not
     // marked a no-show, or crew who worked a shift (G8). Whatever the label: a guest who is in the
     // artist's crew writes "Crew" reviews, and unticking them still hides those.
     const shown = reviews.filter((review) => {
-        if (review.kind !== "event") return true;
+        if (review.kind === "member") return memberAuthorsInGoodStanding.has(review.authorDid);
+        if (review.kind !== "event") return false;
         const event = eventById.get(String(review.eventId));
         if (!event) return false;
         const attendedAsGuest = (event.guestConfirmations ?? []).some(

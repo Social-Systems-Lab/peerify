@@ -3,6 +3,7 @@ import { MessageSquareQuote } from "lucide-react";
 import { getAuthenticatedUserDid } from "@/lib/auth/auth";
 import { getReviewsForCircle, type ReviewForViewer } from "@/lib/data/review";
 import { Circle } from "@/models/models";
+import MemberReview from "./member-review";
 
 type ReviewsModuleProps = {
     circle: Circle;
@@ -17,7 +18,7 @@ const VISIBILITY_LABEL: Record<string, string> = {
 const formatDate = (value: Date | string) =>
     new Date(value).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 
-// The Reviews tab (reviews, steps 3 and 5, 2026-12-07). Public reviews, newest first, for everyone,
+// The Reviews tab (reviews, steps 3, 5 and 7, 2026-12-07). Public reviews, newest first, for everyone,
 // signed out included. Private reviews only to the artist's admins (without their authors), and each
 // reviewer sees their own private reviews. The data comes shaped from getReviewsForCircle: an anonymous
 // review carries no author at all.
@@ -29,7 +30,10 @@ export default async function ReviewsModule({ circle }: ReviewsModuleProps) {
     const isEmpty = !reviews.public.length && !reviews.privateToAdmins.length && !reviews.myPrivate.length;
 
     return (
-        <div className="mx-auto max-w-[1100px] px-0 py-0 md:px-4 md:py-6">
+        <div className="mx-auto flex max-w-[1100px] flex-col gap-6 px-0 py-0 md:px-4 md:py-6">
+            {circle?.handle && (
+                <MemberReview circleHandle={circle.handle} artistName={circle.name} variant="inline" />
+            )}
             {isEmpty ? (
                 <div
                     className="flex flex-col items-center rounded-[15px] bg-muted/20 px-6 py-12 text-center shadow-lg"
@@ -38,7 +42,8 @@ export default async function ReviewsModule({ circle }: ReviewsModuleProps) {
                     <MessageSquareQuote className="h-8 w-8 text-muted-foreground" aria-hidden="true" />
                     <h2 className="mt-3 text-base font-semibold text-foreground">No reviews yet</h2>
                     <p className="mt-1 max-w-md text-sm text-muted-foreground">
-                        Reviews from people who came to {circle.name || "this artist"}&rsquo;s shows will appear here.
+                        Reviews from people who came to {circle.name || "this artist"}&rsquo;s shows, and from members who
+                        know their work, will appear here.
                     </p>
                 </div>
             ) : (

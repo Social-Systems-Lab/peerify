@@ -15,22 +15,26 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/components/ui/use-toast";
 import { saveEventReviewsAction, type EventReviewState } from "@/app/circles/[handle]/events/review-actions";
-import { REVIEW_MAX_LENGTH } from "@/lib/reviews/review-display";
+import { ANONYMOUS_REVIEWER_NAME, REVIEW_MAX_LENGTH } from "@/lib/reviews/review-display";
 import type { ReviewVisibility } from "@/models/models";
 
 // "Review this show" (reviews, step 4, 2026-12-07): one optional text per artist on the bill (at least
 // one), and one choice of who sees them. Written text only, no ratings. Reopening loads the saved
 // reviews; they can be edited until the window closes.
 
-export const REVIEW_VISIBILITY_OPTIONS: { value: ReviewVisibility; label: string; hint: string }[] = [
+export const reviewVisibilityOptions = (
+    anonymousName: string,
+): { value: ReviewVisibility; label: string; hint: string }[] => [
     {
         value: "public_anonymous",
         label: "Public, anonymous",
-        hint: "Anyone can read it on the artist's Reviews tab, signed \"Verified guest\". Your name isn't shown.",
+        hint: `Anyone can read it on the artist's Reviews tab, signed "${anonymousName}". Your name isn't shown.`,
     },
     { value: "public_named", label: "Public, with my name", hint: "Anyone can read it, with your name and profile." },
     { value: "private", label: "Private", hint: "Only the artist's admins can read it." },
 ];
+
+export const REVIEW_VISIBILITY_OPTIONS = reviewVisibilityOptions(ANONYMOUS_REVIEWER_NAME);
 
 type Props = {
     open: boolean;

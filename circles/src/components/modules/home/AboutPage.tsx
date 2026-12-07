@@ -57,6 +57,7 @@ import { FundingPanel } from "@/components/modules/funding/funding-panel";
 import { UpcomingShiftsPanel } from "./upcoming-shifts-panel";
 import type { FundingAskDisplay, TaskDisplay } from "@/models/models";
 import TeamCard, { shouldShowTeamCard } from "./team-card";
+import MemberReview from "@/components/modules/reviews/member-review";
 import type { TeamCardData, TeamCardRole } from "@/lib/peerify/team-card";
 import { ProofOfHumanityCard } from "./proof-of-humanity-card";
 import type { HumanityVerificationSummary } from "@/lib/data/proof-of-humanity";
@@ -1115,6 +1116,13 @@ export default function AboutPage({
                                         viewerOnCard={viewerOnTeamCard}
                                         isCompact={isCompact}
                                     />
+                                </div>
+                            )}
+
+                            {/* Member reviews (reviews, step 7): renders only for people who may write one. */}
+                            {isPeerifyArtistProfile && circle.handle && (
+                                <div className="md:order-[27] empty:hidden">
+                                    <MemberReview circleHandle={circle.handle} artistName={circle.name} variant="card" />
                                 </div>
                             )}
 
