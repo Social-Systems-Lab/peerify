@@ -46,9 +46,10 @@ export type EventReviewEligibility =
     | { eligible: true; role: Extract<ReviewAuthorRole, "guest" | "crew">; artists: ReviewableArtist[]; closesAt: Date }
     | { eligible: false; reason: string };
 
-type StoredEvent = {
+export type StoredEvent = {
     _id: ObjectId;
     circleId: string;
+    createdBy?: string;
     additionalArtistCircleIds?: string[];
     stage?: string;
     recurrence?: unknown;
@@ -80,6 +81,62 @@ const isEventCrew = async (eventId: string, did: string) =>
         { projection: { _id: 1 } },
     ));
 
+export type EventAttendance =
+    | {
+          ok: true;
+          role: Extract<ReviewAuthorRole, "guest" | "crew">;
+          event: StoredEvent;
+          closesAt: Date;
+      }
+    | { ok: false; reason: string };
+
+/**
+ * Whether this person came to this event and is within the window to write about it: the shared rule
+ * for reviews (step 4) and host feedback (step 6). Reads only; the caller checks that the viewer may
+ * see the event at all.
+ */
+export const getEventAttendance = async (
+    eventId: string,
+    viewerDid: string | undefined,
+    now: Date = new Date(),
+): Promise<EventAttendance> => {
+    if (!viewerDid) return { ok: false, reason: REVIEW_NOT_ATTENDED };
+    const _id = eventObjectId(eventId);
+    if (!_id) return { ok: false, reason: REVIEW_NOT_AVAILABLE };
+    const event = (await Events.findOne(
+        { _id },
+        {
+            projection: {
+                circleId: 1,
+                createdBy: 1,
+                additionalArtistCircleIds: 1,
+                stage: 1,
+                recurrence: 1,
+                endAt: 1,
+                guestConfirmations: 1,
+            },
+        },
+    )) as StoredEvent | null;
+    if (!event || event.stage !== "open" || event.recurrence) return { ok: false, reason: REVIEW_NOT_AVAILABLE };
+    if (!eventHasEnded(event, now)) return { ok: false, reason: REVIEW_NOT_ENDED };
+    const closesAt = new Date(new Date(event.endAt!).getTime() + REVIEW_WINDOW_DAYS * DAY);
+    if (now.getTime() >= closesAt.getTime()) return { ok: false, reason: REVIEW_WINDOW_CLOSED };
+
+    const role: "guest" | "crew" | null = isAttendedGuest(event, viewerDid)
+        ? "guest"
+        : (await isEventCrew(eventId, viewerDid))
+          ? "crew"
+          : null;
+    if (!role) return { ok: false, reason: REVIEW_NOT_ATTENDED };
+
+    const viewer = await Circles.findOne(
+        { did: viewerDid, circleType: "user" },
+        { projection: { isVerified: 1, verificationStatus: 1 } },
+    );
+    if (!isVerifiedUser(viewer as any)) return { ok: false, reason: REVIEW_NEEDS_VERIFIED };
+    return { ok: true, role, event, closesAt };
+};
+
 /**
  * Whether this person may review this event now, as what, and which artists. Reads only; the caller
  * checks that the viewer may see the event at all.
@@ -89,43 +146,11 @@ export const getEventReviewEligibility = async (
     viewerDid: string | undefined,
     now: Date = new Date(),
 ): Promise<EventReviewEligibility> => {
-    if (!viewerDid) return { eligible: false, reason: REVIEW_NOT_ATTENDED };
-    const _id = eventObjectId(eventId);
-    if (!_id) return { eligible: false, reason: REVIEW_NOT_AVAILABLE };
-    const event = (await Events.findOne(
-        { _id },
-        {
-            projection: {
-                circleId: 1,
-                additionalArtistCircleIds: 1,
-                stage: 1,
-                recurrence: 1,
-                endAt: 1,
-                guestConfirmations: 1,
-            },
-        },
-    )) as StoredEvent | null;
-    if (!event || event.stage !== "open" || event.recurrence) return { eligible: false, reason: REVIEW_NOT_AVAILABLE };
-    if (!eventHasEnded(event, now)) return { eligible: false, reason: REVIEW_NOT_ENDED };
-    const closesAt = new Date(new Date(event.endAt!).getTime() + REVIEW_WINDOW_DAYS * DAY);
-    if (now.getTime() >= closesAt.getTime()) return { eligible: false, reason: REVIEW_WINDOW_CLOSED };
-
-    const role: "guest" | "crew" | null = isAttendedGuest(event, viewerDid)
-        ? "guest"
-        : (await isEventCrew(eventId, viewerDid))
-          ? "crew"
-          : null;
-    if (!role) return { eligible: false, reason: REVIEW_NOT_ATTENDED };
-
-    const viewer = await Circles.findOne(
-        { did: viewerDid, circleType: "user" },
-        { projection: { isVerified: 1, verificationStatus: 1 } },
-    );
-    if (!isVerifiedUser(viewer as any)) return { eligible: false, reason: REVIEW_NEEDS_VERIFIED };
-
-    const artists = await getReviewableArtists(event, viewerDid);
+    const attendance = await getEventAttendance(eventId, viewerDid, now);
+    if (!attendance.ok) return { eligible: false, reason: attendance.reason };
+    const artists = await getReviewableArtists(attendance.event, viewerDid!);
     if (!artists.length) return { eligible: false, reason: REVIEW_NO_ARTISTS };
-    return { eligible: true, role, artists, closesAt };
+    return { eligible: true, role: attendance.role, artists, closesAt: attendance.closesAt };
 };
 
 // The artist circles on the bill this person may review: not ones they admin or moderate.

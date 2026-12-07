@@ -320,6 +320,17 @@ describe("an ended event's RSVP box", () => {
         expect(html).toContain("Review this show");
     });
 
+    test("offers 'Feedback for the host' next to it, to someone who may give it", () => {
+        const html = render({
+            ended: true,
+            review: { label: "Review this show", onClick: () => undefined },
+            hostFeedback: { label: "Feedback for the host", onClick: () => undefined },
+        });
+        expect(html).toContain("Review this show");
+        expect(html).toContain("Feedback for the host");
+        expect(render({ ended: true })).not.toContain("Feedback for the host");
+    });
+
     test("before the end, the usual buttons", () => {
         const html = render({ ended: false });
         expect(html).toContain("Cancel RSVP");

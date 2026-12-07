@@ -50,6 +50,7 @@ const NAMES = [
     "userRelationships",
     "humanityVerifications",
     "reviews",
+    "hostFeedback",
     "capturedEmails",
     "verifications",
     "verificationMessages",
@@ -296,6 +297,13 @@ function seed() {
         { _id: id("aReplied"), ...review({ authorDid: C, subjectCircleId: OTHER_ARTIST, reply: { text: "Thanks", authorDid: A } }) },
         { _id: id("cReview"), ...review({ authorDid: C, subjectCircleId: OTHER_ARTIST }) },
     );
+    const feedback = (extra: Record<string, unknown>) => ({ rating: 4, tags: [], createdAt: new Date(), updatedAt: new Date(), ...extra });
+    d.hostFeedback.docs.push(
+        { _id: id("aFeedback"), ...feedback({ authorDid: A, eventId: s(id("otherEvent")), hostCircleId: s(id("otherHost")) }) },
+        { _id: id("artFeedback"), ...feedback({ authorDid: C, eventId: s(id("otherEvent2")), hostCircleId: s(ART_ID) }) },
+        { _id: id("aEventFeedback"), ...feedback({ authorDid: C, eventId: s(id("aEventAtV")), hostCircleId: s(V_ID) }) },
+        { _id: id("cFeedback"), ...feedback({ authorDid: C, eventId: s(id("otherEvent")), hostCircleId: s(id("otherHost")) }) },
+    );
     d.verifications.docs.push({ _id: id("aVerif"), userDid: A, targetCircleId: s(A_ID) }, { _id: id("cVerif"), userDid: C, reviewedBy: A });
     d.verificationMessages.docs.push(
         { _id: oid(), requestId: s(id("aVerif")), senderDid: B, attachments: [{ url: `/storage/${s(A_ID)}/proof1700.pdf` }] },
@@ -504,6 +512,11 @@ describe("eraseAccount", () => {
 
         // Verification and requests.
         expect(find("humanityVerifications", id("bVouchedByA"))!.verifierDid).toBe(DELETED_USER_DID);
+        // Host feedback: hers, on her circles and on her deleted events goes; others' stays.
+        expect(find("hostFeedback", id("aFeedback"))).toBeUndefined();
+        expect(find("hostFeedback", id("artFeedback"))).toBeUndefined();
+        expect(find("hostFeedback", id("aEventFeedback"))).toBeUndefined();
+        expect(find("hostFeedback", id("cFeedback"))).not.toBeUndefined();
         // Reviews: hers and those of her artist go; her reply on someone else's review is dropped.
         expect(find("reviews", id("aReview"))).toBeUndefined();
         expect(find("reviews", id("artReview"))).toBeUndefined();

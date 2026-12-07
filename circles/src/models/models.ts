@@ -2625,6 +2625,35 @@ export type ReviewAuthorRole = z.infer<typeof reviewAuthorRoleSchema>;
 export type ReviewVisibility = z.infer<typeof reviewVisibilitySchema>;
 export type Review = z.infer<typeof reviewSchema>;
 
+// Host feedback (reviews, step 6, 2026-12-07): a guest's private rating of the evening for the host.
+// Only the event's guest-list managers read it (canReadHostFeedback: the creator and "See and manage
+// guests" on the host circle; platform admins don't). It has no public projection, and no field of it
+// is ever copied elsewhere.
+export const HOST_FEEDBACK_TAGS = [
+    "welcoming_host",
+    "great_atmosphere",
+    "good_sound",
+    "comfortable_space",
+    "easy_to_find",
+    "matched_description",
+] as const;
+export const hostFeedbackTagSchema = z.enum(HOST_FEEDBACK_TAGS);
+export type HostFeedbackTag = z.infer<typeof hostFeedbackTagSchema>;
+
+export const hostFeedbackSchema = z.object({
+    _id: z.any().optional(),
+    eventId: z.string(),
+    hostCircleId: z.string(),
+    authorDid: didSchema,
+    rating: z.number().int().min(1).max(5),
+    tags: z.array(hostFeedbackTagSchema),
+    note: z.string().optional(),
+    eveningComment: z.string().optional(),
+    createdAt: z.date(),
+    updatedAt: z.date(),
+});
+export type HostFeedback = z.infer<typeof hostFeedbackSchema>;
+
 export const notificationSchema = z.object({
     _id: z.any().optional(),
     userId: didSchema,

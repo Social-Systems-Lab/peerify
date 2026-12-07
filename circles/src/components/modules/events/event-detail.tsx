@@ -59,7 +59,14 @@ import AttendeesList from "./attendees-list";
 import RsvpDialog from "./rsvp-dialog";
 import RsvpPanel from "./rsvp-panel";
 import ReviewShowDialog from "./review-show-dialog";
-import { getEventReviewStateAction, type EventReviewState } from "@/app/circles/[handle]/events/review-actions";
+import HostFeedbackDialog from "./host-feedback-dialog";
+import GuestFeedbackPanel from "./guest-feedback-panel";
+import {
+    getEventReviewStateAction,
+    getHostFeedbackStateAction,
+    type EventReviewState,
+    type HostFeedbackState,
+} from "@/app/circles/[handle]/events/review-actions";
 import { eventHasEnded } from "@/lib/events/guest-attendance";
 import EventTasksPanel from "./event-tasks-panel";
 import ShareEventButton from "./share-event-button";
@@ -210,6 +217,36 @@ export default function EventDetail({
             mounted = false;
         };
     }, [ended, circleHandle, eventId, viewerDidForGuestDetails, reviewStateVersion]);
+    // Step 6: feedback for the host, to the same people (organisers excluded); the action decides.
+    const [hostFeedbackState, setHostFeedbackState] = useState<HostFeedbackState | null>(null);
+    const [hostFeedbackOpen, setHostFeedbackOpen] = useState<null | "standalone" | "afterReview">(null);
+    useEffect(() => {
+        if (!ended || !viewerDidForGuestDetails || !eventId || !circleHandle) {
+            setHostFeedbackState(null);
+            return;
+        }
+        let mounted = true;
+        getHostFeedbackStateAction(circleHandle, eventId)
+            .then((state) => {
+                if (mounted) setHostFeedbackState(state);
+            })
+            .catch((error) => console.error("Failed to load host feedback state:", error));
+        return () => {
+            mounted = false;
+        };
+    }, [ended, circleHandle, eventId, viewerDidForGuestDetails, reviewStateVersion]);
+    const hostFeedbackButton =
+        hostFeedbackState?.canGive === true
+            ? {
+                  label: hostFeedbackState.mine ? "Edit feedback for the host" : "Feedback for the host",
+                  onClick: () => setHostFeedbackOpen("standalone"),
+              }
+            : null;
+    // After saving a review: offer host feedback as an optional second step, if not given yet.
+    const onReviewSaved = () => {
+        setReviewStateVersion((version) => version + 1);
+        if (hostFeedbackState?.canGive === true && !hostFeedbackState.mine) setHostFeedbackOpen("afterReview");
+    };
     const reviewButton =
         reviewState?.canReview === true
             ? {
@@ -671,6 +708,7 @@ export default function EventDetail({
                             onMessageOrganisers={onMessageOrganisers}
                             ended={ended}
                             review={reviewButton}
+                            hostFeedback={hostFeedbackButton}
                         />
                     </div>
                 </div>
@@ -716,6 +754,17 @@ export default function EventDetail({
                         await refreshOpenEventPreview();
                     }}
                 />
+                {hostFeedbackState?.canGive === true && (
+                    <HostFeedbackDialog
+                        open={hostFeedbackOpen !== null}
+                        onOpenChange={(open) => setHostFeedbackOpen(open ? (hostFeedbackOpen ?? "standalone") : null)}
+                        circleHandle={circleHandle}
+                        eventId={eventId}
+                        state={hostFeedbackState}
+                        afterReview={hostFeedbackOpen === "afterReview"}
+                        onSaved={() => setReviewStateVersion((version) => version + 1)}
+                    />
+                )}
                 {reviewState?.canReview === true && (
                     <ReviewShowDialog
                         open={isReviewDialogOpen}
@@ -724,7 +773,7 @@ export default function EventDetail({
                         eventId={eventId}
                         eventTitle={event.title}
                         state={reviewState}
-                        onSaved={() => setReviewStateVersion((version) => version + 1)}
+                        onSaved={onReviewSaved}
                     />
                 )}
             </div>
@@ -976,6 +1025,7 @@ export default function EventDetail({
                             onMessageOrganisers={onMessageOrganisers}
                             ended={ended}
                             review={reviewButton}
+                            hostFeedback={hostFeedbackButton}
                         />
                     </div>
                     <EventArtistList
@@ -995,6 +1045,11 @@ export default function EventDetail({
                             eventId={event._id!.toString()}
                             viewerDid={effectiveUser.did}
                         />
+                    )}
+                    {/* Step 6: guests' private feedback for the host, after the event. The event's
+                        guest-list managers only (the action decides); not in the visitor preview. */}
+                    {effectiveUser && ended && (
+                        <GuestFeedbackPanel circleHandle={circleHandle} eventId={event._id!.toString()} />
                     )}
                     {event.invitations && event.invitations.length > 0 && (
                         <InvitedUserList
@@ -1120,6 +1175,17 @@ export default function EventDetail({
                     await refreshOpenEventPreview();
                 }}
             />
+            {hostFeedbackState?.canGive === true && (
+                <HostFeedbackDialog
+                    open={hostFeedbackOpen !== null}
+                    onOpenChange={(open) => setHostFeedbackOpen(open ? (hostFeedbackOpen ?? "standalone") : null)}
+                    circleHandle={circleHandle}
+                    eventId={eventId}
+                    state={hostFeedbackState}
+                    afterReview={hostFeedbackOpen === "afterReview"}
+                    onSaved={() => setReviewStateVersion((version) => version + 1)}
+                />
+            )}
             {reviewState?.canReview === true && (
                 <ReviewShowDialog
                     open={isReviewDialogOpen}
@@ -1128,7 +1194,7 @@ export default function EventDetail({
                     eventId={eventId}
                     eventTitle={event.title}
                     state={reviewState}
-                    onSaved={() => setReviewStateVersion((version) => version + 1)}
+                    onSaved={onReviewSaved}
                 />
             )}
 

@@ -48,6 +48,8 @@ type Props = {
     ended?: boolean;
     // On an ended event, for someone who may review it: "Review this show" (or "Edit your review").
     review?: { label: string; hint?: string; onClick: () => void } | null;
+    // Reviews, step 6: "Feedback for the host" on an ended event, for someone who may give it.
+    hostFeedback?: { label: string; onClick: () => void } | null;
 };
 
 export const EVENT_ENDED_TEXT = "This event has ended.";
@@ -104,6 +106,7 @@ export default function RsvpPanel({
     onMessageOrganisers,
     ended,
     review,
+    hostFeedback,
 }: Props) {
     const text = size === "compact" ? "text-xs" : "text-sm";
     if (ended) {
@@ -121,12 +124,21 @@ export default function RsvpPanel({
                 <p className={`m-0 ${text} font-medium text-foreground`} data-testid="event-ended">
                     {EVENT_ENDED_TEXT}
                 </p>
-                {review && (
+                {(review || hostFeedback) && (
                     <div className="mt-2">
-                        <Button size="sm" disabled={isPending} onClick={review.onClick}>
-                            {review.label}
-                        </Button>
-                        {review.hint && <p className={`mb-0 mt-1 ${text} text-muted-foreground`}>{review.hint}</p>}
+                        <div className="flex flex-wrap gap-2">
+                            {review && (
+                                <Button size="sm" disabled={isPending} onClick={review.onClick}>
+                                    {review.label}
+                                </Button>
+                            )}
+                            {hostFeedback && (
+                                <Button size="sm" variant="outline" disabled={isPending} onClick={hostFeedback.onClick}>
+                                    {hostFeedback.label}
+                                </Button>
+                            )}
+                        </div>
+                        {review?.hint && <p className={`mb-0 mt-1 ${text} text-muted-foreground`}>{review.hint}</p>}
                     </div>
                 )}
             </>
