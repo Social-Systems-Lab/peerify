@@ -2307,6 +2307,9 @@ export type EventStage = z.infer<typeof eventStageSchema>;
 /**
  * Event visibility
  */
+export const eventGuestAttendanceSchema = z.enum(["attended", "no_show"]);
+export type EventGuestAttendance = z.infer<typeof eventGuestAttendanceSchema>;
+
 export const eventVisibilitySchema = z.enum(["public", "private"]);
 export type EventVisibility = z.infer<typeof eventVisibilitySchema>;
 
@@ -2427,8 +2430,19 @@ export const eventSchema = z.object({
     // Guests an organiser confirmed among those who clicked Attend (event guests, 2026-11-20). Never
     // more than `capacity`. Server only: not in SAFE_EVENT_PROJECTION or PUBLIC_EVENT_PROJECTION;
     // pages get a count (EventDisplay.placesTaken) and the guest list action the names.
+    // Attendance (reviews, step 1, 2026-12-07): once the event has started, organisers tick who came.
+    // A confirmed guest counts as attended unless `attendance` is "no_show" (countsAsAttended).
     guestConfirmations: z
-        .array(z.object({ userDid: didSchema, confirmedAt: z.date(), confirmedBy: didSchema }))
+        .array(
+            z.object({
+                userDid: didSchema,
+                confirmedAt: z.date(),
+                confirmedBy: didSchema,
+                attendance: eventGuestAttendanceSchema.optional(),
+                attendanceMarkedAt: z.date().optional(),
+                attendanceMarkedBy: didSchema.optional(),
+            }),
+        )
         .optional(),
     // Invitations
     invitations: z.array(didSchema).optional(),

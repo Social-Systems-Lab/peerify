@@ -45,6 +45,7 @@ import {
     countConfirmedGuests,
     parseEventCapacity,
 } from "@/lib/events/guest-capacity";
+import { countsAsAttended, eventHasStarted } from "@/lib/events/guest-attendance";
 
 // Data layer
 import {
@@ -71,8 +72,9 @@ import { upsertRsvp, cancelRsvp, listEventGuests, type EventGuest } from "@/lib/
 import {
     CONFIRMED_GUEST_CANT_CHANGE,
     confirmEventGuest,
-    getConfirmedGuestDids,
+    getGuestConfirmationStates,
     isConfirmedGuest,
+    markEventGuestAttendance,
     ONLY_CONFIRMED_GUESTS_MESSAGE,
     openConversationWithOrganisers,
     unconfirmEventGuest,
@@ -1992,7 +1994,11 @@ export type EventGuestsResult = {
     // The circle's access rules give this viewer "See and manage guests", but their profile isn't
     // verified yet (that right needs one). The page says so where the list would be.
     needsProfileToSeeGuests: boolean;
-    guests: (EventGuest & { confirmed: boolean })[];
+    // `attended` (organisers only, once the event has started): a confirmed guest not marked as a
+    // no-show (reviews, step 1, 2026-12-07). Left out of a guest's own entry.
+    guests: (EventGuest & { confirmed: boolean; attended?: boolean })[];
+    // Organisers only: the event has started, so the list shows Attended ticks instead of Confirm.
+    eventStarted?: boolean;
     // Organisers only: the event's capacity (none = no limit) and how many guests are confirmed.
     capacity?: number;
     confirmedCount?: number;
@@ -2023,14 +2029,24 @@ export async function getEventGuestsAction(circleHandle: string, eventId: string
         const scope = await getAttendeeListScope(circle, eventId, userDid, "guests");
         if (!scope) return nothing;
 
-        const [listed, confirmedDids] = await Promise.all([listEventGuests(eventId), getConfirmedGuestDids(eventId)]);
-        const guests = listed.map((guest) => ({ ...guest, confirmed: confirmedDids.has(guest.user.did!) }));
+        const [listed, confirmations] = await Promise.all([
+            listEventGuests(eventId),
+            getGuestConfirmationStates(eventId),
+        ]);
+        const guests = listed.map((guest) => ({ ...guest, confirmed: confirmations.has(guest.user.did!) }));
         if (scope === "all") {
             const event = await getEventById(eventId, userDid);
+            const started = !!event && eventHasStarted(event) && !event.recurrence;
             return {
                 canSeeGuests: true,
                 needsProfileToSeeGuests: false,
-                guests,
+                guests: started
+                    ? guests.map((guest) => ({
+                          ...guest,
+                          attended: countsAsAttended(confirmations.get(guest.user.did!)),
+                      }))
+                    : guests,
+                eventStarted: started,
                 ...(typeof event?.capacity === "number"
                     ? {
                           capacity: event.capacity,
@@ -2040,7 +2056,7 @@ export async function getEventGuestsAction(circleHandle: string, eventId: string
                                   ?.ticketed === true,
                       }
                     : {}),
-                confirmedCount: confirmedDids.size,
+                confirmedCount: confirmations.size,
             };
         }
         return {
@@ -2199,6 +2215,38 @@ export async function confirmEventGuestAction(
     } catch (error) {
         console.error("Error confirming event guest:", error);
         return { success: false, message: "Failed to confirm the guest" };
+    }
+}
+
+/**
+ * Tick or untick "Attended" on the guest list (reviews, step 1, 2026-12-07): organisers only, once the
+ * event has started. Ticking someone who clicked Attend but wasn't confirmed confirms them too, with no
+ * capacity cap and no notification (the show is already on). Unticking a confirmed guest marks them as
+ * a no-show; they stay confirmed.
+ */
+export async function markEventGuestAttendanceAction(
+    circleHandle: string,
+    eventId: string,
+    guestDid: string,
+    attended: boolean,
+): Promise<{ success: boolean; message?: string }> {
+    try {
+        const loaded = await loadEventForOrganiser(circleHandle, eventId);
+        if (!loaded.ok) return { success: false, message: loaded.message };
+
+        const result = await markEventGuestAttendance(
+            eventId,
+            guestDid,
+            attended ? "attended" : "no_show",
+            loaded.userDid,
+        );
+        if (!result.ok) return { success: false, message: result.message };
+
+        revalidatePath(`/circles/${circleHandle}/events/${eventId}`);
+        return { success: true, message: attended ? "Marked as attended" : "Marked as not attended" };
+    } catch (error) {
+        console.error("Error marking event guest attendance:", error);
+        return { success: false, message: "Failed to save attendance" };
     }
 }
 

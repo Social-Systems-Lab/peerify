@@ -13,6 +13,7 @@ mock.module("@/app/circles/[handle]/events/actions", () => ({
     getEventGuestsAction: async () => null,
     confirmEventGuestAction: async () => ({ success: true }),
     unconfirmEventGuestAction: async () => ({ success: true }),
+    markEventGuestAttendanceAction: async () => ({ success: true }),
 }));
 mock.module("@/components/modules/chat/actions", () => ({
     findOrCreateDMConversationAction: async () => ({ success: false }),
@@ -181,5 +182,68 @@ describe("row layout for the narrow column and phones (2026-11-21)", () => {
         const row = rowOf(html, "Ann");
         expect(row.indexOf(">Confirmed</span>")).toBeGreaterThan(row.indexOf("@ann"));
         expect(row.indexOf("</button>")).toBeGreaterThan(row.indexOf(">Confirmed</span>"));
+    });
+});
+
+describe("attendance ticks once the event has started (reviews, step 1, 2026-12-07)", () => {
+    const startedResult: Result = {
+        canSeeGuests: true,
+        needsProfileToSeeGuests: false,
+        eventStarted: true,
+        capacity: 1,
+        confirmedCount: 1,
+        guests: [
+            guest("did:test:ann", "Ann", "going", { confirmed: true, attended: true }),
+            guest("did:test:cy", "Cy", "going", { confirmed: true, attended: false }),
+            guest("did:test:di", "Di", "going", { confirmed: false, attended: false }),
+            guest("did:test:bo", "Bo", "interested", { attended: false }),
+        ],
+    };
+    const rowOf = (html: string, name: string) =>
+        html.split("<li").find((part) => part.includes(`>${name}</span>`)) ?? "";
+    const renderStarted = (result: Result) =>
+        renderToStaticMarkup(
+            <EventGuestListView
+                result={result}
+                viewerDid={ORGANISER}
+                onMessage={() => undefined}
+                onOpenProfile={() => undefined}
+                onConfirm={() => undefined}
+                onUnconfirm={() => undefined}
+                onMarkAttendance={() => undefined}
+            />,
+        );
+
+    test("Attending rows get an Attended tick instead of Confirm or Undo; Interested rows get none", () => {
+        const html = renderStarted(startedResult);
+        expect(count(html, ">Attended</label>")).toBe(3);
+        expect(html).not.toContain(">Confirm</button>");
+        expect(html).not.toContain(">Undo</button>");
+        expect(rowOf(html, "Bo")).not.toContain("Attended");
+    });
+
+    test("ticked for attended guests, unticked for no-shows and unconfirmed guests", () => {
+        const html = renderStarted(startedResult);
+        expect(rowOf(html, "Ann")).toContain('data-state="checked"');
+        expect(rowOf(html, "Cy")).toContain('data-state="unchecked"');
+        expect(rowOf(html, "Di")).toContain('data-state="unchecked"');
+    });
+
+    test("a full event doesn't disable the tick (no capacity cap after the start)", () => {
+        const html = renderStarted(startedResult);
+        expect(rowOf(html, "Di")).not.toContain('disabled=""');
+    });
+
+    test("the header counts who attended and explains the ticks", () => {
+        const html = renderStarted(startedResult);
+        expect(html).toContain("· 1 attended.");
+        expect(html).toContain("Tick who came. Confirmed guests are ticked unless you untick them.");
+    });
+
+    test("before the start: Confirm and Undo as before, no ticks", () => {
+        const html = renderStarted({ ...startedResult, eventStarted: false, capacity: undefined });
+        expect(html).not.toContain(">Attended</label>");
+        expect(html).toContain(">Undo</button>");
+        expect(html).toContain(">Confirm</button>");
     });
 });

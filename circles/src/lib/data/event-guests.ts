@@ -1,6 +1,8 @@
 import { ObjectId } from "mongodb";
 import { Circles, EventRsvps, Events } from "./db";
 import { NO_PLACES_LEFT, roomForAnotherConfirmationFilter } from "@/lib/events/guest-capacity";
+import { ATTENDANCE_BEFORE_START, ATTENDANCE_NEEDS_ATTEND, eventHasStarted } from "@/lib/events/guest-attendance";
+import type { EventGuestAttendance } from "@/models/models";
 import { canPerformRestrictedAction, getRestrictedActionMessage } from "@/lib/auth/verification";
 import { mayMessageEventGuest } from "./event";
 import { addDmGrant, findOrCreateDmConversation } from "./mongo-chat";
@@ -65,6 +67,76 @@ export const confirmEventGuest = async (
     if (result.matchedCount > 0) return { ok: true };
     if (await isConfirmedGuest(eventId, guestDid)) return { ok: true, alreadyConfirmed: true };
     return { ok: false, message: NO_PLACES_LEFT };
+};
+
+export type GuestConfirmationState = { attendance?: EventGuestAttendance };
+
+// Each confirmed guest's attendance mark, by DID (organisers only: the caller checks). Empty for a
+// recurring occurrence's id.
+export const getGuestConfirmationStates = async (eventId: string): Promise<Map<string, GuestConfirmationState>> => {
+    const _id = eventObjectId(eventId);
+    if (!_id) return new Map();
+    const event = await Events.findOne({ _id }, { projection: { guestConfirmations: 1 } });
+    return new Map(
+        (event?.guestConfirmations ?? []).map((confirmation) => [
+            confirmation.userDid,
+            confirmation.attendance ? { attendance: confirmation.attendance } : {},
+        ]),
+    );
+};
+
+/**
+ * Tick or untick "Attended" on the guest list (reviews, step 1, 2026-12-07), once the event has
+ * started. "attended" on someone who clicked Attend but isn't confirmed confirms them in the same
+ * write, without the capacity cap; "no_show" applies to confirmed guests only. Who may mark is the
+ * caller's check (canSeeEventGuests).
+ */
+export const markEventGuestAttendance = async (
+    eventId: string,
+    guestDid: string,
+    attendance: EventGuestAttendance,
+    markedBy: string,
+    now: Date = new Date(),
+): Promise<ConfirmResult> => {
+    const _id = eventObjectId(eventId);
+    if (!_id) return { ok: false, message: CONFIRM_NOT_ON_REPEATING };
+    const event = await Events.findOne(
+        { _id },
+        { projection: { recurrence: 1, startAt: 1, guestConfirmations: 1 } },
+    );
+    if (!event) return { ok: false, message: "Event not found" };
+    if (event.recurrence) return { ok: false, message: CONFIRM_NOT_ON_REPEATING };
+    if (!eventHasStarted(event, now)) return { ok: false, message: ATTENDANCE_BEFORE_START };
+
+    const mark = { attendance, attendanceMarkedAt: now, attendanceMarkedBy: markedBy };
+    const setOnConfirmed = async () => {
+        const result = await Events.updateOne(
+            { _id, guestConfirmations: { $elemMatch: { userDid: guestDid } } } as any,
+            {
+                $set: {
+                    "guestConfirmations.$.attendance": mark.attendance,
+                    "guestConfirmations.$.attendanceMarkedAt": mark.attendanceMarkedAt,
+                    "guestConfirmations.$.attendanceMarkedBy": mark.attendanceMarkedBy,
+                },
+            } as any,
+        );
+        return result.matchedCount > 0;
+    };
+
+    if (await setOnConfirmed()) return { ok: true };
+    if (attendance === "no_show") return { ok: false, message: "Only confirmed guests can be marked as not attended" };
+
+    // Not confirmed yet: confirm and mark in one write. No capacity condition: the event has started.
+    if (!(await EventRsvps.findOne({ eventId: String(eventId), userDid: guestDid, status: "going" }))) {
+        return { ok: false, message: ATTENDANCE_NEEDS_ATTEND };
+    }
+    const pushed = await Events.updateOne(
+        { _id, guestConfirmations: { $not: { $elemMatch: { userDid: guestDid } } } } as any,
+        { $push: { guestConfirmations: { userDid: guestDid, confirmedAt: now, confirmedBy: markedBy, ...mark } } } as any,
+    );
+    if (pushed.matchedCount > 0) return { ok: true };
+    // Confirmed by someone else at the same moment: mark that confirmation instead.
+    return (await setOnConfirmed()) ? { ok: true } : { ok: false, message: "Event not found" };
 };
 
 export const unconfirmEventGuest = async (eventId: string, guestDid: string): Promise<boolean> => {

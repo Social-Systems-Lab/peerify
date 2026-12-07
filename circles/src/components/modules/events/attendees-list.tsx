@@ -9,9 +9,11 @@ import { TbMessage } from "react-icons/tb";
 import { Circle } from "@/models/models";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
     confirmEventGuestAction,
     getEventGuestsAction,
+    markEventGuestAttendanceAction,
     unconfirmEventGuestAction,
     type EventGuestsResult,
 } from "@/app/circles/[handle]/events/actions";
@@ -28,6 +30,9 @@ import { PERSONAL_SETUP_PATH } from "@/lib/verification-readiness";
 // already shows in the RSVP box, and the public sees the count.
 // Part 2: organisers confirm people who clicked Attend (e.g. paid), up to the event's capacity, and
 // can undo a confirmation. Interested people can be messaged, not confirmed (D8).
+// Attendance (reviews, step 1, 2026-12-07): once the event has started, Confirm and Undo give way to
+// an "Attended" tick on everyone who clicked Attend. Confirmed guests start ticked; unticking marks a
+// no-show; ticking an unconfirmed guest confirms them (no capacity cap after the start).
 
 export const GUESTS_NEED_PROFILE_TEXT =
     "To see who's coming, complete your profile: a picture, a short About text and the Community Guidelines.";
@@ -41,11 +46,15 @@ type ViewProps = {
     onOpenProfile: (guest: Circle) => void;
     onConfirm?: (guestDid: string) => void;
     onUnconfirm?: (guestDid: string) => void;
+    onMarkAttendance?: (guestDid: string, attended: boolean) => void;
     // The guest whose confirmation is being saved, if any.
     busyDid?: string | null;
 };
 
-type RowActions = Omit<ViewProps, "result"> & { noPlacesLeft: boolean };
+type RowActions = Omit<ViewProps, "result"> & { noPlacesLeft: boolean; eventStarted: boolean };
+
+export const attendedCountText = (guests: Guest[]): string =>
+    `${guests.filter((guest) => guest.attended).length} attended`;
 
 // The header's counts. With a capacity, both counts and what's left (2026-11-22, D1: the outside
 // count shows even when 0): "8 confirmed here · 5 outside Peerify · 7 places left".
@@ -73,8 +82,10 @@ function GuestRow({
     onOpenProfile,
     onConfirm,
     onUnconfirm,
+    onMarkAttendance,
     busyDid,
     noPlacesLeft,
+    eventStarted,
 }: { guest: Guest } & RowActions) {
     const { user, message, since, confirmed } = guest;
     const busy = !!busyDid && busyDid === user.did;
@@ -104,7 +115,17 @@ function GuestRow({
             </button>
             {message ? <p className="m-0 break-words text-sm italic text-muted-foreground">“{message}”</p> : null}
             <div className="flex flex-wrap items-center gap-2">
-                {guest.status === "going" && user.did && onConfirm && onUnconfirm ? (
+                {eventStarted && guest.status === "going" && user.did && onMarkAttendance ? (
+                    <label className="flex cursor-pointer items-center gap-2 text-sm">
+                        <Checkbox
+                            checked={!!guest.attended}
+                            disabled={busy}
+                            aria-label={`${user.name ?? "Guest"} attended`}
+                            onCheckedChange={(checked) => onMarkAttendance(user.did!, checked === true)}
+                        />
+                        Attended
+                    </label>
+                ) : !eventStarted && guest.status === "going" && user.did && onConfirm && onUnconfirm ? (
                     confirmed ? (
                         <Button
                             type="button"
@@ -178,16 +199,35 @@ export function EventGuestListView({ result, ...rowProps }: ViewProps) {
     const confirmedCount = result.confirmedCount ?? result.guests.filter((guest) => guest.confirmed).length;
     const placesTakenOutside = result.placesTakenOutside ?? 0;
     const noPlacesLeft = typeof result.capacity === "number" && confirmedCount + placesTakenOutside >= result.capacity;
+    const eventStarted = result.eventStarted === true;
     return (
         <div className="rounded-md border p-4">
             <div className="mb-1 font-semibold">Guests</div>
             <p className="mb-3 mt-0 text-xs text-muted-foreground">
                 Only the organisers see this list.{" "}
-                {guestCountsSummary(confirmedCount, result.capacity, placesTakenOutside, result.ticketed)}.
+                {guestCountsSummary(confirmedCount, result.capacity, placesTakenOutside, result.ticketed)}
+                {eventStarted ? ` · ${attendedCountText(attending)}` : ""}.
             </p>
+            {eventStarted ? (
+                <p className="mb-3 mt-0 text-xs text-muted-foreground">
+                    Tick who came. Confirmed guests are ticked unless you untick them.
+                </p>
+            ) : null}
             <div className="space-y-4">
-                <GuestGroup title="Attending" guests={attending} noPlacesLeft={noPlacesLeft} {...rowProps} />
-                <GuestGroup title="Interested" guests={interested} noPlacesLeft={noPlacesLeft} {...rowProps} />
+                <GuestGroup
+                    title="Attending"
+                    guests={attending}
+                    noPlacesLeft={noPlacesLeft}
+                    eventStarted={eventStarted}
+                    {...rowProps}
+                />
+                <GuestGroup
+                    title="Interested"
+                    guests={interested}
+                    noPlacesLeft={noPlacesLeft}
+                    eventStarted={eventStarted}
+                    {...rowProps}
+                />
             </div>
         </div>
     );
@@ -238,6 +278,20 @@ export default function AttendeesList({ circleHandle, circleId, eventId, viewerD
         }
     };
 
+    const markAttendance = async (guestDid: string, attended: boolean) => {
+        setBusyDid(guestDid);
+        try {
+            const res = await markEventGuestAttendanceAction(circleHandle, eventId, guestDid, attended);
+            if (!res.success) {
+                toast({ title: "Not saved", description: res.message, variant: "destructive" });
+            }
+            await load();
+            router.refresh();
+        } finally {
+            setBusyDid(null);
+        }
+    };
+
     if (!result) return null;
 
     return (
@@ -249,6 +303,7 @@ export default function AttendeesList({ circleHandle, circleId, eventId, viewerD
                 onOpenProfile={(guest) => setContentPreview({ type: "user", content: guest })}
                 onConfirm={(guestDid) => changeConfirmation(guestDid, true)}
                 onUnconfirm={(guestDid) => changeConfirmation(guestDid, false)}
+                onMarkAttendance={markAttendance}
                 busyDid={busyDid}
             />
             <MessageGuestDialog
