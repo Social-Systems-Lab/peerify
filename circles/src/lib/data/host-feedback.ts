@@ -14,7 +14,15 @@ import { HostFeedbacks } from "./db";
 import { isAuthorized } from "@/lib/auth/auth";
 import { features } from "./constants";
 import { getEventAttendance } from "./event-reviews";
+import { REVIEW_WINDOW_DAYS } from "@/lib/reviews/review-display";
 import { hostFeedbackTagSchema, type HostFeedbackTag } from "@/models/models";
+
+// Release rule (Tim, 2026-12-07): the organisers see the feedback (average, tag counts and entries)
+// only once HOST_FEEDBACK_RELEASE_COUNT guests have responded or the review window has closed,
+// whichever comes first, so a single guest's rating can't be singled out early.
+export const HOST_FEEDBACK_RELEASE_COUNT = 3;
+export const HOST_FEEDBACK_NOT_RELEASED_TEXT =
+    "Feedback appears after 3 guests have responded or when the review window closes.";
 
 HostFeedbacks?.createIndex({ eventId: 1, authorDid: 1 }, { unique: true });
 
@@ -136,7 +144,12 @@ export type HostFeedbackEntry = {
     createdAt: Date;
 };
 
-export type HostFeedbackForEvent = {
+export type HostFeedbackForEvent =
+    | ({ released: true } & HostFeedbackSummary)
+    // Nothing about the feedback before release: not even how many have responded.
+    | { released: false };
+
+export type HostFeedbackSummary = {
     count: number;
     averageRating: number | null;
     tagCounts: Partial<Record<HostFeedbackTag, number>>;
@@ -149,8 +162,9 @@ export type HostFeedbackForEvent = {
  * come without their authors.
  */
 export const getHostFeedbackForEvent = async (
-    event: { _id?: unknown; createdBy?: string; circleId?: string },
+    event: { _id?: unknown; createdBy?: string; circleId?: string; endAt?: Date | string | null },
     viewerDid?: string | null,
+    now: Date = new Date(),
 ): Promise<HostFeedbackForEvent | null> => {
     if (!event?._id || !(await canReadHostFeedback(event, viewerDid))) return null;
     const docs = await HostFeedbacks.find(
@@ -159,10 +173,14 @@ export const getHostFeedbackForEvent = async (
     )
         .sort({ createdAt: -1 })
         .toArray();
+    const end = event.endAt ? new Date(event.endAt).getTime() : NaN;
+    const windowClosed = Number.isFinite(end) && now.getTime() >= end + REVIEW_WINDOW_DAYS * 24 * 60 * 60 * 1000;
+    if (docs.length < HOST_FEEDBACK_RELEASE_COUNT && !windowClosed) return { released: false };
     const tagCounts: Partial<Record<HostFeedbackTag, number>> = {};
     for (const doc of docs) for (const tag of doc.tags ?? []) tagCounts[tag] = (tagCounts[tag] ?? 0) + 1;
     const total = docs.reduce((sum, doc) => sum + (doc.rating ?? 0), 0);
     return {
+        released: true,
         count: docs.length,
         averageRating: docs.length ? Math.round((total / docs.length) * 10) / 10 : null,
         tagCounts,

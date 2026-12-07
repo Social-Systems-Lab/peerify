@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { Star } from "lucide-react";
 import { getHostFeedbackForEventAction } from "@/app/circles/[handle]/events/review-actions";
-import type { HostFeedbackForEvent } from "@/lib/data/host-feedback";
+import type { HostFeedbackForEvent, HostFeedbackSummary } from "@/lib/data/host-feedback";
 import { HOST_FEEDBACK_TAG_LABELS } from "@/lib/reviews/host-feedback-labels";
 import type { HostFeedbackTag } from "@/models/models";
 
@@ -11,7 +11,22 @@ import type { HostFeedbackTag } from "@/models/models";
 // page. The action returns it only to the event's guest-list managers; for everyone else this renders
 // nothing.
 
+// Kept here (not imported from lib/data/host-feedback, which is server-only); the test checks they match.
+export const NOT_RELEASED_TEXT = "Feedback appears after 3 guests have responded or when the review window closes.";
+
 export function GuestFeedbackView({ feedback }: { feedback: HostFeedbackForEvent }) {
+    if (!feedback.released) {
+        return (
+            <div className="rounded-lg border bg-white/70 p-5 shadow-sm" data-testid="guest-feedback">
+                <div className="text-sm font-medium text-muted-foreground">Guest feedback</div>
+                <p className="mb-0 mt-1 text-sm text-muted-foreground">{NOT_RELEASED_TEXT}</p>
+            </div>
+        );
+    }
+    return <ReleasedFeedback feedback={feedback} />;
+}
+
+function ReleasedFeedback({ feedback }: { feedback: HostFeedbackSummary }) {
     const tagEntries = Object.entries(feedback.tagCounts) as [HostFeedbackTag, number][];
     return (
         <div className="rounded-lg border bg-white/70 p-5 shadow-sm" data-testid="guest-feedback">

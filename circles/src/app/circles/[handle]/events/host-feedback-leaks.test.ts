@@ -34,7 +34,8 @@ const { getReviewsForCircle } = await import("@/lib/data/review");
 const { listNotificationsForUser } = await import("@/lib/data/notifications");
 const { getCircleByHandle } = await import("@/lib/data/circle");
 const { getPublicCircleForViewer } = await import("@/lib/data/public-circle-for-viewer");
-const { GuestFeedbackView } = await import("@/components/modules/events/guest-feedback-panel");
+const { GuestFeedbackView, NOT_RELEASED_TEXT } = await import("@/components/modules/events/guest-feedback-panel");
+const { HOST_FEEDBACK_NOT_RELEASED_TEXT } = await import("@/lib/data/host-feedback");
 
 const HOST_ID = "64f5000000000000000000a1"; // the host: an artist hosting its own show
 const ARTIST_ID = "64f5000000000000000000a2"; // another artist on the bill
@@ -54,6 +55,7 @@ const NOTE = "CANARY_HOST_NOTE";
 const COMMENT = "CANARY_EVENING_COMMENT";
 
 const HOUR = 60 * 60 * 1000;
+const DAY = 24 * HOUR;
 const user = (did: string, extra: Record<string, unknown> = {}) => ({
     _id: new ObjectId(),
     did,
@@ -145,6 +147,36 @@ beforeEach(async () => {
 });
 
 const readFeedback = () => getHostFeedbackForEventAction("host", EVENT_ID);
+// More guests' feedback, straight into the store (4 stars, no tags or texts).
+const addFeedback = (count: number) => {
+    for (let i = 0; i < count; i++) {
+        fakeDb.col("HostFeedbacks").docs.push({
+            _id: new ObjectId(),
+            eventId: EVENT_ID,
+            hostCircleId: HOST_ID,
+            authorDid: `did:test:more-${i}`,
+            rating: 4,
+            tags: [],
+            createdAt: new Date(),
+            updatedAt: new Date(),
+        });
+    }
+};
+// The 30-day window has closed: the show ended 31 days ago.
+const closeWindow = () => {
+    const event = {
+        ...eventDoc(),
+        startAt: new Date(Date.now() - 31 * DAY - HOUR),
+        endAt: new Date(Date.now() - 31 * DAY),
+    };
+    Object.assign(fakeDb.col("Events").docs[0] as object, { startAt: event.startAt, endAt: event.endAt });
+    fakeDb.setAggregateResult("Events", [{ ...event, _id: EVENT_ID }]);
+};
+const released = async () => {
+    const feedback = await readFeedback();
+    if (!feedback?.released) throw new Error("not released");
+    return feedback;
+};
 
 // Everything a viewer can read about the event, its artists and their notifications.
 const everySurface = async () => {
@@ -178,14 +210,16 @@ describe("who reads host feedback", () => {
         ["the event's creator", CREATOR],
         ["an admin of the host circle (See and manage guests)", HOST_ADMIN],
     ] as const) {
-        test(`${who}: the rating, tags, note and comment, without the author`, async () => {
+        test(`${who}: once released, the ratings, tags, note and comment, without the authors`, async () => {
+            addFeedback(2);
             sessionDid = did;
-            const feedback = await readFeedback();
-            expect(feedback?.count).toBe(1);
-            expect(feedback?.averageRating).toBe(2);
-            expect(feedback?.tagCounts).toEqual({ good_sound: 1, easy_to_find: 1 });
-            expect(feedback?.entries[0].note).toBe(NOTE);
-            expect(feedback?.entries[0].eveningComment).toBe(COMMENT);
+            const feedback = await released();
+            expect(feedback.count).toBe(3);
+            expect(feedback.averageRating).toBe(3.3);
+            expect(feedback.tagCounts).toEqual({ good_sound: 1, easy_to_find: 1 });
+            const entry = feedback.entries.find((e) => e.note === NOTE);
+            expect(entry?.eveningComment).toBe(COMMENT);
+            expect(entry?.rating).toBe(2);
             expect(JSON.stringify(feedback)).not.toContain(GUEST);
         });
     }
@@ -276,19 +310,61 @@ describe("writing it", () => {
     });
 });
 
-describe("the organisers' panel", () => {
-    test("shows the average, tag counts and each entry, with no names", async () => {
+describe("release rule", () => {
+    test("before 3 guests have responded and while the window is open: nothing but 'not yet'", async () => {
         sessionDid = CREATOR;
-        const feedback = (await readFeedback())!;
+        expect(await readFeedback()).toEqual({ released: false });
+        addFeedback(1);
+        expect(await readFeedback()).toEqual({ released: false });
+        const html = renderToStaticMarkup(
+            React.createElement(GuestFeedbackView, { feedback: (await readFeedback())! }),
+        );
+        expect(html).toContain(HOST_FEEDBACK_NOT_RELEASED_TEXT);
+        expect(html).not.toContain(NOTE);
+    });
+
+    test("the panel's text matches the server's", () => {
+        expect(NOT_RELEASED_TEXT).toBe(HOST_FEEDBACK_NOT_RELEASED_TEXT);
+    });
+
+    test("released at 3 responses", async () => {
+        addFeedback(2);
+        sessionDid = CREATOR;
+        expect((await released()).count).toBe(3);
+    });
+
+    test("released when the review window has closed, whatever the count", async () => {
+        closeWindow();
+        sessionDid = HOST_ADMIN;
+        const feedback = await released();
+        expect(feedback.count).toBe(1);
+        expect(feedback.entries[0].note).toBe(NOTE);
+    });
+
+    test("release changes nothing for those who can't read it", async () => {
+        addFeedback(2);
+        closeWindow();
+        for (const did of [undefined, GUEST, ARTIST_ADMIN, DELEGATED_ADMIN, SUPERADMIN]) {
+            sessionDid = did;
+            expect(await readFeedback()).toBeNull();
+        }
+    });
+});
+
+describe("the organisers' panel", () => {
+    test("once released: the average, tag counts and each entry, with no names", async () => {
+        addFeedback(2);
+        sessionDid = CREATOR;
+        const feedback = await released();
         const html = renderToStaticMarkup(React.createElement(GuestFeedbackView, { feedback }));
         expect(html).toContain("Guest feedback");
-        expect(html).toContain("2.0");
-        expect(html).toContain("from 1 guest");
+        expect(html).toContain("3.3");
+        expect(html).toContain("from 3 guests");
         expect(html).toContain("Good sound · 1");
         expect(html).toContain("Easy to find · 1");
         expect(html).toContain(NOTE);
         expect(html).toContain(COMMENT);
-        expect(html).not.toContain('guest"');
         expect(html).not.toContain(GUEST);
+        expect(html).not.toContain(HOST_FEEDBACK_NOT_RELEASED_TEXT);
     });
 });
