@@ -37,9 +37,9 @@ For the detailed engineering changelog, see `SESSION_LOG.md` (this doc is the ov
 - **Prod now (2026-11-02):** `0c637397` (= staging `8ab88b39`), deployed by Tim. Pre-release backup on `peerify-prod`: `/home/tim/backups/mongo-prod-20261102T151723Z` (rollback point `03249c6d`; **delete by 2026-12-02**).
 - **Post-cutover follow-ups (plan adjusted 2026-11-02).** The cutover runbook itself is on Tim's side. Since 2026-11-02 the old box is unreachable to Tim too: SSH hangs after connecting, and its nginx doesn't answer. Tim has asked the hosting provider.
   - **48-hour step, from Tue 2026-11-03 09:54 CET.** It's split in two:
-    - **Goes ahead:** remove `cutover-realip.conf` on Cleura prod and on Cleura staging. It doesn't depend on the old box.
+    - **Done (Tim, 2026-12-07, about 07:23 SAST):** `cutover-realip.conf` removed on Cleura prod and Cleura staging (moved to `~/cutover-realip.conf.removed-20261207` on each box, `nginx -t` passed, reloaded). Prod's `nginx -T` shows X-Real-IP set in both `proxy_pass` blocks. See the 2026-12-07 SESSION_LOG entry.
     - **Waits for the old box:** its "has moved" page and nginx switch.
-    - Caveat: if the old box comes back still forwarding, every forwarded visitor reaches Cleura from one IP once the real-IP config is gone, and they'd share the per-IP limits. So do the "has moved" switch first thing when it's reachable.
+    - Caveat: the real-IP config is gone, so if the old box comes back still forwarding, every forwarded visitor reaches Cleura from one IP and they share the per-IP limits. So do the "has moved" switch first thing when it's reachable.
   - **7-day items on the old box (Sun 2026-11-08):** wait for the old box to be reachable. This includes the end of the 7 days the old data stays untouched. The data simply stays there longer.
   - **Not tied to the box:** remove the old box's SSH key from the `akrobatim` GitHub account (GitHub settings).
 - **Runtime:** bare-Node via PM2, NOT Docker (the repo Dockerfile exists but isn't used to deploy). On each Cleura server the app runs from `/srv/peerify/app/circles` as the `peerify` user, with its env in `/srv/peerify/env/app.env` (secret, never read). PM2 `peerify` :3000 on prod, `peerify-staging` :3001 on staging.
