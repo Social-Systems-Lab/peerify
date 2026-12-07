@@ -8,8 +8,7 @@ Live at: https://peerify.one  ·  Staging: https://staging.peerify.one
 - Claude works in `~/work/peerify` on `peerify-staging`, branch `staging`, and pushes to `staging` only. See `CLAUDE.md` for the rules (no edits under `/srv/peerify`, no secrets, no database commands without asking).
 - The old Hetzner box (`peerify-old`) is unreachable and being retired. Entries before 2026-11-02 describe it: `~/apps/...` paths, prod and staging on one box, files in its `~/cc-reports`.
 - Build tool: bun. Runtime: Next.js standalone via PM2 (not Docker). Deploy: `deploy-staging.sh` / `scripts/deploy-peerify.sh` (paths picked by hostname).
-- **Prod = `main` = `11562636` (Tim released it on 2026-12-06, deployed at 08:17 SAST (06:17 UTC), after a pre-release backup that came back OK).** It adds the F25 artist-spot wording; see the 2026-12-06 entry. Before that: prod = `12e951c3` (released 2026-12-05, live about 16:44 UTC). It adds admin Create account, passwords and log out everywhere (F13), artist map spots, the F1–F24 staging findings and the F28 privacy fix; see the 2026-12-05 entry. Before that: prod = `c887bc56` (crew polish and the moderator edit fix). Before that: prod = `4eda9667` (released 2026-11-25). It added the Create → Event loop fix `0d08492c` and the 2026-11-24 (cont. 4) follow-ups (`60e829bf`..`98c36461`); see the 2026-11-25 (cont.) entry. Before that: prod = `6bc5d22f` (2026-11-24), the personal-profile privacy work; see the 2026-11-24 (cont. 3) entry. Earlier: prod = `fff1ad84` (privacy stopgap, steps b and c), and before that `c94a40de` (2026-11-22, the draft leak fixes L1–L7). Earlier still: prod = staging = `cbd8c7c1` before the event guest work (Tim, 2026-11-20). Before that: prod = `main` = `ac61f445` (released 2026-11-17; Tim confirmed prod, and `/api/version` reported `ac61f445` on both). `staging` contains `main`, so releases are fast-forwards. Only Tim can push `main` (from his Mac). See the "Release" entry of 2026-11-02 for how it works.
-- **Staging ahead of prod (2026-12-07): `0554114e`, ready for release.** UI items 1–3 (`f18c5ea1` legacy Offers and needs hidden, `e127893a` artist links, `fe0c31af` public contact email) and the follow-ups `fc962efc` (website button) and `0554114e` (contact email note) passed Tim's staging checks: item 1 on 2026-12-06, items 2 and 3 and the follow-ups on 2026-12-07. See the 2026-12-07 entry.
+- **Prod = `main` = `323f235e` (Tim released it on 2026-12-07, deployed at 09:19 SAST (07:19 UTC), after a pre-release backup that came back OK; all deploy checks passed).** It adds UI items 1–3 (legacy Offers and needs hidden, artist links, public contact email) and the two follow-ups (website button, contact email note); see the 2026-12-07 (cont.) entry. Before that: prod = `11562636` (released 2026-12-06, deployed at 08:17 SAST (06:17 UTC)). It adds the F25 artist-spot wording; see the 2026-12-06 entry. Before that: prod = `12e951c3` (released 2026-12-05, live about 16:44 UTC). It adds admin Create account, passwords and log out everywhere (F13), artist map spots, the F1–F24 staging findings and the F28 privacy fix; see the 2026-12-05 entry. Before that: prod = `c887bc56` (crew polish and the moderator edit fix). Before that: prod = `4eda9667` (released 2026-11-25). It added the Create → Event loop fix `0d08492c` and the 2026-11-24 (cont. 4) follow-ups (`60e829bf`..`98c36461`); see the 2026-11-25 (cont.) entry. Before that: prod = `6bc5d22f` (2026-11-24), the personal-profile privacy work; see the 2026-11-24 (cont. 3) entry. Earlier: prod = `fff1ad84` (privacy stopgap, steps b and c), and before that `c94a40de` (2026-11-22, the draft leak fixes L1–L7). Earlier still: prod = staging = `cbd8c7c1` before the event guest work (Tim, 2026-11-20). Before that: prod = `main` = `ac61f445` (released 2026-11-17; Tim confirmed prod, and `/api/version` reported `ac61f445` on both). `staging` contains `main`, so releases are fast-forwards. Only Tim can push `main` (from his Mac). See the "Release" entry of 2026-11-02 for how it works.
 - **PRIORITY NOW: Crew rework for the first real event**, a home show (house concert) about 3 weeks after 2026-11-14 (exact date not recorded here). Decisions A–D given 2026-11-14. **Live on prod since 2026-11-15 (`30f3fcd8`):** R1 (items 1, 2, 3, 5, 9), the identity fixes (event author, venue parent, venue contact off), the login `redirectTo` fix, the personal profile Circles list owner-only, and ZAR for events. **Also live since `60108f48`:** the crew UI polish (6 items, `29fcd32f`..`e36894f6`). **Also live since `ac61f445` (2026-11-17):** one Share button (`fix/share-simple`) and the task fixes (`fix/task-actions-circle-check`). See the 2026-11-15 entries.
 - **Backlog items 1–3 (Crew and task notices, P1 for 6 Dec; 2026-11-25 (cont. 2)):** item 1 (pending applications on the Crew Dashboard) was already live since `10214a46`; Tim browser-checked it on staging and it passes. Items 2 (visible Leave Crew) and 3 (Approve and Accept in task notices, "action needed" state, confirm reminder) are built on `staging` (`ce1cf5e8`..`79c4f490`); **staging `c79cf1df` passed Tim's browser checks**, not on prod yet. **Crew polish (2026-11-25 (cont. 3)):** "action needed" on every decision notice, and organisers' tasks and shifts start open: built on `staging` (`84ef658a`..`38c80504`); **staging `83038a8d` passed Tim's browser checks except a moderator editing their own task, fixed in `514d0053` (2026-11-28), NOT deployed; 3 browser checks pending** (`mod-edit-fix.tar.gz`).
 - **FUTURE (own session, after the Crew work; no design yet): "Secret Soirées"** — private events where the host's identity stays hidden until a ticket is sold, with messaging that doesn't reveal identity. The same need applies to offers. A larger task. It also covers "Created by" on shifts and tasks and the notifications that name the actor (accepted until then, 2026-11-15), and **venue contact threads that show the admins as the venue** (option 2; venues can't be messaged until then). **Plan past contributions and the three-level visibility (Public / Contacts / Organisers only) in the same session** (it also covers a personal profile's Circles list, owner-only since `e4973b87`: default only me, options Contacts or Public) (design direction in the 2026-11-15 (cont.) entry).
@@ -83,6 +82,38 @@ Live at: https://peerify.one  ·  Staging: https://staging.peerify.one
   - The followers/Team card staging checks were run by Tim on 2026-11-07, before the prod release. All passed.
   - **Venue contacts in notifications:** prod count 0 (2026-11-06 07:26Z).
   - **Reports:** `20261107-1225-r3-medium` and `-final`, `20261107-1548-followers-count-only` and `-final`. See the two 2026-11-07 entries.
+
+---
+
+## 2026-12-07 (cont.) — Release: prod = `323f235e`; UI items 1–3 and the two follow-ups closed on prod
+
+**Release (Tim, 2026-12-07):**
+- **Push:** Tim pushed `main` from his Mac, fast-forwarding it from `11562636` to `323f235e` (9 commits).
+- **Deploy:** prod at **09:19 SAST (07:19 UTC)**, after a pre-release backup that came back OK. All deploy checks passed.
+- `origin/main` = `origin/staging` = `323f235e`.
+
+**Now live on prod, closed:**
+- **Item 1, `f18c5ea1`:** the legacy Offers and needs are hidden for artists and circles. That covers Settings, profile pages, the preview, search and public data. Stored data is untouched.
+- **Item 2, `e127893a`:** Facebook and Instagram are in "Music and social links". Every link must be https and match its own service's domains. A failing link is refused on save, and the profile shows only links that pass.
+- **Item 3, `fe0c31af`:** an optional public contact email for artist profiles. It's revealed only by the "Email" button on a published artist profile, through `revealArtistContactEmailAction`.
+  - The address is never sent in the page or anywhere else.
+  - The action allows 20 free reveals per X-Real-IP, then the failed-login delay.
+  - Without X-Real-IP it refuses.
+- **Follow-up `fc962efc`:** the website is a host-name button with a globe icon under "Contact", next to Email.
+- **Follow-up `0554114e`:** the new "Public contact email" note.
+- **Log commits:** `07e57989`, `fb96f34a` (the 2026-12-06 release entry), `eeb712be` (the 2026-12-07 entry) and `323f235e` (its corrections, and PEERIFY_CONTEXT marking `cutover-realip.conf` as removed).
+- **Staging checks:** item 1 passed on 2026-12-06; items 2 and 3 and the follow-ups passed on 2026-12-07. See the 2026-12-07 entry for details, tests and decisions.
+
+**Still open (unchanged):**
+- F25 for personal profiles (remove the checkbox);
+- F26 and F27;
+- the `"exactConfirmedAt": null` key;
+- the unique email index;
+- the stale usage lines;
+- the 2026-12-06 backlog (the tsc error, the Prettier flags, the vector index text);
+- the old box's "has moved" switch, its 7-day items and its GitHub key.
+
+**State:** no deploy by Claude, no database commands.
 
 ---
 
