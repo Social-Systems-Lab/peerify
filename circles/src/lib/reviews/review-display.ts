@@ -4,10 +4,11 @@
 // - Badge: "Verified attendee" for a guest, "Crew" for crew, "Member review" for a member review.
 // - A venue is named only when the event shows it publicly (venueDisclosure "public" and a
 //   venueCircleId, the public event metadata's own rule). Otherwise "Home show" (venue type tag
-//   "home") or "Private venue", with a city. When the event's location is public (locationDisclosure
-//   "public", the default when unset, as for the public event pages), the city comes from its
-//   address; never the street. Otherwise (approximate, hidden until acceptance, to be disclosed) only
-//   the public area label or the public map city is used (Tim, 2026-12-07).
+//   "home") or "Private venue", with the city the public event page itself shows, never the street
+//   (Tim, 2026-12-07):
+//   - location "public" (the default when unset): the address's city;
+//   - "approximate": the public map pin's city if there is one, else the address's city;
+//   - hidden until acceptance, or to be disclosed: only the public area label or the public map city.
 
 import type { ReviewAuthorRole } from "@/models/models";
 
@@ -66,11 +67,15 @@ export const reviewEventLine = (event: ReviewedEvent, publicVenueName?: string |
 
     const peerify = event.metadata?.peerify;
     const place = event.tags?.venueType === "home" ? "Home show" : "Private venue";
-    const locationIsPublic = (peerify?.locationDisclosure ?? "public") === "public";
+    const disclosure = peerify?.locationDisclosure ?? "public";
+    const addressCity = event.location?.city?.trim() || null;
+    const mapCity = peerify?.publicMapLocation?.city?.trim() || null;
+    const label = peerify?.publicLocationLabel?.trim() || null;
     const city =
-        (locationIsPublic ? event.location?.city?.trim() : null) ||
-        peerify?.publicLocationLabel?.trim() ||
-        peerify?.publicMapLocation?.city?.trim() ||
-        null;
+        disclosure === "public"
+            ? addressCity || label || mapCity
+            : disclosure === "approximate"
+              ? mapCity || addressCity || label
+              : label || mapCity;
     return [place, city, when].filter(Boolean).join(" · ");
 };

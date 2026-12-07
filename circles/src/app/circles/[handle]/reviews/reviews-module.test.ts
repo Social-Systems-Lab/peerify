@@ -241,7 +241,7 @@ describe("the public shape of a review", () => {
         expect(JSON.stringify(shaped)).not.toContain("SECRET");
     });
 
-    test("a public location: the city from its address, never the street", () => {
+    test("a public or approximate location: the city the event page shows, never the street", () => {
         const when = { startAt: new Date("2026-12-05T18:00:00Z") };
         const location = { city: "Stellenbosch", street: "1 Secret Street" } as any;
         // locationDisclosure unset counts as public, as on the public event pages.
@@ -251,8 +251,23 @@ describe("the public shape of a review", () => {
         expect(reviewEventLine({ ...when, location, metadata: { peerify: { locationDisclosure: "public" } } })).toBe(
             "Private venue · Stellenbosch · Dec 2026",
         );
-        // Approximate, hidden or to be disclosed: never the address's city; the area label instead.
-        for (const locationDisclosure of ["approximate", "secret_after_acceptance", "to_be_disclosed"]) {
+        // Approximate: the city the event page shows: the address's, or the public map pin's if set.
+        expect(
+            reviewEventLine({
+                ...when,
+                location,
+                metadata: { peerify: { locationDisclosure: "approximate", publicLocationLabel: "Western Cape" } },
+            }),
+        ).toBe("Private venue · Stellenbosch · Dec 2026");
+        expect(
+            reviewEventLine({
+                ...when,
+                location,
+                metadata: { peerify: { locationDisclosure: "approximate", publicMapLocation: { city: "Paarl" } } },
+            }),
+        ).toBe("Private venue · Paarl · Dec 2026");
+        // Hidden or to be disclosed: never the address's city; the area label instead.
+        for (const locationDisclosure of ["secret_after_acceptance", "to_be_disclosed"]) {
             const line = reviewEventLine({
                 ...when,
                 location,

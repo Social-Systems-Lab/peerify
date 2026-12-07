@@ -259,14 +259,16 @@ describe("anonymity and private venues", () => {
         });
     }
 
-    test("a show whose location is public: its city, never its street", async () => {
-        const event = fakeDb.col("Events").docs.find((e: any) => String(e._id) === HOME_EVENT) as any;
-        event.metadata.peerify.locationDisclosure = "public";
-        const out = await tabOutput();
-        expect(out).toContain(`Home show · ${CANARY.ownCity} · Dec 2026`);
-        expect(out).not.toContain(CANARY.street);
-        expect(out).not.toContain(CANARY.privateVenue);
-    });
+    for (const disclosure of ["public", "approximate"]) {
+        test(`a show whose location is ${disclosure}: its city, never its street`, async () => {
+            const event = fakeDb.col("Events").docs.find((e: any) => String(e._id) === HOME_EVENT) as any;
+            event.metadata.peerify.locationDisclosure = disclosure;
+            const out = await tabOutput();
+            expect(out).toContain(`Home show · ${CANARY.ownCity} · Dec 2026`);
+            expect(out).not.toContain(CANARY.street);
+            expect(out).not.toContain(CANARY.privateVenue);
+        });
+    }
 
     test("a named review shows its author and a public venue by name", async () => {
         const out = await tabOutput();
