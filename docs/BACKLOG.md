@@ -1,6 +1,6 @@
 # Peerify backlog
 
-_Last updated: 22 November 2026_
+_Last updated: 7 December 2026_
 
 Each item can become one GitHub issue: the heading is the issue title, and the rest is the issue body. Sizes are rough guesses (S = under a day, M = 1–3 days, L = more than 3 days). Priorities are suggestions: **P1** means before or around the 6 Dec home show, **P2** means soon after, **P3** means later.
 
@@ -134,11 +134,17 @@ Each item can become one GitHub issue: the heading is the issue title, and the r
 - **Proposal:** Hosts choose one or more genres for an event, from the same list as artist profiles. The map and Discover filter events by genre.
 - **Done when:** Events can be tagged and filtered by genre.
 
-### 21. Event reviews
-- **Area:** Events, Trust · **Type:** Feature · **Priority:** P3 · **Size:** L
-- **Background:** The plan is that "everyone reviews everyone" after a home show: guests, hosts and artists.
-- **Proposal:** After the event, attendees, the host and the artist can review each other. Reviews feed the reputation and trust layer. Rules are needed on who may review whom, editing and removing reviews, and moderation.
-- **Done when:** To be defined with the trust and reputation design.
+### 21. Reviews (event reviews, member reviews, host feedback)
+- **Area:** Events, Trust · **Type:** Feature · **Priority:** P2 · **Size:** L
+- **Attendance:** organisers tick who attended on the guest list. Confirmed guests count as attended unless unticked; ticking a "going" guest confirms them (no capacity cap once the event has started).
+- **Event reviews:** written by attended guests and by crew with a shift on the event (label "Crew"). One form: written text per artist on the bill (no ratings anywhere), visibility Private / Public anonymous (shown as "Verified guest") / Public with name. Badge "Verified attendee". Private venues are never named ("Home show · Cape Town · Dec 2026"). The window opens at the event's end and closes after 30 days; reviews are editable until then. No reviews of artists you admin or moderate (crew can't review their own crew's artist).
+- **Host feedback:** optional step after the review: 1–5 stars, fixed "what stood out" tags (Welcoming host, Great atmosphere, Good sound, Comfortable space, Easy to find, Matched the description), a private note and a private comment on the evening. Own collection; only the event's guest-list managers can read it (not platform admins).
+- **Member reviews (no event):** need a verified profile and at least one proof-of-humanity vouch from a verified account (only verified accounts can vouch). One per member per artist, editable, not on circles you admin or moderate. Label "Member review". Hidden (not deleted) while the author doesn't meet these rules.
+- **Reviews module:** public to view, including logged out. Switched on once by the first public review; if the artist switches it off it stays off. Reviews tab with all public reviews, one public artist reply per review, "Reviews highlights" card below Team (featured reviews, else the latest).
+- **Prompt:** "Review this show" notification 24–48 h after the event ends (cron, UTC). Organisers of shows with no confirmed guests are asked to tick who came.
+- **Reporting (first version):** report button on reviews, a generic reports collection and a superadmin queue. An artist's flag hides the review at once until a superadmin removes or restores it; the reviewer is told either way; a private count of restored flags per artist. See item 69 for the next step.
+- **Not in this round:** guests reviewing each other, public venue ratings, account pausing, reviews of repeating events.
+- **Done when:** all of the above works on staging and the reviews and host-feedback leak tests pass.
 
 ### 22. Events backlog (to scope)
 - **Area:** Events · **Type:** Feature · **Priority:** P3 · **Size:** M–L in total
@@ -361,6 +367,12 @@ Each item can become one GitHub issue: the heading is the issue title, and the r
   - An SVG version of the logo mark.
   - Branded email templates.
   - Landing page stats wired to real database counts, if still hardcoded.
+
+### 69. Reporting and account pausing
+- **Area:** Trust, Moderation · **Type:** Feature · **Priority:** P3 · **Size:** L
+- **Background:** Item 21 ships a first reports collection and superadmin queue, for reviews only.
+- **Proposal:** Extend reporting to posts, comments, users and circles. Pause an account automatically after 3 independent flags from verified accounts, or 1 superadmin flag. Pausing hides the account's content; it doesn't delete anything. The owner unpauses by proving control of the account (for example a login link to the account's email).
+- **Done when:** To be defined: report reasons per content type, what counts as "independent", what a paused account can still do, and how a superadmin overrides a pause.
 
 ---
 
