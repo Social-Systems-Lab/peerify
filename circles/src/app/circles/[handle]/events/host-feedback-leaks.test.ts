@@ -333,6 +333,32 @@ describe("release rule", () => {
         expect((await released()).count).toBe(3);
     });
 
+    test("entries are sorted by stars, highest first, never by time, and carry no timestamps", async () => {
+        // The guest's 2-star entry is the newest; the store and time order are both 2, 5, 3.
+        for (const [i, rating] of [5, 3].entries()) {
+            fakeDb.col("HostFeedbacks").docs.push({
+                _id: new ObjectId(),
+                eventId: EVENT_ID,
+                hostCircleId: HOST_ID,
+                authorDid: `did:test:sorted-${i}`,
+                rating,
+                tags: [],
+                createdAt: new Date(Date.now() - (i + 1) * DAY),
+                updatedAt: new Date(Date.now() - (i + 1) * DAY),
+            });
+        }
+        sessionDid = CREATOR;
+        const feedback = await released();
+        expect(feedback.entries.map((e) => e.rating)).toEqual([5, 3, 2]);
+        for (const entry of feedback.entries) {
+            expect(Object.keys(entry).sort()).toEqual(
+                ["eveningComment", "note", "rating", "tags"].filter((key) => key in entry),
+            );
+        }
+        const json = JSON.stringify(feedback);
+        for (const key of ["createdAt", "updatedAt", "_id"]) expect(json).not.toContain(key);
+    });
+
     test("released when the review window has closed, whatever the count", async () => {
         closeWindow();
         sessionDid = HOST_ADMIN;

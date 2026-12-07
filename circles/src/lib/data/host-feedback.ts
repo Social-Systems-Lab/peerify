@@ -15,7 +15,7 @@ import { isAuthorized } from "@/lib/auth/auth";
 import { features } from "./constants";
 import { getEventAttendance } from "./event-reviews";
 import { REVIEW_WINDOW_DAYS } from "@/lib/reviews/review-display";
-import { hostFeedbackTagSchema, type HostFeedbackTag } from "@/models/models";
+import { HOST_FEEDBACK_TAGS, hostFeedbackTagSchema, type HostFeedbackTag } from "@/models/models";
 
 // Release rule (Tim, 2026-12-07): the organisers see the feedback (average, tag counts and entries)
 // only once HOST_FEEDBACK_RELEASE_COUNT guests have responded or the review window has closed,
@@ -141,7 +141,6 @@ export type HostFeedbackEntry = {
     tags: HostFeedbackTag[];
     note?: string;
     eveningComment?: string;
-    createdAt: Date;
 };
 
 export type HostFeedbackForEvent =
@@ -159,7 +158,7 @@ export type HostFeedbackSummary = {
 
 /**
  * The one reader of host feedback. Null unless the viewer may read it (canReadHostFeedback). Entries
- * come without their authors.
+ * come without their authors or any timestamp, sorted by stars (compareEntries).
  */
 export const getHostFeedbackForEvent = async (
     event: { _id?: unknown; createdBy?: string; circleId?: string; endAt?: Date | string | null },
@@ -169,27 +168,40 @@ export const getHostFeedbackForEvent = async (
     if (!event?._id || !(await canReadHostFeedback(event, viewerDid))) return null;
     const docs = await HostFeedbacks.find(
         { eventId: String(event._id) },
-        { projection: { rating: 1, tags: 1, note: 1, eveningComment: 1, createdAt: 1 } },
-    )
-        .sort({ createdAt: -1 })
-        .toArray();
+        { projection: { rating: 1, tags: 1, note: 1, eveningComment: 1 } },
+    ).toArray();
     const end = event.endAt ? new Date(event.endAt).getTime() : NaN;
     const windowClosed = Number.isFinite(end) && now.getTime() >= end + REVIEW_WINDOW_DAYS * 24 * 60 * 60 * 1000;
     if (docs.length < HOST_FEEDBACK_RELEASE_COUNT && !windowClosed) return { released: false };
+    // Tag counts in the fixed tag order, not the order the feedback came in.
     const tagCounts: Partial<Record<HostFeedbackTag, number>> = {};
-    for (const doc of docs) for (const tag of doc.tags ?? []) tagCounts[tag] = (tagCounts[tag] ?? 0) + 1;
+    for (const tag of HOST_FEEDBACK_TAGS) {
+        const count = docs.filter((doc) => (doc.tags ?? []).includes(tag)).length;
+        if (count) tagCounts[tag] = count;
+    }
     const total = docs.reduce((sum, doc) => sum + (doc.rating ?? 0), 0);
+    const entries: HostFeedbackEntry[] = docs.map((doc) => ({
+        rating: doc.rating,
+        tags: HOST_FEEDBACK_TAGS.filter((tag) => (doc.tags ?? []).includes(tag)),
+        ...(doc.note ? { note: doc.note } : {}),
+        ...(doc.eveningComment ? { eveningComment: doc.eveningComment } : {}),
+    }));
+    entries.sort(compareEntries);
     return {
         released: true,
         count: docs.length,
         averageRating: docs.length ? Math.round((total / docs.length) * 10) / 10 : null,
         tagCounts,
-        entries: docs.map((doc) => ({
-            rating: doc.rating,
-            tags: doc.tags ?? [],
-            ...(doc.note ? { note: doc.note } : {}),
-            ...(doc.eveningComment ? { eveningComment: doc.eveningComment } : {}),
-            createdAt: doc.createdAt,
-        })),
+        entries,
     };
 };
+
+// Entries order (Tim, 2026-12-07): by stars, highest first, never by time, so the order can't hint at
+// who wrote what. Ties go by content (more tags first, then the texts alphabetically), which says
+// nothing about when or by whom an entry was written. No timestamps leave the server.
+const compareEntries = (a: HostFeedbackEntry, b: HostFeedbackEntry): number =>
+    b.rating - a.rating ||
+    b.tags.length - a.tags.length ||
+    (a.eveningComment ?? "").localeCompare(b.eveningComment ?? "") ||
+    (a.note ?? "").localeCompare(b.note ?? "") ||
+    a.tags.join().localeCompare(b.tags.join());
