@@ -14,7 +14,7 @@ import { PEERIFY_ARTIST_IDENTITY_TYPES } from "@/lib/peerify/artist-profile";
 export const PUBLIC_CONTACT_EMAIL_MAX_LENGTH = 254;
 
 export const PUBLIC_CONTACT_EMAIL_NOTE =
-    "Anyone, including people who aren't logged in, can see this address. Leave it empty if you don't want to share one. It's separate from the email you log in with.";
+    "Anyone, including people who aren't logged in, can see this address. It can be the same as the email you log in with, but a separate one (for bookings, say) keeps your login address private. Leave it empty if you don't want to share one.";
 
 // Free reveals per IP before the growing delay starts (Tim, 2026-12-06: 20, so a venue's Wi-Fi or a
 // mobile network's shared address isn't held up; login and password reset keep their own 5).

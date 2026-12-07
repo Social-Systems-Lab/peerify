@@ -206,6 +206,10 @@ describe("the Settings card", () => {
         const band = await stored(NONE_ID);
         const html = render(band);
         expect(html).toContain("Public contact email");
+        // The wording Tim approved on 2026-12-07, word for word.
+        expect(PUBLIC_CONTACT_EMAIL_NOTE).toBe(
+            "Anyone, including people who aren't logged in, can see this address. It can be the same as the email you log in with, but a separate one (for bookings, say) keeps your login address private. Leave it empty if you don't want to share one.",
+        );
         expect(html).toContain(PUBLIC_CONTACT_EMAIL_NOTE.replaceAll("'", "&#x27;"));
         expect(html).not.toContain(OWNER_LOGIN_EMAIL);
         expect(html).not.toContain(PUBLIC_CONTACT_EMAIL_ERROR);
