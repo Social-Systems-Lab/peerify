@@ -40,8 +40,7 @@ const primaryActionButtonClassName =
     "rounded-full border-transparent bg-[#1f6b45] text-white hover:bg-[#19573a] hover:text-white";
 const verificationBadgeClassName =
     "border-[#93ab83] bg-[#edf4e7] text-[#42553b] hover:border-[#809771] hover:bg-[#e5efdc] hover:text-[#384831]";
-const proofOfHumanityTooltipCopy =
-    "A member of the community has confirmed this account is operated by a real person.";
+const proofOfHumanityTooltipCopy = "A member of the community has confirmed this account is operated by a real person.";
 
 const getVerificationSelections = (level?: HumanityVerificationLevel | null) => ({
     confirmsRealPerson: Boolean(level),
@@ -272,25 +271,35 @@ export function ProofOfHumanityCard({ circle, summary }: ProofOfHumanityCardProp
                                     Add verification
                                 </Button>
                             )}
-                            {summary.canCurrentViewerVerify && viewerVerification && (
+                            {viewerVerification && (
                                 <>
-                                    <Button
-                                        variant="outline"
-                                        onClick={() => {
-                                            const selections = getVerificationSelections(viewerVerification.level);
-                                            setConfirmsRealPerson(selections.confirmsRealPerson);
-                                            setConfirmsMetInPerson(selections.confirmsMetInPerson);
-                                            setNote(viewerVerification.note ?? "");
-                                            setAcknowledgedPublic(false);
-                                            setIsDialogOpen(true);
-                                        }}
-                                    >
-                                        Update your verification
-                                    </Button>
+                                    {summary.canCurrentViewerVerify && (
+                                        <Button
+                                            variant="outline"
+                                            onClick={() => {
+                                                const selections = getVerificationSelections(viewerVerification.level);
+                                                setConfirmsRealPerson(selections.confirmsRealPerson);
+                                                setConfirmsMetInPerson(selections.confirmsMetInPerson);
+                                                setNote(viewerVerification.note ?? "");
+                                                setAcknowledgedPublic(false);
+                                                setIsDialogOpen(true);
+                                            }}
+                                        >
+                                            Update your verification
+                                        </Button>
+                                    )}
                                     <Button variant="ghost" onClick={handleRemove} disabled={isPending}>
                                         Remove your verification
                                     </Button>
                                 </>
+                            )}
+                            {summary.viewerNeedsVerificationToVouch && (
+                                <p className="text-sm text-muted-foreground" data-testid="vouch-needs-verification">
+                                    {viewerVerification
+                                        ? "Your confirmation doesn't count until your own profile is verified."
+                                        : "Only verified profiles can confirm someone."}{" "}
+                                    Add a profile picture and a short bio to your own profile to get verified.
+                                </p>
                             )}
                             {summary.isOwnProfile && !viewerVerification && (
                                 <p className="text-sm text-muted-foreground">You cannot verify your own profile.</p>
@@ -302,10 +311,13 @@ export function ProofOfHumanityCard({ circle, summary }: ProofOfHumanityCardProp
 
             <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
                 <DialogContent className="sm:max-w-[520px]">
-                        <DialogHeader>
-                        <DialogTitle>{viewerVerification ? "Update your verification" : "Verify this profile"}</DialogTitle>
+                    <DialogHeader>
+                        <DialogTitle>
+                            {viewerVerification ? "Update your verification" : "Verify this profile"}
+                        </DialogTitle>
                         <DialogDescription>
-                            Help keep Peerify human. Choose the level of public verification you want to give this profile.
+                            Help keep Peerify human. Choose the level of public verification you want to give this
+                            profile.
                         </DialogDescription>
                     </DialogHeader>
 

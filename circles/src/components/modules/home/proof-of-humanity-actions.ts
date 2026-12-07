@@ -2,8 +2,10 @@
 
 import { revalidatePath } from "next/cache";
 import { getAuthenticatedUserDid } from "@/lib/auth/auth";
+import { isVerifiedUser } from "@/lib/auth/verification";
 import { sendNotifications } from "@/lib/data/notifications";
 import {
+    VOUCHER_MUST_BE_VERIFIED,
     createOrUpdateHumanityVerification,
     revokeHumanityVerification,
 } from "@/lib/data/proof-of-humanity";
@@ -57,6 +59,12 @@ export async function saveProofOfHumanityVerificationAction({
             return { success: false, message: "Profile not found." };
         }
 
+        // Only verified accounts can vouch, superadmins included (reviews, step 2, 2026-12-07).
+        // Removing a vouch is always allowed.
+        if (!isVerifiedUser(verifier)) {
+            return { success: false, message: VOUCHER_MUST_BE_VERIFIED };
+        }
+
         const result = await createOrUpdateHumanityVerification({
             verifierDid,
             subjectDid,
@@ -99,7 +107,9 @@ export async function saveProofOfHumanityVerificationAction({
     }
 }
 
-export async function removeProofOfHumanityVerificationAction(subjectDid: string): Promise<ProofOfHumanityActionResult> {
+export async function removeProofOfHumanityVerificationAction(
+    subjectDid: string,
+): Promise<ProofOfHumanityActionResult> {
     try {
         const verifierDid = await getAuthenticatedUserDid();
         if (!verifierDid) {

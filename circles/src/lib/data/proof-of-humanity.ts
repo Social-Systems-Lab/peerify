@@ -1,6 +1,7 @@
 import { getCirclesByDids } from "@/lib/data/circle";
 import { HumanityVerification, HumanityVerificationDisplay, HumanityVerificationLevel } from "@/models/models";
-import { HumanityVerifications } from "./db";
+import { isVerifiedUser } from "@/lib/auth/verification";
+import { Circles, HumanityVerifications } from "./db";
 
 HumanityVerifications?.createIndex({ subjectDid: 1, revokedAt: 1, level: 1, createdAt: -1 });
 HumanityVerifications?.createIndex({ verifierDid: 1, subjectDid: 1, revokedAt: 1 });
@@ -9,6 +10,45 @@ const ACTIVE_VERIFICATION_QUERY = {
     $or: [{ revokedAt: null }, { revokedAt: { $exists: false } }],
 };
 
+// Only verified accounts can vouch (reviews, step 2, 2026-12-07). Existing vouches from accounts
+// that aren't verified are kept but don't count: the counts, the public list and anything that
+// relies on "vouched for" (review eligibility, later) only use vouchers who are verified *now*, so a
+// voucher who loses verification stops counting without any record changing.
+export const VOUCHER_MUST_BE_VERIFIED =
+    "Only verified profiles can confirm someone. Add a profile picture and a short bio to get verified.";
+
+const VERIFIED_USER_QUERY = { $or: [{ verificationStatus: "verified" }, { isVerified: true }] };
+
+// The subset of these DIDs that belong to a verified personal account right now.
+export async function getVerifiedUserDids(dids: string[]): Promise<Set<string>> {
+    const unique = Array.from(new Set(dids.filter(Boolean)));
+    if (!unique.length) return new Set();
+    const verified = await Circles.find({ did: { $in: unique }, circleType: "user", ...VERIFIED_USER_QUERY } as any, {
+        projection: { did: 1 },
+    }).toArray();
+    return new Set(verified.map((circle) => circle.did as string));
+}
+
+// Whether this account may vouch for others: a verified personal account.
+export async function canVouch(did?: string | null): Promise<boolean> {
+    if (!did) return false;
+    const user = await Circles.findOne(
+        { did, circleType: "user" },
+        { projection: { isVerified: 1, verificationStatus: 1 } },
+    );
+    return isVerifiedUser(user as any);
+}
+
+// Active vouches for this person whose voucher is verified now.
+export async function countVerifiedVouches(subjectDid: string): Promise<number> {
+    const active = (await HumanityVerifications.find(
+        { subjectDid, ...ACTIVE_VERIFICATION_QUERY },
+        { projection: { verifierDid: 1 } },
+    ).toArray()) as HumanityVerification[];
+    const verified = await getVerifiedUserDids(active.map((verification) => verification.verifierDid));
+    return active.filter((verification) => verified.has(verification.verifierDid)).length;
+}
+
 export type HumanityVerificationSummary = {
     realPersonCount: number;
     metInRealLifeCount: number;
@@ -16,6 +56,8 @@ export type HumanityVerificationSummary = {
     verifications: HumanityVerificationDisplay[];
     viewerVerification: HumanityVerificationDisplay | null;
     canCurrentViewerVerify: boolean;
+    // Logged in, not their own profile, but not verified: the card explains how to get verified.
+    viewerNeedsVerificationToVouch: boolean;
     isOwnProfile: boolean;
 };
 
@@ -28,12 +70,25 @@ export async function getHumanityVerificationSummary(
     subjectDid: string,
     viewerDid?: string | null,
 ): Promise<HumanityVerificationSummary> {
-    const activeVerifications = (await HumanityVerifications.find({
+    const allActive = (await HumanityVerifications.find({
         subjectDid,
         ...ACTIVE_VERIFICATION_QUERY,
     })
         .sort({ level: -1, createdAt: -1, _id: -1 })
         .toArray()) as HumanityVerification[];
+
+    const isOwnProfile = Boolean(viewerDid && viewerDid === subjectDid);
+    const [verifiedVoucherDids, viewerCanVouch] = await Promise.all([
+        getVerifiedUserDids(allActive.map((verification) => verification.verifierDid)),
+        viewerDid && !isOwnProfile ? canVouch(viewerDid) : Promise.resolve(false),
+    ]);
+    // The viewer's own vouch is kept even if they aren't verified, so they can still see and remove it.
+    const activeVerifications = allActive.filter(
+        (verification) =>
+            verifiedVoucherDids.has(verification.verifierDid) ||
+            (!!viewerDid && verification.verifierDid === viewerDid),
+    );
+    const counted = activeVerifications.filter((verification) => verifiedVoucherDids.has(verification.verifierDid));
 
     const verifierDidSet = Array.from(new Set(activeVerifications.map((verification) => verification.verifierDid)));
     // Identity only: this summary is rendered on the subject's public profile (layout + home page,
@@ -41,24 +96,28 @@ export async function getHumanityVerificationSummary(
     const verifiers = verifierDidSet.length ? await getCirclesByDids(verifierDidSet, { identityOnly: true }) : [];
     const verifierMap = new Map(verifiers.map((verifier) => [verifier.did, verifier]));
 
-    const verifications = activeVerifications.map((verification) => ({
-        ...withStringIds(verification),
-        verifier: verifierMap.get(verification.verifierDid) ?? null,
-    })).sort((a, b) => {
-        const levelOrder = (level: HumanityVerificationLevel) => (level === "met_in_real_life" ? 0 : 1);
-        return levelOrder(a.level) - levelOrder(b.level);
-    });
+    const verifications = activeVerifications
+        .map((verification) => ({
+            ...withStringIds(verification),
+            verifier: verifierMap.get(verification.verifierDid) ?? null,
+        }))
+        .sort((a, b) => {
+            const levelOrder = (level: HumanityVerificationLevel) => (level === "met_in_real_life" ? 0 : 1);
+            return levelOrder(a.level) - levelOrder(b.level);
+        });
 
     return {
-        realPersonCount: verifications.filter((verification) => verification.level === "real_person").length,
-        metInRealLifeCount: verifications.filter((verification) => verification.level === "met_in_real_life").length,
-        totalActiveCount: verifications.length,
-        verifications,
+        realPersonCount: counted.filter((verification) => verification.level === "real_person").length,
+        metInRealLifeCount: counted.filter((verification) => verification.level === "met_in_real_life").length,
+        totalActiveCount: counted.length,
+        // Public list: verified vouchers only (plus the viewer's own, shown separately by the card).
+        verifications: verifications.filter((verification) => verifiedVoucherDids.has(verification.verifierDid)),
         viewerVerification: viewerDid
-            ? verifications.find((verification) => verification.verifierDid === viewerDid) ?? null
+            ? (verifications.find((verification) => verification.verifierDid === viewerDid) ?? null)
             : null,
-        canCurrentViewerVerify: Boolean(viewerDid && viewerDid !== subjectDid),
-        isOwnProfile: Boolean(viewerDid && viewerDid === subjectDid),
+        canCurrentViewerVerify: viewerCanVouch,
+        viewerNeedsVerificationToVouch: Boolean(viewerDid && !isOwnProfile && !viewerCanVouch),
+        isOwnProfile,
     };
 }
 
@@ -106,10 +165,7 @@ export async function createOrUpdateHumanityVerification({
             update.$unset = { note: "" };
         }
 
-        await HumanityVerifications.updateOne(
-            { _id: existing._id as any },
-            update,
-        );
+        await HumanityVerifications.updateOne({ _id: existing._id as any }, update);
 
         const current = await getActiveHumanityVerification(verifierDid, subjectDid);
         const changeType =
@@ -129,7 +185,8 @@ export async function createOrUpdateHumanityVerification({
         verifierDid,
         subjectDid,
         level,
-        note: normalizedNote,
+        // Left out when empty: an explicit undefined would be stored as null.
+        ...(normalizedNote ? { note: normalizedNote } : {}),
         createdAt: now,
         updatedAt: now,
     };
