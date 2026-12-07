@@ -54,7 +54,7 @@ function ReleasedFeedback({ feedback }: { feedback: HostFeedbackSummary }) {
                             ))}
                         </div>
                     )}
-                    <ul className="mt-3 space-y-3">
+                    <ul className="mb-0 mt-3 list-none space-y-3 pl-0">
                         {feedback.entries.map((entry, index) => (
                             <li key={index} className="rounded-md border p-3 text-sm">
                                 <div className="flex items-center gap-1" aria-label={`${entry.rating} of 5 stars`}>
