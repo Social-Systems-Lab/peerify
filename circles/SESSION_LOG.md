@@ -3,12 +3,13 @@
 Live at: https://peerify.one  ·  Staging: https://staging.peerify.one
 (This log was migrated from the Kamooni/Circles repo during the 2026-06 split; entries before ~June 2026 describe Kamooni lineage and shared Circles work.)
 
-## Current Status (2026-12-06)
+## Current Status (2026-12-07)
 - Production: https://peerify.one, on the Cleura server `peerify-prod`. Staging: https://staging.peerify.one, on the Cleura server `peerify-staging`. On both, the app runs from `/srv/peerify/app/circles` as the `peerify` user, under PM2 (`peerify` :3000, `peerify-staging` :3001). Tim deploys.
 - Claude works in `~/work/peerify` on `peerify-staging`, branch `staging`, and pushes to `staging` only. See `CLAUDE.md` for the rules (no edits under `/srv/peerify`, no secrets, no database commands without asking).
 - The old Hetzner box (`peerify-old`) is unreachable and being retired. Entries before 2026-11-02 describe it: `~/apps/...` paths, prod and staging on one box, files in its `~/cc-reports`.
 - Build tool: bun. Runtime: Next.js standalone via PM2 (not Docker). Deploy: `deploy-staging.sh` / `scripts/deploy-peerify.sh` (paths picked by hostname).
 - **Prod = `main` = `11562636` (Tim released it on 2026-12-06, deployed at 08:17 SAST (06:17 UTC), after a pre-release backup that came back OK).** It adds the F25 artist-spot wording; see the 2026-12-06 entry. Before that: prod = `12e951c3` (released 2026-12-05, live about 16:44 UTC). It adds admin Create account, passwords and log out everywhere (F13), artist map spots, the F1–F24 staging findings and the F28 privacy fix; see the 2026-12-05 entry. Before that: prod = `c887bc56` (crew polish and the moderator edit fix). Before that: prod = `4eda9667` (released 2026-11-25). It added the Create → Event loop fix `0d08492c` and the 2026-11-24 (cont. 4) follow-ups (`60e829bf`..`98c36461`); see the 2026-11-25 (cont.) entry. Before that: prod = `6bc5d22f` (2026-11-24), the personal-profile privacy work; see the 2026-11-24 (cont. 3) entry. Earlier: prod = `fff1ad84` (privacy stopgap, steps b and c), and before that `c94a40de` (2026-11-22, the draft leak fixes L1–L7). Earlier still: prod = staging = `cbd8c7c1` before the event guest work (Tim, 2026-11-20). Before that: prod = `main` = `ac61f445` (released 2026-11-17; Tim confirmed prod, and `/api/version` reported `ac61f445` on both). `staging` contains `main`, so releases are fast-forwards. Only Tim can push `main` (from his Mac). See the "Release" entry of 2026-11-02 for how it works.
+- **Staging ahead of prod (2026-12-07): `0554114e`, ready for release.** UI items 1–3 (`f18c5ea1` legacy Offers and needs hidden, `e127893a` artist links, `fe0c31af` public contact email) and the follow-ups `fc962efc` (website button) and `0554114e` (contact email note) all passed Tim's staging checks on 2026-12-07. See the 2026-12-07 entry.
 - **PRIORITY NOW: Crew rework for the first real event**, a home show (house concert) about 3 weeks after 2026-11-14 (exact date not recorded here). Decisions A–D given 2026-11-14. **Live on prod since 2026-11-15 (`30f3fcd8`):** R1 (items 1, 2, 3, 5, 9), the identity fixes (event author, venue parent, venue contact off), the login `redirectTo` fix, the personal profile Circles list owner-only, and ZAR for events. **Also live since `60108f48`:** the crew UI polish (6 items, `29fcd32f`..`e36894f6`). **Also live since `ac61f445` (2026-11-17):** one Share button (`fix/share-simple`) and the task fixes (`fix/task-actions-circle-check`). See the 2026-11-15 entries.
 - **Backlog items 1–3 (Crew and task notices, P1 for 6 Dec; 2026-11-25 (cont. 2)):** item 1 (pending applications on the Crew Dashboard) was already live since `10214a46`; Tim browser-checked it on staging and it passes. Items 2 (visible Leave Crew) and 3 (Approve and Accept in task notices, "action needed" state, confirm reminder) are built on `staging` (`ce1cf5e8`..`79c4f490`); **staging `c79cf1df` passed Tim's browser checks**, not on prod yet. **Crew polish (2026-11-25 (cont. 3)):** "action needed" on every decision notice, and organisers' tasks and shifts start open: built on `staging` (`84ef658a`..`38c80504`); **staging `83038a8d` passed Tim's browser checks except a moderator editing their own task, fixed in `514d0053` (2026-11-28), NOT deployed; 3 browser checks pending** (`mod-edit-fix.tar.gz`).
 - **FUTURE (own session, after the Crew work; no design yet): "Secret Soirées"** — private events where the host's identity stays hidden until a ticket is sold, with messaging that doesn't reveal identity. The same need applies to offers. A larger task. It also covers "Created by" on shifts and tasks and the notifications that name the actor (accepted until then, 2026-11-15), and **venue contact threads that show the admins as the venue** (option 2; venues can't be messaged until then). **Plan past contributions and the three-level visibility (Public / Contacts / Organisers only) in the same session** (it also covers a personal profile's Circles list, owner-only since `e4973b87`: default only me, options Contacts or Public) (design direction in the 2026-11-15 (cont.) entry).
@@ -53,7 +54,7 @@ Live at: https://peerify.one  ·  Staging: https://staging.peerify.one
   - **Leftovers** (private-type names still in the public buckets, 404 since step 6): **DONE 2026-11-17.** Prod 1 offer photo deleted (263 → 262 objects), staging 3; 0 left on both.
 - **Stored comment author copies: DONE 2026-11-17** on prod (5 removed) and staging (26 removed), 0 left. The fix (`22665e07`) has been on prod since 2026-11-14 (`68d0dfa0`), so no new copies are stored.
   - **Notification clean-up: DONE 2026-11-17** (cleared by IMY's reply of 2026-11-14, IMY-2026-19477): prod 224 reduced, staging 155; 0 left on both.
-- **Old box unreachable** (2026-11-02): the 48-hour step is split, and the 7-day items wait. See PEERIFY_CONTEXT, Infrastructure, "Post-cutover follow-ups".
+- **Old box unreachable** (2026-11-02): the 48-hour step is split, and the 7-day items wait. See PEERIFY_CONTEXT, Infrastructure, "Post-cutover follow-ups". **`cutover-realip.conf` removed on prod and staging (Tim, 2026-12-07, about 07:23 SAST)**; see the 2026-12-07 entry.
 - **ORPHANED-CIRCLES ISSUE:** still open. Phase 0 (block deleting an account that is the sole admin of a circle) went to staging on 2026-08-02. This log doesn't record whether it reached prod later, so check before relying on it. Phase 1/2 aren't done. See the 2026-08-02 (cont. 6) entry.
 - Personal-profile participation needs picture + About text + Community Guidelines. `getVerificationReadiness` is the single source of truth (2026-08-02 entry).
 - Building inside the *live* checkout without a full deploy corrupts the running standalone build (2026-08-02 (cont. 3) incident). Builds in `~/work/peerify` are separate from `/srv/peerify` and safe, but they're for checking only, never for deploying.
@@ -82,6 +83,76 @@ Live at: https://peerify.one  ·  Staging: https://staging.peerify.one
   - The followers/Team card staging checks were run by Tim on 2026-11-07, before the prod release. All passed.
   - **Venue contacts in notifications:** prod count 0 (2026-11-06 07:26Z).
   - **Reports:** `20261107-1225-r3-medium` and `-final`, `20261107-1548-followers-count-only` and `-final`. See the two 2026-11-07 entries.
+
+---
+
+## 2026-12-07 — UI items 1–3 and two follow-ups passed on staging; cutover real-IP config removed
+
+**Staging, ready for the prod release:** `origin/staging` = `0554114e`, `origin/main` = prod = `11562636`. Five code commits are ahead of `main`, plus this log entry and the two 2026-12-06 log commits (`07e57989`, `fb96f34a`). **Tim passed all five code commits on staging on 2026-12-07.**
+
+**Item 1, `f18c5ea1`: Settings hides the legacy Offers and needs for artists and circles.**
+- Opportunities, Current needs and the needs skills (`offers.text`, `needs`) are legacy Kamooni.
+- **Settings:** the Offers page is shown only to personal profiles and venues (for Crew offers). Other profiles are sent to About, and the save action writes nothing for them.
+- **Display:** the fields no longer appear on profile pages or in the preview.
+- **Search:** it no longer matches on `offers.text`, `needs.text` or `needs.tags`.
+- **Public data:** `needs` is dropped and `offers` keeps skills only, for everyone but the owner, managers and platform admins.
+- Stored data is untouched.
+- **Decisions (Tim, 2026-12-06):**
+  - 1a: hide them;
+  - 1b: leave the vector index text, noted in the backlog;
+  - 1c: no count.
+
+**Item 2, `e127893a`: artist links.**
+- **New links:** Facebook and Instagram are added to "Music and social links" (renamed from Music Links).
+- **The rule:** every link must be https, and each service accepts only its own domains (`lib/peerify/artist-links.ts`). `youtu.be`, `on.soundcloud.com` and `itunes.apple.com` are accepted. `fb.com`, `instagr.am`, `spotify.link` and other short links are refused. The website may be any host.
+- **Enforcement:** Settings shows the error under a typed or stored link that fails and won't save until it's fixed. The server refuses it too. The profile shows only links that pass.
+
+**Item 3, `fe0c31af`: public contact email for artist profiles.**
+- **Settings:** an optional "Public contact email" card under "Music and social links", empty by default, never filled from the login email.
+- **Profile:** published artist profiles with an address show an "Email" button. A click asks `revealArtistContactEmailAction` for the address, opens the mail app and shows the address as a line to copy.
+- **Where the address goes:** never into the page HTML, the page data sent to others, lists, the Explore map, search, the search API, OpenGraph or notifications. Others get only `hasPublicContactEmail`. Owners, managers and platform admins get the stored circle, as for every field.
+- **Rate limit:** per X-Real-IP, with the failed-login delay but **20 free reveals** instead of 5. `recordFailure` takes an optional free count; login and password reset keep 5. After the 20th reveal the next waits 30 s, the wait doubles up to 15 min, and the count resets after 24 h. Every call counts.
+- **Without X-Real-IP** the action refuses ("Couldn't get the email address…") rather than sharing one bucket.
+- **Decisions (Tim, 2026-12-06):**
+  - 3a: reveal through a rate-limited action;
+  - 3b: open the mail app, plus a line to copy;
+  - 3c: the card goes next to the links card;
+  - 3d: venues stay as they are.
+
+**Follow-ups (Tim, 2026-12-07):**
+- **`fc962efc`, Band Info:** the "Visit website" link and its "Website" heading are gone. The website is now an outline button with a globe icon under "Contact", before the Email button. Its label is the host name without "www." (`artistWebsiteLabel`), cut short with an ellipsis if long. The https rule is unchanged.
+- **`0554114e`, the "Public contact email" note:** "Anyone, including people who aren't logged in, can see this address. It can be the same as the email you log in with, but a separate one (for bookings, say) keeps your login address private. Leave it empty if you don't want to share one."
+
+**Tests:**
+- **New files:**
+  - `home/offers-needs-hidden.test.ts`;
+  - `settings/presence/presence-legacy.test.tsx`;
+  - `lib/peerify/artist-links.test.ts` (47);
+  - `app/artist-links-save.test.tsx` (9);
+  - `app/artist-contact-email.test.tsx` (16);
+  - `home/contact-email-hidden.test.ts` (6).
+- **Updated:** `save-presence-authz.test.ts` and `lib/data/rate-limit.test.ts` (15).
+- **Mutation checks:** each item had its own, and every mutation was caught.
+- **tsc:** only the backlog error in `peerify-backup.test.ts`.
+
+**Reports:**
+- `20261206-ui-three-items-investigation`
+- `20261206-ui-item2-links`
+- `20261206-ui-item3-contact-email`
+- `20261206-ui-item3-commit`
+- `20261207-ui-website-button-note`
+
+**nginx: the cutover real-IP config is removed (Tim, 2026-12-07, about 07:23 SAST):**
+- **The change:** `/etc/nginx/conf.d/cutover-realip.conf` was removed on **prod and staging**. On each box it was moved to `~/cutover-realip.conf.removed-20261207`, then `nginx -t` passed and nginx was reloaded.
+- **Why:** it trusted X-Forwarded-For from the old box's IP (65.21.91.96). Whoever holds that address could have set any client IP and got past every per-IP limit. Removing it was the 48-hour post-cutover step (planned for 2026-11-03).
+- **Checks:**
+  - Prod's `nginx -T` showed `proxy_set_header X-Real-IP $remote_addr` in both `proxy_pass` blocks.
+  - On staging, Claude saw `conf.d/` empty of it and the moved file in `~`, and both staging server blocks set X-Real-IP.
+- **Still waiting for the old box:** its "has moved" page and nginx switch, the 7-day items, and removing its GitHub key.
+
+**Still open (unchanged):** F25 for personal profiles (remove the checkbox), F26, F27, the `"exactConfirmedAt": null` key, the unique email index, the stale usage lines, and the 2026-12-06 backlog (the tsc error, the Prettier flags, the vector index text).
+
+**State:** no deploy by Claude, no database commands.
 
 ---
 
