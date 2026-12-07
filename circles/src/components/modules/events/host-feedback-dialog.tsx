@@ -84,7 +84,7 @@ export default function HostFeedbackDialog({
                         {state.mine ? "Edit your feedback for the host" : "Feedback for the host"}
                     </DialogTitle>
                     <DialogDescription>
-                        Private: only the event&apos;s organisers see this, never the artists or anyone else.
+                        Only the event&apos;s organisers can read this.
                         {afterReview ? " It's optional." : ""}
                     </DialogDescription>
                 </DialogHeader>

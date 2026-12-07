@@ -122,7 +122,7 @@ export async function saveHostFeedbackAction(
         if (!loaded) return { success: false, message: "Event not found" };
         const result = await saveHostFeedback(eventId, loaded.userDid, input);
         if (!result.ok) return { success: false, message: result.message };
-        return { success: true, message: "Thanks. Only the organisers can see this." };
+        return { success: true, message: "Thanks. Only the event's organisers can read this." };
     } catch (error) {
         console.error("Error in saveHostFeedbackAction:", error);
         return { success: false, message: "Could not save your feedback" };
