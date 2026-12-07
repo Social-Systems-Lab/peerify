@@ -81,8 +81,9 @@ Each item can become one GitHub issue: the heading is the issue title, and the r
 ### 11. One form section for tickets and places
 - **Area:** Events · **Type:** UI · **Priority:** P2 · **Size:** S
 - **Problem:** Ticketed, price, capacity, places taken outside Peerify and the note for confirmed guests are spread across the event form. The price field is also cramped.
-- **Proposal:** Group them in one roomier section called "Tickets & places", in a logical order.
-- **Done when:** All the fields sit together, and validation still works.
+- **Proposal:** Rename the form's "Pricing (optional)" section to "Tickets & places" and gather in it, in a logical order: price, currency, payment info, capacity, places taken outside Peerify, and the note for confirmed guests. Give the price field more room.
+- **Done when:** All the fields sit together under "Tickets & places", and validation still works.
+- **When:** Planned right after the reviews round (item 21). Not built yet (Tim, 7 December 2026).
 
 ### 12. Payment link or copyable payment details
 - **Area:** Events · **Type:** Feature · **Priority:** P2 · **Size:** S–M
@@ -141,6 +142,7 @@ Each item can become one GitHub issue: the heading is the issue title, and the r
 - **Host feedback:** optional step after the review: 1–5 stars, fixed "what stood out" tags (Welcoming host, Great atmosphere, Good sound, Comfortable space, Easy to find, Matched the description), a private note and a private comment on the evening. Own collection; only the event's guest-list managers can read it (not platform admins).
 - **Member reviews (no event):** need a verified profile and at least one proof-of-humanity vouch from a verified account (only verified accounts can vouch). One per member per artist, editable, not on circles you admin or moderate. Label "Member review". Hidden (not deleted) while the author doesn't meet these rules.
 - **Reviews module:** public to view, including logged out. Switched on once by the first public review; if the artist switches it off it stays off. Reviews tab with all public reviews, one public artist reply per review, "Reviews highlights" card below Team (featured reviews, else the latest).
+- **Ended events:** once an event has ended, its RSVP box says "This event has ended" instead of Attend / Interested / Join the waiting list / Cancel RSVP. Attendees who can review see a "Review this show" button there.
 - **Prompt:** "Review this show" notification 24–48 h after the event ends (cron, UTC). Organisers of shows with no confirmed guests are asked to tick who came.
 - **Reporting (first version):** report button on reviews, a generic reports collection and a superadmin queue. An artist's flag hides the review at once until a superadmin removes or restores it; the reviewer is told either way; a private count of restored flags per artist. See item 69 for the next step.
 - **Not in this round:** guests reviewing each other, public venue ratings, account pausing, reviews of repeating events.
