@@ -331,6 +331,16 @@ Each item can become one GitHub issue: the heading is the issue title, and the r
   - Keep the user-group dropdown ("Everyone").
 - **Done when:** The followers list has no tabs, opens newest first, and sorts by name or date from the column headers.
 
+### 70. ✓ Human badge: separate state from action
+- **Area:** Profiles, Trust · **Type:** UX · **Priority:** P3 · **Size:** S
+- **Problem:** The profile header uses one green button both for the state (vouched for: "✓ Human") and for the action ("Verify Human"). The wording is also easy to confuse with the automatic "verified profile" status.
+- **Proposal:**
+  - The state becomes a small ✓ badge on the avatar, shown when at least one verified person has vouched for the profile.
+  - A separate "Verify human" button, shown only to verified viewers who are connected to the person and haven't vouched for them yet.
+  - Keep the wording distinct from the automatic "verified profile" status (picture + bio), so the two aren't confused.
+- **Done when:** The badge and the button are separate, the button shows only to the right viewers, and the two kinds of "verified" read differently.
+- **When:** Not built yet (Tim, 7 December 2026).
+
 ---
 
 ## Payments and memberships
