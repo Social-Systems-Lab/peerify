@@ -280,6 +280,33 @@ describe("a guest marked a no-show after writing", () => {
     });
 });
 
+describe("a guest in the artist's crew", () => {
+    test("their review is labelled Crew, and unticking them still hides it", async () => {
+        seed([]);
+        fakeDb.col("Members").docs.push({ userDid: NAMED, circleId: ARTIST_ID, userGroups: ["crew", "members"] });
+        sessionDid = NAMED;
+        expect(
+            (
+                await saveEventReviewsAction("artist", HOME_EVENT, {
+                    visibility: "public_named",
+                    texts: { [ARTIST_ID]: "Crew words" },
+                })
+            ).success,
+        ).toBe(true);
+        sessionDid = undefined;
+        let out = await tabOutput();
+        expect(out).toContain("Crew words");
+        expect(out).toContain(">Crew<");
+        expect(out).not.toContain("Verified attendee");
+
+        sessionDid = ARTIST_ADMIN;
+        await markEventGuestAttendanceAction("artist", HOME_EVENT, NAMED, false);
+        sessionDid = undefined;
+        out = await tabOutput();
+        expect(out).not.toContain("Crew words");
+    });
+});
+
 describe("switching the module on", () => {
     beforeEach(() => seed([]));
 

@@ -7,7 +7,8 @@
 //   linked to the event who wasn't marked absent (label "Crew");
 // - the viewer's profile is verified;
 // - only artist circles on the bill (the host circle and the additional artists) can be reviewed, and
-//   not one the viewer is an admin, moderator or crew member of.
+//   not one the viewer is an admin or moderator of. Crew may review the artist they crew for (Tim,
+//   2026-12-07); such a review is labelled "Crew", as is every review by someone who worked a shift.
 
 import { ObjectId } from "mongodb";
 import { Circles, Events, Members, Reviews, Tasks } from "./db";
@@ -34,6 +35,8 @@ export const REVIEW_TOO_LONG = `Each review can be up to ${REVIEW_MAX_LENGTH} ch
 
 export type ReviewableArtist = {
     circleId: string;
+    // The reviewer is in this artist's crew: their review of it is labelled "Crew".
+    asCrew?: true;
     handle?: string;
     name?: string;
     picture?: { url?: string };
@@ -125,7 +128,7 @@ export const getEventReviewEligibility = async (
     return { eligible: true, role, artists, closesAt };
 };
 
-// The artist circles on the bill this person may review: not ones they admin, moderate or crew for.
+// The artist circles on the bill this person may review: not ones they admin or moderate.
 const getReviewableArtists = async (event: StoredEvent, viewerDid: string): Promise<ReviewableArtist[]> => {
     const ids = Array.from(new Set([event.circleId, ...(event.additionalArtistCircleIds ?? [])].map(String))).filter(
         (id) => ObjectId.isValid(id),
@@ -135,11 +138,10 @@ const getReviewableArtists = async (event: StoredEvent, viewerDid: string): Prom
         projection: IDENTITY_CIRCLE_PROJECTION,
     }).toArray();
     const memberships = await Members.find({ userDid: viewerDid, circleId: { $in: ids } } as any).toArray();
-    const conflicted = new Set(
-        memberships
-            .filter((m) => (m.userGroups ?? []).some((g) => g === "admins" || g === "moderators" || g === "crew"))
-            .map((m) => String(m.circleId)),
-    );
+    const groupsOf = (circleId: string) =>
+        memberships.filter((m) => String(m.circleId) === circleId).flatMap((m) => m.userGroups ?? []);
+    const conflicted = new Set(ids.filter((id) => groupsOf(id).some((g) => g === "admins" || g === "moderators")));
+    const crewOf = new Set(ids.filter((id) => groupsOf(id).includes("crew")));
     const byId = new Map(circles.map((c) => [String(c._id), c]));
     return ids
         .map((id) => byId.get(id))
@@ -147,6 +149,7 @@ const getReviewableArtists = async (event: StoredEvent, viewerDid: string): Prom
         .filter((c) => !conflicted.has(String(c._id)) && c.did !== viewerDid)
         .map((c) => ({
             circleId: String(c._id),
+            ...(crewOf.has(String(c._id)) ? { asCrew: true as const } : {}),
             ...(c.handle ? { handle: c.handle } : {}),
             ...(c.name ? { name: c.name } : {}),
             ...(c.picture?.url ? { picture: { url: c.picture.url } } : {}),
@@ -197,6 +200,7 @@ export const saveEventReviews = async (
     if (!eligibility.eligible) return { ok: false, message: eligibility.reason };
 
     const allowed = new Set(eligibility.artists.map((a) => a.circleId));
+    const crewFor = new Set(eligibility.artists.filter((a) => a.asCrew).map((a) => a.circleId));
     const texts = new Map<string, string>();
     for (const [circleId, raw] of Object.entries(input?.texts ?? {})) {
         if (!allowed.has(circleId)) continue;
@@ -218,7 +222,12 @@ export const saveEventReviews = async (
         await Reviews.updateOne(
             key as any,
             {
-                $set: { text, visibility: visibility.data, authorRole: eligibility.role, updatedAt: now },
+                $set: {
+                    text,
+                    visibility: visibility.data,
+                    authorRole: crewFor.has(subjectCircleId) ? "crew" : eligibility.role,
+                    updatedAt: now,
+                },
                 $setOnInsert: { createdAt: now },
             } as any,
             { upsert: true },

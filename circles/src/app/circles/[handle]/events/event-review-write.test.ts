@@ -2,7 +2,8 @@
 // Writing an event review (reviews, step 4, 2026-12-07). Who may review: confirmed guests not marked a
 // no-show, and confirmed crew on a shift linked to the event, with a verified profile, from the end of
 // the show for 30 days, not on a repeating event. Which artists: artist circles on the bill, not one the
-// reviewer admins, moderates or crews for. Saving: one text per artist (at least one), one visibility,
+// reviewer admins or moderates. Crew may review the artist they crew for, labelled "Crew" (Tim,
+// 2026-12-07). Saving: one text per artist (at least one), one visibility,
 // editable until the window closes; a cleared box removes that review. Once a show has ended nobody can
 // RSVP or cancel. In-memory fakes; session and permissions stubbed.
 
@@ -42,6 +43,8 @@ const ABSENT_CREW = "did:test:absentcrew";
 const UNVERIFIED = "did:test:unverified";
 const ADMIN_GUEST = "did:test:adminguest";
 const STRANGER = "did:test:stranger";
+const CREW_GUEST = "did:test:crewguest";
+const MOD_GUEST = "did:test:modguest";
 
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
@@ -77,6 +80,8 @@ const eventDoc = (extra: Record<string, unknown> = {}) => ({
         { userDid: NO_SHOW, confirmedAt: new Date(0), confirmedBy: "did:test:organiser", attendance: "no_show" },
         { userDid: UNVERIFIED, confirmedAt: new Date(0), confirmedBy: "did:test:organiser" },
         { userDid: ADMIN_GUEST, confirmedAt: new Date(0), confirmedBy: "did:test:organiser" },
+        { userDid: CREW_GUEST, confirmedAt: new Date(0), confirmedBy: "did:test:organiser" },
+        { userDid: MOD_GUEST, confirmedAt: new Date(0), confirmedBy: "did:test:organiser" },
     ],
     ...extra,
 });
@@ -96,7 +101,9 @@ const seed = (extra: Record<string, unknown> = {}) => {
             artistCircle(HOST_ID, "hostband"),
             artistCircle(ARTIST_2, "secondband"),
             { _id: new ObjectId(PLAIN), did: "did:test:plain", handle: "plain", name: "Plain", circleType: "circle" },
-            ...[GUEST, NO_SHOW, CREW, ABSENT_CREW, ADMIN_GUEST, STRANGER].map((did) => person(did)),
+            ...[GUEST, NO_SHOW, CREW, ABSENT_CREW, ADMIN_GUEST, STRANGER, CREW_GUEST, MOD_GUEST].map((did) =>
+                person(did),
+            ),
             person(UNVERIFIED, false),
         ],
         Events: [event],
@@ -110,6 +117,8 @@ const seed = (extra: Record<string, unknown> = {}) => {
         Members: [
             { userDid: ADMIN_GUEST, circleId: ARTIST_2, userGroups: ["admins", "members"] },
             { userDid: CREW, circleId: HOST_ID, userGroups: ["crew", "members"] },
+            { userDid: CREW_GUEST, circleId: ARTIST_2, userGroups: ["crew", "members"] },
+            { userDid: MOD_GUEST, circleId: HOST_ID, userGroups: ["moderators", "members"] },
         ],
         Tasks: [
             shift([
@@ -153,13 +162,37 @@ describe("who may review", () => {
         expect(new Date(result.closesAt).getTime()).toBeGreaterThan(Date.now() + 29 * DAY);
     });
 
-    test("crew on a linked shift may review, as Crew, but not the artist they crew for", async () => {
+    test("crew on a linked shift may review every artist on the bill, the one they crew for included, as Crew", async () => {
         sessionDid = CREW;
         const result = await state();
         expect(result.canReview).toBe(true);
         if (!result.canReview) return;
         expect(result.role).toBe("crew");
-        expect(result.artists.map((a) => a.circleId)).toEqual([ARTIST_2]);
+        expect(result.artists.map((a) => a.circleId)).toEqual([HOST_ID, ARTIST_2]);
+        expect((await save({ [HOST_ID]: "My band", [ARTIST_2]: "The support" })).success).toBe(true);
+        expect(reviews().map((r) => [r.subjectCircleId, r.authorRole])).toEqual([
+            [HOST_ID, "crew"],
+            [ARTIST_2, "crew"],
+        ]);
+    });
+
+    test("a guest in an artist's crew may review that artist too: that review is labelled Crew", async () => {
+        sessionDid = CREW_GUEST;
+        const result = await state();
+        expect(result.canReview && result.artists.map((a) => a.circleId)).toEqual([HOST_ID, ARTIST_2]);
+        await save({ [HOST_ID]: "Great host band", [ARTIST_2]: "My crew's band" });
+        expect(reviews().map((r) => [r.subjectCircleId, r.authorRole])).toEqual([
+            [HOST_ID, "guest"],
+            [ARTIST_2, "crew"],
+        ]);
+    });
+
+    test("an artist's moderator who came can't review that artist", async () => {
+        sessionDid = MOD_GUEST;
+        const result = await state();
+        expect(result.canReview && result.artists.map((a) => a.circleId)).toEqual([ARTIST_2]);
+        await save({ [HOST_ID]: "Mine", [ARTIST_2]: "Theirs" });
+        expect(reviews().map((r) => r.subjectCircleId)).toEqual([ARTIST_2]);
     });
 
     test("an artist's admin who came can't review that artist", async () => {

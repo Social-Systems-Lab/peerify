@@ -4,7 +4,7 @@
 // step 5.
 
 import { ObjectId } from "mongodb";
-import { Circles, Events, Members, Reviews } from "./db";
+import { Circles, Events, Members, Reviews, Tasks } from "./db";
 import { getCirclesByDids } from "./circle";
 import { features } from "./constants";
 import {
@@ -242,14 +242,31 @@ export const getReviewsForCircle = async (
         : [];
     const eventById = new Map(events.map((event) => [String(event._id), event]));
 
+    // Who worked a shift at each show (confirmed, not marked absent): their reviews stand as crew.
+    const shifts = eventIds.length
+        ? await Tasks.find({ eventId: { $in: eventIds }, taskType: "shift" } as any, {
+              projection: { eventId: 1, participants: 1 },
+          }).toArray()
+        : [];
+    const workedShift = new Set(
+        shifts.flatMap((task) =>
+            (task.participants ?? [])
+                .filter((p) => p.verifiedAt && p.attendanceStatus !== "did_not_attend")
+                .map((p) => `${task.eventId}|${p.userDid}`),
+        ),
+    );
+
+    // An event review shows only while its author still counts as having come: a confirmed guest not
+    // marked a no-show, or crew who worked a shift (G8). Whatever the label: a guest who is in the
+    // artist's crew writes "Crew" reviews, and unticking them still hides those.
     const shown = reviews.filter((review) => {
         if (review.kind !== "event") return true;
         const event = eventById.get(String(review.eventId));
         if (!event) return false;
-        if (review.authorRole !== "guest") return true;
-        return (event.guestConfirmations ?? []).some(
+        const attendedAsGuest = (event.guestConfirmations ?? []).some(
             (c) => c.userDid === review.authorDid && c.attendance !== "no_show",
         );
+        return attendedAsGuest || workedShift.has(`${review.eventId}|${review.authorDid}`);
     });
 
     // Venue names, only for venues the event shows publicly.
