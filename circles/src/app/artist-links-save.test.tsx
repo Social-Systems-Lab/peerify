@@ -3,7 +3,8 @@
 // - Settings › About (saveAbout) refuses a save with a link that fails the https host check, naming
 //   it, and changes nothing; passing links are stored in checked form, Facebook and Instagram too.
 // - The Settings form ("Music and social links") shows the error under a stored value that fails.
-// - The profile's Band Info card shows only links that pass, with Facebook and Instagram icons.
+// - The profile's Band Info card shows only links that pass, with Facebook and Instagram icons; the
+//   website is a button under "Contact" labelled with its host name (Tim, 2026-12-07).
 // The database is in-memory fakes; the session and permission checks are stubbed.
 
 import { beforeEach, describe, expect, mock, test } from "bun:test";
@@ -132,8 +133,50 @@ describe("the Settings form", () => {
 });
 
 describe("the profile's Band Info card", () => {
-    const render = (musicLinks: Record<string, string>) =>
-        renderToStaticMarkup(<AboutPage circle={JSON.parse(JSON.stringify(artistCircle(musicLinks)))} />);
+    const render = (musicLinks: Record<string, string>, publicContactEmail?: string) => {
+        const circle = JSON.parse(JSON.stringify(artistCircle(musicLinks)));
+        if (publicContactEmail) circle.metadata.peerify.artistProfile.publicContactEmail = publicContactEmail;
+        return renderToStaticMarkup(<AboutPage circle={circle} />);
+    };
+    // The Contact section's HTML, from its heading to the Listen & Follow heading (or the card's end).
+    const contactSection = (html: string) => {
+        const start = html.indexOf(">Contact<");
+        expect(start).toBeGreaterThan(-1);
+        const end = html.indexOf("Listen &amp; Follow", start);
+        return html.slice(start, end === -1 ? undefined : end);
+    };
+
+    test("the website is a button under Contact, labelled with its host name without www.", () => {
+        const html = render({
+            website: "https://www.afriendlyfew.com/about",
+            spotify: "https://open.spotify.com/artist/ok",
+        });
+        const contact = contactSection(html);
+        expect(contact).toContain('href="https://www.afriendlyfew.com/about"');
+        expect(contact).toContain(">afriendlyfew.com</span>");
+        expect(contact).toContain('target="_blank"');
+        expect(contact).toContain('rel="noopener noreferrer"');
+        expect(contact).toContain("lucide-globe");
+        expect(contact).toContain('class="truncate"');
+        expect(html).not.toContain("Visit website");
+        expect(html).not.toContain(">Website<");
+    });
+
+    test("the website button sits next to the Email button, in one row", () => {
+        const contact = contactSection(render({ website: "https://afriendlyfew.com" }, "booking@afriendlyfew.com"));
+        const row = contact.slice(contact.indexOf('<div class="flex flex-wrap gap-2">'));
+        const website = row.indexOf(">afriendlyfew.com</span>");
+        const email = row.indexOf(">Email<");
+        expect(website).toBeGreaterThan(-1);
+        expect(email).toBeGreaterThan(website);
+        expect(row.slice(0, email)).not.toContain("</div>");
+    });
+
+    test("an http website shows no button and no Contact section", () => {
+        const html = render({ website: "http://afriendlyfew.com", spotify: "https://open.spotify.com/artist/ok" });
+        expect(html).not.toContain("afriendlyfew.com");
+        expect(html).not.toContain(">Contact<");
+    });
 
     test("Facebook and Instagram icons link to the checked addresses", () => {
         const html = render({ facebook: "https://facebook.com/yourpage", instagram: "https://instagram.com/yourname" });

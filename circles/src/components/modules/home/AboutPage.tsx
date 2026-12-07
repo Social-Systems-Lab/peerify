@@ -6,7 +6,7 @@ import Link from "next/link";
 import { Circle, EventDisplay } from "@/models/models";
 import { Badge } from "@/components/ui/badge";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { MapPin, ExternalLink, Mail, Phone, CalendarRange, CheckCircle2 } from "lucide-react";
+import { MapPin, ExternalLink, Globe, Mail, Phone, CalendarRange, CheckCircle2 } from "lucide-react";
 import {
     SiSpotify,
     SiBandcamp,
@@ -17,7 +17,7 @@ import {
     SiFacebook,
     SiInstagram,
 } from "react-icons/si";
-import { getDisplayableArtistLinks } from "@/lib/peerify/artist-links";
+import { artistWebsiteLabel, getDisplayableArtistLinks } from "@/lib/peerify/artist-links";
 import { hasPublicContactEmail } from "@/lib/peerify/artist-contact-email";
 import { ArtistContactEmailButton } from "./artist-contact-email-button";
 import { getInterestLabel } from "@/lib/data/interests";
@@ -212,6 +212,23 @@ export default function AboutPage({
     // The "Email" button: published artist profiles with a public contact email. Only the flag is in
     // the page for others; the address comes from the server on click (artist-contact-email-button).
     const showContactEmailButton = isPeerifyArtistProfile && hasPublicContactEmail(circle) && !!circle._id;
+    // The website as a button beside "Email" (Tim, 2026-12-07), labelled with its host name without
+    // "www.", cut short with an ellipsis if long. Only a link that passed the https check gets here.
+    const peerifyBandInfoWebsiteLabel = peerifyBandInfoWebsite ? artistWebsiteLabel(peerifyBandInfoWebsite) : "";
+    const peerifyBandInfoWebsiteButton =
+        peerifyBandInfoWebsite && peerifyBandInfoWebsiteLabel ? (
+            <Button asChild variant="outline" size="sm" className="min-w-0 max-w-full">
+                <a
+                    href={peerifyBandInfoWebsite}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    title={peerifyBandInfoWebsiteLabel}
+                >
+                    <Globe className="mr-2 h-4 w-4 flex-shrink-0" />
+                    <span className="truncate">{peerifyBandInfoWebsiteLabel}</span>
+                </a>
+            </Button>
+        ) : null;
     const hasBandInfoContent =
         isPeerifyArtistProfile &&
         Boolean(peerifyBandInfoWebsite || peerifyBandInfoSocialLinks.length > 0 || showContactEmailButton);
@@ -804,29 +821,21 @@ export default function AboutPage({
                                         Band Info
                                     </div>
 
-                                    {peerifyBandInfoWebsite && (
-                                        <div className="mb-6 flex w-full flex-col text-sm text-muted-foreground">
-                                            <div className="mb-1.5 text-xs font-medium uppercase text-muted-foreground">
-                                                Website
-                                            </div>
-                                            <a
-                                                href={peerifyBandInfoWebsite}
-                                                target="_blank"
-                                                rel="noopener noreferrer"
-                                                className="flex items-center gap-2 break-all text-[15px] text-foreground underline"
-                                            >
-                                                <ExternalLink className="h-4 w-4 flex-shrink-0 text-muted-foreground" />
-                                                <span>Visit website</span>
-                                            </a>
-                                        </div>
-                                    )}
-
-                                    {showContactEmailButton && (
+                                    {(peerifyBandInfoWebsiteButton || showContactEmailButton) && (
                                         <div className="mb-6 flex w-full flex-col text-sm text-muted-foreground">
                                             <div className="mb-1.5 text-xs font-medium uppercase text-muted-foreground">
                                                 Contact
                                             </div>
-                                            <ArtistContactEmailButton circleId={String(circle._id)} />
+                                            {showContactEmailButton ? (
+                                                <ArtistContactEmailButton
+                                                    circleId={String(circle._id)}
+                                                    before={peerifyBandInfoWebsiteButton}
+                                                />
+                                            ) : (
+                                                <div className="flex flex-wrap gap-2">
+                                                    {peerifyBandInfoWebsiteButton}
+                                                </div>
+                                            )}
                                         </div>
                                     )}
 

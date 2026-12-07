@@ -133,6 +133,16 @@ export const getDisplayableArtistLinks = (links: unknown): [PeerifyMusicLinkKey,
         .map((key) => [key, checked[key]!]);
 };
 
+// The website button's label: the host name without "www." (https://www.afriendlyfew.com/about →
+// afriendlyfew.com). For a link that already passed checkArtistLink; anything else gives "".
+export const artistWebsiteLabel = (url: string): string => {
+    try {
+        return new URL(url).hostname.replace(/^www\./, "");
+    } catch {
+        return "";
+    }
+};
+
 // The refusal message for a save: names each failing link.
 export const describeInvalidArtistLinks = (
     invalid: Partial<Record<PeerifyMusicLinkKey, string>>,

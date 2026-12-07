@@ -6,6 +6,7 @@
 import { describe, expect, test } from "bun:test";
 import {
     ARTIST_LINK_RULES,
+    artistWebsiteLabel,
     checkArtistLink,
     describeInvalidArtistLinks,
     findInvalidArtistLinks,
@@ -147,5 +148,20 @@ describe("whole sets of links", () => {
         expect(describeInvalidArtistLinks(findInvalidArtistLinks(links), PEERIFY_MUSIC_LINK_LABELS)).toBe(
             `Check your links: Instagram: ${ARTIST_LINK_RULES.instagram.error} YouTube: ${ARTIST_LINK_RULES.youtube.error}`,
         );
+    });
+});
+
+describe("artistWebsiteLabel (the website button, Tim 2026-12-07)", () => {
+    test("the host name without www., no path, query or trailing slash", () => {
+        expect(artistWebsiteLabel("https://www.afriendlyfew.com/")).toBe("afriendlyfew.com");
+        expect(artistWebsiteLabel("https://afriendlyfew.com/about?x=1#top")).toBe("afriendlyfew.com");
+        expect(artistWebsiteLabel("https://WWW.AFriendlyFew.com")).toBe("afriendlyfew.com");
+        expect(artistWebsiteLabel("https://shop.afriendlyfew.com")).toBe("shop.afriendlyfew.com");
+        expect(artistWebsiteLabel("https://wwwband.example")).toBe("wwwband.example");
+    });
+
+    test("not a URL: empty", () => {
+        expect(artistWebsiteLabel("afriendlyfew.com")).toBe("");
+        expect(artistWebsiteLabel("")).toBe("");
     });
 });
