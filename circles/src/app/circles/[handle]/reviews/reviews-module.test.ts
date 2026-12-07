@@ -186,7 +186,13 @@ describe("the public shape of a review", () => {
         startAt: new Date("2026-12-05T18:00:00Z"),
         tags: { venueType: "home" },
         location: { city: "SECRET STREET CITY", street: "1 Secret Street", precision: 4 },
-        metadata: { peerify: { venueDisclosure: "private", publicLocationLabel: "Cape Town" } },
+        metadata: {
+            peerify: {
+                venueDisclosure: "private",
+                locationDisclosure: "secret_after_acceptance",
+                publicLocationLabel: "Cape Town",
+            },
+        },
     };
 
     test("anonymous: 'Verified guest', badge 'Verified attendee', and no trace of the author", () => {
@@ -233,6 +239,27 @@ describe("the public shape of a review", () => {
         const shaped = shapeReviewForPublic({ ...base, visibility: "public_anonymous" }, { event: homeShow })!;
         expect(shaped.eventLine).toBe("Home show · Cape Town · Dec 2026");
         expect(JSON.stringify(shaped)).not.toContain("SECRET");
+    });
+
+    test("a public location: the city from its address, never the street", () => {
+        const when = { startAt: new Date("2026-12-05T18:00:00Z") };
+        const location = { city: "Stellenbosch", street: "1 Secret Street" } as any;
+        // locationDisclosure unset counts as public, as on the public event pages.
+        expect(reviewEventLine({ ...when, tags: { venueType: "home" }, location })).toBe(
+            "Home show · Stellenbosch · Dec 2026",
+        );
+        expect(reviewEventLine({ ...when, location, metadata: { peerify: { locationDisclosure: "public" } } })).toBe(
+            "Private venue · Stellenbosch · Dec 2026",
+        );
+        // Approximate, hidden or to be disclosed: never the address's city; the area label instead.
+        for (const locationDisclosure of ["approximate", "secret_after_acceptance", "to_be_disclosed"]) {
+            const line = reviewEventLine({
+                ...when,
+                location,
+                metadata: { peerify: { locationDisclosure, publicLocationLabel: "Western Cape" } },
+            });
+            expect(line).toBe("Private venue · Western Cape · Dec 2026");
+        }
     });
 
     test("show line variants", () => {

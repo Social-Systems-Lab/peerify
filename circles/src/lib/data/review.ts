@@ -174,6 +174,9 @@ const REVIEW_EVENT_PROJECTION = {
     startAt: 1,
     endAt: 1,
     "tags.venueType": 1,
+    // The city only; the line uses it only when the event's location is public.
+    "location.city": 1,
+    "metadata.peerify.locationDisclosure": 1,
     "metadata.peerify.venueDisclosure": 1,
     "metadata.peerify.venueCircleId": 1,
     "metadata.peerify.publicLocationLabel": 1,
@@ -291,7 +294,13 @@ export const getReviewsForCircle = async (
         return {
             author: review.visibility === "public_named" ? (authorByDid.get(review.authorDid) as any) : null,
             event: event
-                ? { startAt: event.startAt, endAt: event.endAt, tags: event.tags, metadata: event.metadata }
+                ? {
+                      startAt: event.startAt,
+                      endAt: event.endAt,
+                      tags: event.tags,
+                      location: event.location?.city ? { city: event.location.city } : null,
+                      metadata: event.metadata,
+                  }
                 : null,
             publicVenueName: venueId ? venueName.get(venueId) : null,
         };

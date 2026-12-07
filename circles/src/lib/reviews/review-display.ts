@@ -4,8 +4,10 @@
 // - Badge: "Verified attendee" for a guest, "Crew" for crew, "Member review" for a member review.
 // - A venue is named only when the event shows it publicly (venueDisclosure "public" and a
 //   venueCircleId, the public event metadata's own rule). Otherwise "Home show" (venue type tag
-//   "home") or "Private venue", with the city from the event's public location fields only, never
-//   from event.location.
+//   "home") or "Private venue", with a city. When the event's location is public (locationDisclosure
+//   "public", the default when unset, as for the public event pages), the city comes from its
+//   address; never the street. Otherwise (approximate, hidden until acceptance, to be disclosed) only
+//   the public area label or the public map city is used (Tim, 2026-12-07).
 
 import type { ReviewAuthorRole } from "@/models/models";
 
@@ -27,9 +29,11 @@ type ReviewedEvent = {
     startAt?: Date | string | null;
     endAt?: Date | string | null;
     tags?: { venueType?: string | null } | null;
+    location?: { city?: string | null } | null;
     metadata?: {
         peerify?: {
             venueDisclosure?: string | null;
+            locationDisclosure?: string | null;
             venueCircleId?: string | null;
             publicLocationLabel?: string | null;
             publicMapLocation?: { city?: string | null } | null;
@@ -62,6 +66,11 @@ export const reviewEventLine = (event: ReviewedEvent, publicVenueName?: string |
 
     const peerify = event.metadata?.peerify;
     const place = event.tags?.venueType === "home" ? "Home show" : "Private venue";
-    const city = peerify?.publicLocationLabel?.trim() || peerify?.publicMapLocation?.city?.trim() || null;
+    const locationIsPublic = (peerify?.locationDisclosure ?? "public") === "public";
+    const city =
+        (locationIsPublic ? event.location?.city?.trim() : null) ||
+        peerify?.publicLocationLabel?.trim() ||
+        peerify?.publicMapLocation?.city?.trim() ||
+        null;
     return [place, city, when].filter(Boolean).join(" · ");
 };
