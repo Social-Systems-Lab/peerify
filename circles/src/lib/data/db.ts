@@ -35,6 +35,7 @@ import {
     HumanityVerification,
     Review,
     HostFeedback,
+    Report,
     PlatformSettings,
     SpaceDoc,
 } from "@/models/models";
@@ -118,6 +119,7 @@ let UserRelationships: Collection<any>;
 let HumanityVerifications: Collection<HumanityVerification>;
 let Reviews: Collection<Review>;
 let HostFeedbacks: Collection<HostFeedback>;
+let Reports: Collection<Report>;
 let RateLimits: Collection<RateLimitDoc>;
 let UsedAltchaChallenges: Collection<UsedAltchaChallengeDoc>;
 let CapturedEmails: Collection<CapturedEmailDoc>;
@@ -181,6 +183,7 @@ if (process.env.IS_BUILD !== "true") {
     // Guests' private feedback for an event's host (lib/data/host-feedback.ts). Read only through
     // getHostFeedbackForEvent; no public projection.
     HostFeedbacks = db.collection<HostFeedback>("hostFeedback");
+    Reports = db.collection<Report>("reports");
     PlatformSettingsCollection = db.collection<PlatformSettings>("platformSettings");
     RateLimits = db.collection<RateLimitDoc>("rateLimits");
     UsedAltchaChallenges = db.collection<UsedAltchaChallengeDoc>("usedAltchaChallenges");
@@ -242,6 +245,7 @@ export {
     HumanityVerifications,
     Reviews,
     HostFeedbacks,
+    Reports,
     PlatformSettingsCollection,
     RateLimits,
     UsedAltchaChallenges,

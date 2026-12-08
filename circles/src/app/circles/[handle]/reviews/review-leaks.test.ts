@@ -34,6 +34,9 @@ mock.module("@/lib/auth/auth", () => ({
     },
 }));
 mock.module("next/cache", () => ({ revalidatePath: () => undefined, revalidateTag: () => undefined }));
+// The Report button (step 12) uses the router.
+const realNavigation = await import("next/navigation");
+mock.module("next/navigation", () => ({ ...realNavigation, useRouter: () => ({ refresh: () => undefined }) }));
 
 const { default: ReviewsModule } = await import("@/components/modules/reviews/reviews");
 const { getReviewsForCircle } = await import("@/lib/data/review");

@@ -242,6 +242,13 @@ export const buildNotificationBody = (type: string, payload: any): string => {
             return `How was ${eventName}? Review this show`;
         case "event_attendance_prompt":
             return `Tick who came to ${eventName} so they can review the show`;
+        // Reviews, steps 12-13: to the reviewer; never who reported or decided.
+        case "review_hidden_pending":
+            return `Your review of ${circleName} is hidden while we look at it`;
+        case "review_removed":
+            return `Your review of ${circleName} was removed after we looked at it`;
+        case "review_restored":
+            return `Your review of ${circleName} is visible again`;
         case "event_host_change_requested":
             return `${actorName} wants to move ${eventName} to ${circleName}`;
         case "event_host_change_decided":

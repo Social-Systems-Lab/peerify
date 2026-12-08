@@ -37,6 +37,8 @@ export const SAFE_REVIEW_PROJECTION = {
     text: 1,
     visibility: 1,
     featuredAt: 1,
+    // Read only to keep a hidden review to its own author (step 12); never in a shape.
+    hiddenAt: 1,
     "reply.text": 1,
     "reply.createdAt": 1,
     "reply.updatedAt": 1,
@@ -78,6 +80,9 @@ type ShapeContext = {
     author?: { handle?: string; name?: string; picture?: { url?: string } } | null;
     // The reviewed event, for the show line.
     event?: Parameters<typeof reviewEventLine>[0] | null;
+    // Only for the review's own author: a review hidden by an artist flag still shows to them, marked
+    // (step 12). Never set for anyone else.
+    hiddenToAuthor?: boolean;
     // The venue circle's name, used only if the event names its venue publicly.
     publicVenueName?: string | null;
 };
@@ -100,7 +105,8 @@ export const shapePrivateReview = (review: Partial<Review>, context: ShapeContex
 };
 
 const shapeReview = (review: Partial<Review>, context: ShapeContext): PublicReview | null => {
-    if (review.hiddenAt || review.removedAt) return null;
+    if (review.removedAt) return null;
+    if (review.hiddenAt && !context.hiddenToAuthor) return null;
     if (!review._id || !review.kind || !review.subjectCircleId || !review.text) return null;
 
     const named = review.visibility === "public_named" && !!context.author;
@@ -191,6 +197,8 @@ export type ReviewForViewer = PublicReview & {
     // Only on the viewer's own reviews.
     isMine?: true;
     visibility?: Review["visibility"];
+    // Only on the viewer's own review that an artist flag hid (step 12): "Hidden pending review".
+    hiddenPending?: true;
 };
 
 export type CircleReviewsForViewer = {
@@ -221,12 +229,15 @@ export const getReviewsForCircle = async (
         : viewerDid
           ? { $or: [{ visibility: { $in: ["public_anonymous", "public_named"] } }, { authorDid: viewerDid }] }
           : { visibility: { $in: ["public_anonymous", "public_named"] } };
+    // Hidden reviews: only their own author sees them (marked), nobody else.
+    const hiddenFilter = viewerDid
+        ? { $or: [{ hiddenAt: { $exists: false } }, { authorDid: viewerDid }] }
+        : { hiddenAt: { $exists: false } };
     const reviews = (await Reviews.find(
         {
             subjectCircleId: String(circleId),
-            hiddenAt: { $exists: false },
             removedAt: { $exists: false },
-            ...visibilityFilter,
+            $and: [visibilityFilter, hiddenFilter],
         } as any,
         { projection: SAFE_REVIEW_PROJECTION },
     )
@@ -315,17 +326,25 @@ export const getReviewsForCircle = async (
     };
     const mine = (review: Review, shaped: PublicReview): ReviewForViewer =>
         viewerDid && review.authorDid === viewerDid
-            ? { ...shaped, isMine: true, visibility: review.visibility }
+            ? {
+                  ...shaped,
+                  isMine: true,
+                  visibility: review.visibility,
+                  ...(review.hiddenAt ? { hiddenPending: true as const } : {}),
+              }
             : shaped;
 
     const result: CircleReviewsForViewer = { public: [], privateToAdmins: [], myPrivate: [], viewerIsAdmin };
     for (const review of shown) {
-        const publicShape = shapeReviewForPublic(review, contextFor(review));
+        // Belt and braces: a hidden review reaches this point only for its own author.
+        if (review.hiddenAt && review.authorDid !== viewerDid) continue;
+        const context = { ...contextFor(review), hiddenToAuthor: !!review.hiddenAt };
+        const publicShape = shapeReviewForPublic(review, context);
         if (publicShape) {
             result.public.push(mine(review, publicShape));
             continue;
         }
-        const privateShape = shapePrivateReview(review, contextFor(review));
+        const privateShape = shapePrivateReview(review, context);
         if (!privateShape) continue;
         if (viewerDid && review.authorDid === viewerDid) result.myPrivate.push(mine(review, privateShape));
         else if (viewerIsAdmin) result.privateToAdmins.push(privateShape);

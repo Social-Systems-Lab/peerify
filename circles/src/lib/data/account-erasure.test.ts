@@ -50,6 +50,7 @@ const NAMES = [
     "userRelationships",
     "humanityVerifications",
     "reviews",
+    "reports",
     "hostFeedback",
     "capturedEmails",
     "verifications",
@@ -297,6 +298,14 @@ function seed() {
         { _id: id("aReplied"), ...review({ authorDid: C, subjectCircleId: OTHER_ARTIST, reply: { text: "Thanks", authorDid: A } }) },
         { _id: id("cReview"), ...review({ authorDid: C, subjectCircleId: OTHER_ARTIST }) },
     );
+    const report = (extra: Record<string, unknown>) => ({ targetType: "review", reporterRole: "user", reason: "spam", status: "open", createdAt: new Date(), ...extra });
+    d.reports.docs.push(
+        { _id: id("aReportsC"), ...report({ targetId: s(id("cReview")), subjectCircleId: OTHER_ARTIST, reporterDid: A }) },
+        { _id: id("aDecided"), ...report({ targetId: s(id("cReview")), subjectCircleId: OTHER_ARTIST, reporterDid: B, status: "restored", resolvedBy: A }) },
+        { _id: id("onAReview"), ...report({ targetId: s(id("aReview")), subjectCircleId: OTHER_ARTIST, reporterDid: C }) },
+        { _id: id("onArtReview"), ...report({ targetId: s(id("artReview")), subjectCircleId: s(ART_ID), reporterDid: C, reporterRole: "subject_admin" }) },
+        { _id: id("cReportsC"), ...report({ targetId: s(id("cReview")), subjectCircleId: OTHER_ARTIST, reporterDid: C }) },
+    );
     const feedback = (extra: Record<string, unknown>) => ({ rating: 4, tags: [], createdAt: new Date(), updatedAt: new Date(), ...extra });
     d.hostFeedback.docs.push(
         { _id: id("aFeedback"), ...feedback({ authorDid: A, eventId: s(id("otherEvent")), hostCircleId: s(id("otherHost")) }) },
@@ -523,6 +532,13 @@ describe("eraseAccount", () => {
         expect(find("reviews", id("aReplied"))!.reply).toBeUndefined();
         expect(find("reviews", id("aReplied"))!.text).toBe("Great");
         expect(find("reviews", id("cReview"))).not.toBeUndefined();
+        // Reports: those about her reviews or her artist's go; elsewhere she is anonymised.
+        expect(find("reports", id("onAReview"))).toBeUndefined();
+        expect(find("reports", id("onArtReview"))).toBeUndefined();
+        expect(find("reports", id("aReportsC"))!.reporterDid).toBe(DELETED_USER_DID);
+        expect(find("reports", id("aDecided"))!.resolvedBy).toBe(DELETED_USER_DID);
+        expect(find("reports", id("aDecided"))!.reporterDid).toBe(B);
+        expect(find("reports", id("cReportsC"))!.reporterDid).toBe(C);
         expect(find("verifications", id("cVerif"))!.reviewedBy).toBe(DELETED_USER_DID);
         const detach = find("detachCircleRequests", id("detach"))!;
         expect(detach.requiredAdminDids).toEqual([B]);

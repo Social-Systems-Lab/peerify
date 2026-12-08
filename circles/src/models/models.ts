@@ -1772,6 +1772,9 @@ export type NotificationType =
     | "review_reply_received" // The artist replied to your review (reviews, step 8)
     | "event_review_prompt" // "How was ⟨event⟩? Review this show", a day after it ends (reviews, step 11)
     | "event_attendance_prompt" // To organisers: guests said they're going but nobody is ticked as came (step 11, G9)
+    | "review_hidden_pending" // Your review is hidden while Peerify looks at it (an artist admin flagged it; step 12)
+    | "review_removed" // A superadmin removed your review (step 13)
+    | "review_restored" // A superadmin restored your hidden review (step 13)
     // Ranking Notifications
     | "ranking_stale_reminder" // User's ranking list is stale, reminder sent
     | "ranking_grace_period_ended" // User's ranking list is past grace period
@@ -1859,6 +1862,9 @@ export const notificationTypeValues = [
     "review_reply_received",
     "event_review_prompt",
     "event_attendance_prompt",
+    "review_hidden_pending",
+    "review_removed",
+    "review_restored",
     "ranking_stale_reminder",
     "ranking_grace_period_ended",
     "user_verified",
@@ -2632,6 +2638,37 @@ export const reviewSchema = z.object({
     createdAt: z.date(),
     updatedAt: z.date(),
 });
+
+// Reports (reviews, step 12, 2026-12-08). Generic, so posts, comments and users can be added as target
+// types later; reviews only for now. A report from an admin of the reviewed artist ("subject_admin")
+// hides the review at once until a superadmin removes or restores it; anyone else's only queues it.
+// Who reported is never shown to anyone, superadmins included. The "restored flags" count per artist
+// is calculated from here (G6), never stored on the circle.
+export const reportTargetTypeSchema = z.enum(["review"]);
+export const reportReasonSchema = z.enum(["spam", "abusive", "not_genuine", "private_info", "other"]);
+export const reportReporterRoleSchema = z.enum(["subject_admin", "user"]);
+export const reportStatusSchema = z.enum(["open", "removed", "restored", "dismissed"]);
+export const REPORT_NOTE_MAX_LENGTH = 500;
+
+export const reportSchema = z.object({
+    _id: z.any().optional(),
+    targetType: reportTargetTypeSchema,
+    targetId: z.string(),
+    // The circle the target belongs to (for a review: the reviewed artist).
+    subjectCircleId: z.string().optional(),
+    reporterDid: z.string(),
+    reporterRole: reportReporterRoleSchema,
+    reason: reportReasonSchema,
+    note: z.string().max(REPORT_NOTE_MAX_LENGTH).optional(),
+    status: reportStatusSchema,
+    resolvedBy: z.string().optional(),
+    resolvedAt: z.date().optional(),
+    createdAt: z.date(),
+});
+
+export type ReportReason = z.infer<typeof reportReasonSchema>;
+export type ReportStatus = z.infer<typeof reportStatusSchema>;
+export type Report = z.infer<typeof reportSchema>;
 
 export type ReviewKind = z.infer<typeof reviewKindSchema>;
 export type ReviewAuthorRole = z.infer<typeof reviewAuthorRoleSchema>;

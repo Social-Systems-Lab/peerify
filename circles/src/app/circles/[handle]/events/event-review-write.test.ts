@@ -337,3 +337,40 @@ describe("an ended event's RSVP box", () => {
         expect(html).not.toContain(EVENT_ENDED_TEXT);
     });
 });
+
+describe("hidden or removed reviews are locked (reviews, steps 12-13)", () => {
+    const doc = (subjectCircleId: string) =>
+        (fakeDb.col("Reviews").docs as any[]).find((r) => r.subjectCircleId === subjectCircleId);
+
+    test("a hidden review: left as it is when its box is unchanged or empty; a changed box refuses the save", async () => {
+        await save({ [HOST_ID]: "Host review", [ARTIST_2]: "Second review" });
+        doc(HOST_ID).hiddenAt = new Date();
+        // Unchanged or empty: the other review still saves, the hidden one stays as it was.
+        for (const hostText of ["Host review", ""]) {
+            const result = await save(
+                { [HOST_ID]: hostText, [ARTIST_2]: `Second, edited ${hostText.length}` },
+                "public_named",
+            );
+            expect(result.success).toBe(true);
+            expect(doc(HOST_ID).text).toBe("Host review");
+            expect(doc(HOST_ID).visibility).toBe("public_anonymous");
+        }
+        expect(doc(ARTIST_2).text).toBe("Second, edited 0");
+        const changed = await save({ [HOST_ID]: "Rewritten", [ARTIST_2]: "Another edit" });
+        expect(changed).toEqual({
+            success: false,
+            message: "Your review is hidden while we look at it, so it can't be changed for now.",
+        });
+        expect(doc(HOST_ID).text).toBe("Host review");
+        expect(doc(ARTIST_2).text).toBe("Second, edited 0");
+    });
+
+    test("a removed review can't be rewritten or deleted", async () => {
+        await save({ [HOST_ID]: "Host review" });
+        doc(HOST_ID).removedAt = new Date();
+        expect((await save({ [HOST_ID]: "A new one" })).success).toBe(false);
+        expect((await save({ [HOST_ID]: "", [ARTIST_2]: "Second review" })).success).toBe(true);
+        expect(doc(HOST_ID).text).toBe("Host review");
+        expect(doc(HOST_ID).removedAt instanceof Date).toBe(true);
+    });
+});

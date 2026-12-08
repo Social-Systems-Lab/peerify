@@ -68,6 +68,7 @@ export const ERASURE_COLLECTIONS = [
     "members",
     "userRelationships",
     "humanityVerifications",
+    "reports",
     "reviews",
     "hostFeedback",
     "verificationMessages",
@@ -566,7 +567,21 @@ export async function planAccountErasure(did: string): Promise<ErasurePlan> {
     );
     // Reviews (reviews, step 3): theirs and those of their own circles go; a reply they wrote on
     // someone else's review is dropped, the review stays.
-    del("reviews", await findAll("reviews", { $or: [{ authorDid: inDids }, { subjectCircleId: inOwn }] }));
+    const deletedReviews = del("reviews", await findAll("reviews", { $or: [{ authorDid: inDids }, { subjectCircleId: inOwn }] }));
+    // Reports (reviews, step 12): those about the reviews deleted above or about her own circles go; on
+    // others, she is anonymised as reporter or as the superadmin who decided.
+    del(
+        "reports",
+        await findAll("reports", {
+            $or: [{ targetType: "review", targetId: { $in: deletedReviews.map((r) => str(r._id)) } }, { subjectCircleId: inOwn }],
+        }),
+    );
+    for (const r of await findAll("reports", { $or: [{ reporterDid: inDids }, { resolvedBy: inDids }] })) {
+        update("reports", r, {
+            ...(dids.includes(r.reporterDid) ? { reporterDid: DELETED_USER_DID } : {}),
+            ...(dids.includes(r.resolvedBy) ? { resolvedBy: DELETED_USER_DID } : {}),
+        });
+    }
     for (const r of await findAll("reviews", { "reply.authorDid": inDids })) {
         update("reviews", r, {}, ["reply"]);
     }

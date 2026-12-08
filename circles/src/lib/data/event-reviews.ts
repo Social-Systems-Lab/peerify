@@ -16,7 +16,7 @@ import { IDENTITY_CIRCLE_PROJECTION } from "./circle";
 import { isVerifiedUser } from "@/lib/auth/verification";
 import { isPeerifyArtistIdentity } from "@/lib/peerify/artist-profile";
 import { eventHasEnded } from "@/lib/events/guest-attendance";
-import { REVIEW_MAX_LENGTH, REVIEW_WINDOW_DAYS } from "@/lib/reviews/review-display";
+import { REVIEW_MAX_LENGTH, REVIEW_WINDOW_DAYS, lockedReviewMessage } from "@/lib/reviews/review-display";
 import { enableReviewsModuleIfFirstTime } from "./review";
 import { reviewVisibilitySchema, type ReviewAuthorRole, type ReviewVisibility } from "@/models/models";
 
@@ -234,6 +234,19 @@ export const saveEventReviews = async (
         texts.set(circleId, text);
     }
     if (![...texts.values()].some(Boolean)) return { ok: false, message: REVIEW_NEEDS_TEXT };
+
+    // Hidden or removed reviews (steps 12-13) are left as they are: an empty or unchanged box is
+    // skipped, a changed one refuses the whole save before anything is written.
+    const existing = await Reviews.find({ kind: "event", eventId: String(eventId), authorDid } as any, {
+        projection: { subjectCircleId: 1, text: 1, hiddenAt: 1, removedAt: 1 },
+    }).toArray();
+    for (const review of existing) {
+        const locked = lockedReviewMessage(review);
+        const text = texts.get(String(review.subjectCircleId));
+        if (!locked || text === undefined) continue;
+        if (text && (review.removedAt || text !== review.text)) return { ok: false, message: locked };
+        texts.delete(String(review.subjectCircleId));
+    }
 
     const saved: string[] = [];
     const removed: string[] = [];

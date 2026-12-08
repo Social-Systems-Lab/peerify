@@ -640,9 +640,14 @@ export const Notifications = ({
                 case "event_host_change_requested":
                     return `/circles/${circleHandle}/settings/event-host-requests`;
                 case "review_reply_received":
+                case "review_hidden_pending":
+                case "review_restored":
                     return notification.reviewId
                         ? `/circles/${circleHandle}/reviews#review-${notification.reviewId}`
                         : `/circles/${circleHandle}/reviews`;
+                // The removed review no longer shows; the tab is where it was.
+                case "review_removed":
+                    return `/circles/${circleHandle}/reviews`;
                 case "admin_invitation_received":
                     // The invitee answers on the invitation page, which works for unpublished
                     // circles. Notifications sent before invitationId was added fall back to

@@ -22,6 +22,13 @@ export const anonymousReviewerName = (kind?: string): string =>
 export const REVIEW_WINDOW_DAYS = 30;
 export const REVIEW_MAX_LENGTH = 2000;
 
+// A review an artist flag hid, or a superadmin removed (steps 12-13), can't be changed or deleted by its
+// author: the decision is about the text that was reported.
+export const REVIEW_HIDDEN_LOCKED = "Your review is hidden while we look at it, so it can't be changed for now.";
+export const REVIEW_REMOVED_LOCKED = "Your review was removed, so it can't be changed or written again.";
+export const lockedReviewMessage = (review: { hiddenAt?: unknown; removedAt?: unknown } | null | undefined) =>
+    review?.removedAt ? REVIEW_REMOVED_LOCKED : review?.hiddenAt ? REVIEW_HIDDEN_LOCKED : null;
+
 export const REVIEW_BADGES: Record<ReviewAuthorRole, string> = {
     guest: "Attended",
     crew: "Crew",

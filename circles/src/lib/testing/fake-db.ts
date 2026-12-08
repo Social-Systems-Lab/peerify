@@ -50,6 +50,7 @@ const COLLECTION_NAMES = [
     "HumanityVerifications",
     "Reviews",
     "HostFeedbacks",
+    "Reports",
     "PlatformSettingsCollection",
     "RateLimits",
     "UsedAltchaChallenges",

@@ -13,7 +13,7 @@ import { ObjectId } from "mongodb";
 import { Circles, Members, Reviews } from "./db";
 import { isVerifiedUser } from "@/lib/auth/verification";
 import { isPeerifyArtistIdentity } from "@/lib/peerify/artist-profile";
-import { REVIEW_MAX_LENGTH } from "@/lib/reviews/review-display";
+import { REVIEW_MAX_LENGTH, REVIEW_REMOVED_LOCKED, lockedReviewMessage } from "@/lib/reviews/review-display";
 import { countVerifiedVouches, getDidsWithVerifiedVouch, getVerifiedUserDids } from "./proof-of-humanity";
 import { REVIEWS_MODULE, enableReviewsModuleIfFirstTime } from "./review";
 import { REVIEW_NEEDS_VERIFIED, REVIEW_TOO_LONG } from "./event-reviews";
@@ -42,19 +42,16 @@ export type MemberReviewEligibility =
 // An artist circle, and whether it has switched Reviews off (it was switched on once and isn't now).
 const loadSubject = async (subjectCircleId: string) => {
     if (!ObjectId.isValid(String(subjectCircleId))) return null;
-    const circle = await Circles.findOne(
-        { _id: new ObjectId(String(subjectCircleId)) } as any,
-        {
-            projection: {
-                handle: 1,
-                did: 1,
-                circleType: 1,
-                metadata: 1,
-                enabledModules: 1,
-                reviewsAutoEnabledAt: 1,
-            },
+    const circle = await Circles.findOne({ _id: new ObjectId(String(subjectCircleId)) } as any, {
+        projection: {
+            handle: 1,
+            did: 1,
+            circleType: 1,
+            metadata: 1,
+            enabledModules: 1,
+            reviewsAutoEnabledAt: 1,
         },
-    );
+    });
     if (!circle || !isPeerifyArtistIdentity(circle as any)) return null;
     const reviewsOff = !!circle.reviewsAutoEnabledAt && !(circle.enabledModules ?? []).includes(REVIEWS_MODULE);
     return { circle, reviewsOff };
@@ -69,6 +66,20 @@ export const getMemberReviewEligibility = async (
     if (subject.reviewsOff) return { eligible: false, reason: MEMBER_REVIEW_REVIEWS_OFF, fixable: false };
     if (!viewerDid) return { eligible: false, reason: MEMBER_REVIEW_SIGN_IN, fixable: false };
     if (subject.circle.did === viewerDid) return { eligible: false, reason: MEMBER_REVIEW_OWN_ARTIST, fixable: false };
+    // A removed review (step 13) can't be written again.
+    if (
+        await Reviews.findOne(
+            {
+                kind: "member",
+                subjectCircleId: String(subjectCircleId),
+                authorDid: viewerDid,
+                removedAt: { $exists: true },
+            } as any,
+            { projection: { _id: 1 } },
+        )
+    ) {
+        return { eligible: false, reason: REVIEW_REMOVED_LOCKED, fixable: false };
+    }
 
     const membership = await Members.findOne({ userDid: viewerDid, circleId: String(subjectCircleId) });
     if ((membership?.userGroups ?? []).some((group) => CONFLICT_GROUPS.includes(group))) {
@@ -122,6 +133,11 @@ export const saveMemberReview = async (
     if (!eligibility.eligible) return { ok: false, message: eligibility.reason };
 
     const key = { kind: "member" as const, authorDid, subjectCircleId: eligibility.subjectCircleId };
+    // Hidden or removed (steps 12-13): neither changed nor deleted by its author.
+    const locked = lockedReviewMessage(
+        await Reviews.findOne(key as any, { projection: { hiddenAt: 1, removedAt: 1 } }),
+    );
+    if (locked) return { ok: false, message: locked };
     if (!text) {
         const result = await Reviews.deleteOne(key as any);
         return { ok: true, saved: false, removed: result.deletedCount > 0, handle: eligibility.handle };
@@ -153,7 +169,11 @@ export const memberReviewAuthorsInGoodStanding = async (
         getVerifiedUserDids(unique),
         getDidsWithVerifiedVouch(unique),
         Members.find(
-            { circleId: String(subjectCircleId), userDid: { $in: unique }, userGroups: { $in: CONFLICT_GROUPS } } as any,
+            {
+                circleId: String(subjectCircleId),
+                userDid: { $in: unique },
+                userGroups: { $in: CONFLICT_GROUPS },
+            } as any,
             { projection: { userDid: 1 } },
         ).toArray(),
     ]);
