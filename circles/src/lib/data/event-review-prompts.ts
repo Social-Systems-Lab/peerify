@@ -9,12 +9,18 @@
 //   with "See and manage guests" on the host circle (canReadHostFeedback).
 // Each event is claimed first by setting reviewPromptSentAt atomically, so overlapping or repeated runs
 // never prompt a show twice. Payloads carry the host circle, the event id and its name only.
+//
+// A guest ticked as attended after the show has ended (and while reviews are open) gets the prompt
+// right then (promptGuestAfterAttendanceTick, Tim 2026-12-08). Each guest is prompted at most once,
+// by whichever comes first: their confirmation entry's reviewPromptedAt is set atomically before
+// notifying. Crew aren't on the guest list; the event claim alone covers them.
 
 import { ObjectId } from "mongodb";
 import { EventRsvps, Events, Members, Reviews, Tasks } from "./db";
 import { getEventReviewEligibility } from "./event-reviews";
 import { canReadHostFeedback } from "./host-feedback";
 import { getCircleById } from "./circle";
+import { eventHasEnded } from "@/lib/events/guest-attendance";
 import { sendNotifications } from "./notifications";
 import { sanitizeObjectForJSON } from "@/lib/utils/sanitize";
 
@@ -29,7 +35,7 @@ type PromptEvent = {
     createdBy?: string;
     recurrence?: unknown;
     endAt: Date;
-    guestConfirmations?: { userDid: string; attendance?: string }[];
+    guestConfirmations?: { userDid: string; attendance?: string; reviewPromptedAt?: Date }[];
 };
 
 export type ReviewPromptRunOptions = { now?: Date; dryRun?: boolean };
@@ -62,7 +68,10 @@ const attendeeDids = async (event: PromptEvent): Promise<string[]> => {
 const reviewPromptRecipients = async (event: PromptEvent, now: Date): Promise<string[]> => {
     const eventId = String(event._id);
     const recipients: string[] = [];
+    // Guests already prompted (ticked as attended after the show) aren't counted again.
+    const prompted = new Set((event.guestConfirmations ?? []).filter((c) => c.reviewPromptedAt).map((c) => c.userDid));
     for (const did of await attendeeDids(event)) {
+        if (prompted.has(did)) continue;
         if (await Reviews.findOne({ eventId, authorDid: did } as any, { projection: { _id: 1 } })) continue;
         const eligibility = await getEventReviewEligibility(eventId, did, now);
         if (eligibility.eligible) recipients.push(did);
@@ -88,6 +97,78 @@ const attendancePromptRecipients = async (event: PromptEvent): Promise<string[]>
         if (await canReadHostFeedback(event, did)) organisers.push(did);
     }
     return organisers;
+};
+
+// Claim one guest's prompt: sets reviewPromptedAt on their confirmation entry if it isn't set yet.
+const claimGuestPrompt = async (eventId: ObjectId, guestDid: string, now: Date): Promise<boolean> => {
+    const result = await Events.updateOne(
+        {
+            _id: eventId,
+            guestConfirmations: { $elemMatch: { userDid: guestDid, reviewPromptedAt: { $exists: false } } },
+        } as any,
+        { $set: { "guestConfirmations.$.reviewPromptedAt": now } } as any,
+    );
+    return result.modifiedCount > 0;
+};
+
+// Of these reviewers, the ones to notify now: guests whose prompt this call claimed, and crew who
+// aren't on the guest list.
+const claimReviewers = async (event: PromptEvent, dids: string[], now: Date): Promise<string[]> => {
+    const guests = new Set((event.guestConfirmations ?? []).map((c) => c.userDid));
+    const claimed: string[] = [];
+    for (const did of dids) {
+        if (!guests.has(did) || (await claimGuestPrompt(event._id, did, now))) claimed.push(did);
+    }
+    return claimed;
+};
+
+const notifyEvent = async (
+    type: "event_review_prompt" | "event_attendance_prompt",
+    event: PromptEvent,
+    dids: string[],
+) => {
+    if (!dids.length) return false;
+    const circle = await getCircleById(String(event.circleId));
+    if (!circle) return false;
+    await sendNotifications(
+        type,
+        dids.map((did) => ({ did })),
+        sanitizeObjectForJSON({ circle, eventId: String(event._id), eventName: event.title }),
+    );
+    return true;
+};
+
+/**
+ * An organiser ticked this guest as attended. If the show has ended, reviews are still open, and the
+ * guest may review it, hasn't, and was never prompted, send them "Review this show" now. Returns
+ * whether it did. Never throws.
+ */
+export const promptGuestAfterAttendanceTick = async (
+    eventId: string,
+    guestDid: string,
+    now: Date = new Date(),
+): Promise<boolean> => {
+    try {
+        if (!ObjectId.isValid(String(eventId)) || String(eventId).includes("_")) return false;
+        const event = (await Events.findOne({ _id: new ObjectId(String(eventId)) } as any, {
+            projection: { circleId: 1, title: 1, recurrence: 1, startAt: 1, endAt: 1, guestConfirmations: 1 },
+        })) as unknown as PromptEvent | null;
+        if (!event || !eventHasEnded(event, now)) return false;
+        const entry = (event.guestConfirmations ?? []).find((c) => c.userDid === guestDid);
+        if (!entry || entry.attendance === "no_show" || entry.reviewPromptedAt) return false;
+        if (
+            await Reviews.findOne({ eventId: String(event._id), authorDid: guestDid } as any, {
+                projection: { _id: 1 },
+            })
+        )
+            return false;
+        if (!(await getEventReviewEligibility(String(event._id), guestDid, now)).eligible) return false;
+        if (!(await claimGuestPrompt(event._id, guestDid, now))) return false;
+        return await notifyEvent("event_review_prompt", event, [guestDid]);
+    } catch (error) {
+        console.error(`Error prompting a ticked guest for event ${eventId}:`, error);
+        return false;
+    }
 };
 
 export const processEventReviewPrompts = async (
@@ -145,29 +226,9 @@ export const processEventReviewPrompts = async (
             );
             if (!claim.modifiedCount) continue;
             stats.promptedEvents += 1;
-            if (!reviewers.length && !organisers.length) continue;
-
-            const circle = await getCircleById(String(event.circleId));
-            if (!circle) continue;
-            const payload = sanitizeObjectForJSON({
-                circle,
-                eventId: String(event._id),
-                eventName: event.title,
-            });
-            if (reviewers.length) {
-                await sendNotifications(
-                    "event_review_prompt",
-                    reviewers.map((did) => ({ did })),
-                    payload,
-                );
-                stats.reviewPrompts += reviewers.length;
-            }
-            if (organisers.length) {
-                await sendNotifications(
-                    "event_attendance_prompt",
-                    organisers.map((did) => ({ did })),
-                    payload,
-                );
+            const claimed = await claimReviewers(event, reviewers, now);
+            if (await notifyEvent("event_review_prompt", event, claimed)) stats.reviewPrompts += claimed.length;
+            if (await notifyEvent("event_attendance_prompt", event, organisers)) {
                 stats.attendancePrompts += organisers.length;
             }
         } catch (error) {

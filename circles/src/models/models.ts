@@ -2451,6 +2451,9 @@ export const eventSchema = z.object({
                 attendance: eventGuestAttendanceSchema.optional(),
                 attendanceMarkedAt: z.date().optional(),
                 attendanceMarkedBy: didSchema.optional(),
+                // When this guest got "Review this show" (reviews, step 11): set once, atomically, by the
+                // hourly prompt or by an organiser ticking them as attended after the show. Never twice.
+                reviewPromptedAt: z.date().optional(),
             }),
         )
         .optional(),

@@ -48,7 +48,7 @@ mock.module("@/lib/data/notifications", () => ({
     },
 }));
 
-const { processEventReviewPrompts } = await import("./event-review-prompts");
+const { processEventReviewPrompts, promptGuestAfterAttendanceTick } = await import("./event-review-prompts");
 const { buildNotificationBody } = realNotifications;
 const { getPushCategoryForType, resolvePushUrl } = await import("./push");
 const { GET: route } = await import("@/app/api/cron/event-review-prompts/route");
@@ -307,5 +307,78 @@ describe("the route", () => {
         expectFields(body, { success: true, dryRun: true });
         for (const canary of [GUEST, ORGANISER, "CANARY NAME"]) expect(JSON.stringify(body)).not.toContain(canary);
         expect(sent).toHaveLength(0);
+    });
+});
+
+describe("ticked as attended after the show (Tim, 2026-12-08)", () => {
+    const LATE = "did:test:late";
+    const entryOf = (did: string) => eventById(EVENT_ID).guestConfirmations.find((c: any) => c.userDid === did);
+    const tick = (did: string, at: Date = NOW) => {
+        const entry = entryOf(did);
+        if (entry) entry.attendance = "attended";
+        else eventById(EVENT_ID).guestConfirmations.push(confirmed(did, { attendance: "attended" }));
+        return promptGuestAfterAttendanceTick(EVENT_ID, did, at);
+    };
+    const seedWithLate = (extra: Record<string, unknown> = {}) => {
+        seed([eventDoc(EVENT_ID, extra)]);
+        fakeDb.col("Circles").docs.push(person(LATE));
+    };
+
+    test("an organiser ticks a guest after the show: the guest is prompted at once, and only once", async () => {
+        seedWithLate({ endAt: hoursBefore(2), startAt: hoursBefore(4) });
+        expect(await tick(LATE)).toBe(true);
+        expect(sent.map((s) => [s.type, s.to])).toEqual([["event_review_prompt", [LATE]]]);
+        expect(sent[0].payload.eventId).toBe(EVENT_ID);
+        expect(entryOf(LATE).reviewPromptedAt).toEqual(NOW);
+        // Unticked and ticked again: no second prompt.
+        entryOf(LATE).attendance = "no_show";
+        expect(await tick(LATE, new Date(NOW.getTime() + HOUR))).toBe(false);
+        expect(sent).toHaveLength(1);
+    });
+
+    test("the hourly run later skips the guest who was already prompted, and prompts the rest", async () => {
+        seedWithLate({ endAt: hoursBefore(2), startAt: hoursBefore(4) });
+        await tick(LATE);
+        const later = new Date(NOW.getTime() + 24 * HOUR);
+        expect((await processEventReviewPrompts({ now: later, dryRun: true })).reviewPrompts).toBe(3);
+        const stats = await processEventReviewPrompts({ now: later });
+        expect(sent.map((s) => s.to)).toEqual([[LATE], [CREW, GUEST, GUEST_2].sort()]);
+        expect(stats.reviewPrompts).toBe(3);
+    });
+
+    test("ticked after the hourly run (the G9 case): prompted; a guest the run prompted isn't prompted again", async () => {
+        seedWithLate();
+        await processEventReviewPrompts({ now: NOW });
+        expect(entryOf(GUEST).reviewPromptedAt).toEqual(NOW);
+        const later = new Date(NOW.getTime() + 30 * HOUR);
+        expect(await tick(LATE, later)).toBe(true);
+        expect(await tick(GUEST, later)).toBe(false);
+        expect(sent.map((s) => s.to)).toEqual([[CREW, GUEST, GUEST_2].sort(), [LATE]]);
+    });
+
+    test("no prompt before the show ends, after reviews close, or to someone who can't or already did review", async () => {
+        seedWithLate({ startAt: hoursBefore(1), endAt: new Date(NOW.getTime() + HOUR) });
+        expect(await tick(LATE)).toBe(false);
+        expect(entryOf(LATE).reviewPromptedAt).toBeUndefined();
+
+        seedWithLate({ startAt: hoursBefore(24 * 31 + 2), endAt: hoursBefore(24 * 31) });
+        expect(await tick(LATE)).toBe(false);
+
+        seedWithLate({ endAt: hoursBefore(2), startAt: hoursBefore(4) });
+        expect(await tick(REVIEWED)).toBe(false);
+        expect(await tick(UNVERIFIED)).toBe(false);
+        expect(await tick(HOST_ADMIN_GUEST)).toBe(false);
+        expect(sent).toHaveLength(0);
+    });
+
+    test("two ticks at the same moment: one prompt", async () => {
+        seedWithLate({ endAt: hoursBefore(2), startAt: hoursBefore(4) });
+        eventById(EVENT_ID).guestConfirmations.push(confirmed(LATE, { attendance: "attended" }));
+        const results = await Promise.all([
+            promptGuestAfterAttendanceTick(EVENT_ID, LATE, NOW),
+            promptGuestAfterAttendanceTick(EVENT_ID, LATE, NOW),
+        ]);
+        expect(results.filter(Boolean)).toHaveLength(1);
+        expect(sent).toHaveLength(1);
     });
 });

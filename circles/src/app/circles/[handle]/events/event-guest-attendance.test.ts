@@ -200,3 +200,27 @@ describe("the guest list", () => {
         expect(result.guests.every((guest) => guest.attended === undefined)).toBe(true);
     });
 });
+
+describe("ticking after the show prompts the guest to review (reviews, step 11)", () => {
+    test("BO, ticked after the show on an artist's event, gets 'Review this show' once; nobody else does", async () => {
+        const host = fakeDb.col("Circles").docs.find((c) => c.handle === "host")!;
+        host.metadata = { peerify: { managedIdentity: true, identityType: "band" } };
+        fakeDb.col("Notifications").docs.length = 0;
+        const prompts = () =>
+            (fakeDb.col("Notifications").docs as any[]).filter((n) => n.type === "event_review_prompt");
+
+        expect((await mark(BO, true)).success).toBe(true);
+        expect(prompts().map((n) => n.userId)).toEqual([BO]);
+        await mark(BO, false);
+        await mark(BO, true);
+        expect(prompts().map((n) => n.userId)).toEqual([BO]);
+    });
+
+    test("ticking during the show sends nothing", async () => {
+        seed({ ...confirmedAnn(), startAt: new Date(Date.now() - HOUR), endAt: new Date(Date.now() + HOUR) });
+        const host = fakeDb.col("Circles").docs.find((c) => c.handle === "host")!;
+        host.metadata = { peerify: { managedIdentity: true, identityType: "band" } };
+        expect((await mark(BO, true)).success).toBe(true);
+        expect((fakeDb.col("Notifications").docs as any[]).filter((n) => n.type === "event_review_prompt")).toEqual([]);
+    });
+});

@@ -105,6 +105,7 @@ import { shouldShowEventCrewPanel, summarizeEventCrew, type EventCrewPanel } fro
 import { isProfileTabEvent } from "@/lib/events/profile-events";
 import { resolveViewerIsAdmin } from "@/lib/data/circle";
 import { canViewFollowerList } from "@/lib/data/follower-list-access";
+import { promptGuestAfterAttendanceTick } from "@/lib/data/event-review-prompts";
 import { listAcceptedConnectionsForUserDid, searchAcceptedConnectionsForUserDid } from "@/lib/data/relationships";
 import { isPeerifyArtistIdentity, isPeerifyVenueIdentity } from "@/lib/peerify/artist-profile";
 import {
@@ -2245,6 +2246,8 @@ export async function markEventGuestAttendanceAction(
             loaded.userDid,
         );
         if (!result.ok) return { success: false, message: result.message };
+        // Ticked after the show: the guest gets "Review this show" now, once (reviews, step 11).
+        if (attended) await promptGuestAfterAttendanceTick(eventId, guestDid);
 
         revalidatePath(`/circles/${circleHandle}/events/${eventId}`);
         return { success: true, message: attended ? "Marked as attended" : "Marked as not attended" };
