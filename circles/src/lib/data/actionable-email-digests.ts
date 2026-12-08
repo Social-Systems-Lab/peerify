@@ -3,7 +3,18 @@ import { Circles, Notifications } from "./db";
 import { sendEmail } from "./email";
 import type { NotificationType } from "@/models/models";
 
-const DAILY_DIGEST_INTERVAL_MS = 24 * 60 * 60 * 1000;
+// Digest safety (reviews build plan, step 9b, 2026-12-08). A notification counts toward a digest only if
+// it is unread, has never been emailed (lastEmailedAt unset) and was created between 24 and 48 hours ago.
+// So a first run after the job has been off can't flood (only the last two days count, whatever piled
+// up), and nothing is ever emailed twice. Before this, any unread notification older than a day counted,
+// with no upper limit and no "already emailed" check: the same "N unread messages" email went out every
+// day for as long as they stayed unread.
+const HOUR_MS = 60 * 60 * 1000;
+export const DIGEST_WINDOW_NEWEST_MS = 24 * HOUR_MS;
+export const DIGEST_WINDOW_OLDEST_MS = 48 * HOUR_MS;
+// At most one digest per user in this time. Shorter than a day so that, with hourly runs, a notification
+// that enters the window just after a user's digest still goes out in a later run before it leaves it.
+export const DIGEST_MIN_GAP_MS = 20 * HOUR_MS;
 const DEFAULT_PROCESS_LIMIT = 100;
 
 const DIGEST_CATEGORY_DEFINITIONS = [
@@ -91,11 +102,36 @@ const markUserDigestSent = async (userId: ObjectId, sentAt: Date) => {
     );
 };
 
-const getCandidateUsers = async (cutoff: Date, limit: number): Promise<DigestCandidateUser[]> =>
+const ALL_DIGEST_NOTIFICATION_TYPES: NotificationType[] = DIGEST_CATEGORY_DEFINITIONS.flatMap((category) => [
+    ...category.notificationTypes,
+]);
+
+type WindowNotification = { _id: ObjectId; userId: string; type: NotificationType };
+
+// The notifications that may go into a digest now: unread, never emailed, created in the window.
+const getWindowNotifications = async (now: Date): Promise<WindowNotification[]> =>
+    (await Notifications.find(
+        {
+            isRead: false,
+            lastEmailedAt: { $exists: false },
+            type: { $in: ALL_DIGEST_NOTIFICATION_TYPES },
+            createdAt: {
+                $gt: new Date(now.getTime() - DIGEST_WINDOW_OLDEST_MS),
+                $lte: new Date(now.getTime() - DIGEST_WINDOW_NEWEST_MS),
+            },
+        },
+        { projection: { _id: 1, userId: 1, type: 1 } },
+    ).toArray()) as unknown as WindowNotification[];
+
+const getCandidateUsers = async (
+    dids: string[],
+    lastDigestCutoff: Date,
+    limit: number,
+): Promise<DigestCandidateUser[]> =>
     (await Circles.find(
         {
             circleType: "user",
-            did: { $exists: true, $type: "string", $ne: "" },
+            did: { $in: dids, $type: "string", $ne: "" },
             email: { $exists: true, $type: "string", $ne: "" },
             // No digest to an address marked unconfirmed (2026-11-29): it may be a stranger's address a bot
             // signed up with, or an account a superadmin made that the owner hasn't claimed yet. Every
@@ -112,7 +148,7 @@ const getCandidateUsers = async (cutoff: Date, limit: number): Promise<DigestCan
                 {
                     $or: [
                         { lastActionableEmailDigestAt: { $exists: false } },
-                        { lastActionableEmailDigestAt: { $lte: cutoff } },
+                        { lastActionableEmailDigestAt: { $lte: lastDigestCutoff } },
                     ],
                 },
             ],
@@ -140,10 +176,40 @@ const getEnabledNotificationTypes = (user: DigestCandidateUser): NotificationTyp
         isCategoryEnabled(user, category) ? [...category.notificationTypes] : [],
     );
 
-export const processDailyActionableEmailDigests = async (limit: number = DEFAULT_PROCESS_LIMIT) => {
-    const now = new Date();
-    const cutoff = new Date(now.getTime() - DAILY_DIGEST_INTERVAL_MS);
-    const stats = {
+export type DigestRunOptions = {
+    limit?: number;
+    // Count only: nothing is sent and nothing is written. Works without Postmark configured.
+    dryRun?: boolean;
+    now?: Date;
+};
+
+// Counts only, never names, addresses or DIDs: the route returns this as is.
+export type DigestRunStats = {
+    dryRun: boolean;
+    emailConfigured: boolean;
+    windowFrom: string;
+    windowTo: string;
+    windowNotifications: number;
+    usersWithWindowNotifications: number;
+    scannedUsers: number;
+    eligibleUsers: number;
+    sent: number;
+    skipped: number;
+    failed: number;
+};
+
+export const processDailyActionableEmailDigests = async (options: DigestRunOptions = {}): Promise<DigestRunStats> => {
+    const now = options.now ?? new Date();
+    const limit = options.limit ?? DEFAULT_PROCESS_LIMIT;
+    const dryRun = !!options.dryRun;
+    const emailConfigured = !!process.env.POSTMARK_API_TOKEN && !!process.env.POSTMARK_SENDER_EMAIL;
+    const stats: DigestRunStats = {
+        dryRun,
+        emailConfigured,
+        windowFrom: new Date(now.getTime() - DIGEST_WINDOW_OLDEST_MS).toISOString(),
+        windowTo: new Date(now.getTime() - DIGEST_WINDOW_NEWEST_MS).toISOString(),
+        windowNotifications: 0,
+        usersWithWindowNotifications: 0,
         scannedUsers: 0,
         eligibleUsers: 0,
         sent: 0,
@@ -151,44 +217,37 @@ export const processDailyActionableEmailDigests = async (limit: number = DEFAULT
         failed: 0,
     };
 
-    if (!process.env.POSTMARK_API_TOKEN || !process.env.POSTMARK_SENDER_EMAIL) {
+    if (!dryRun && !emailConfigured) {
         return stats;
     }
 
-    const candidateUsers = await getCandidateUsers(cutoff, limit);
+    const windowNotifications = await getWindowNotifications(now);
+    const byUser = new Map<string, WindowNotification[]>();
+    for (const notification of windowNotifications) {
+        if (!notification.userId) continue;
+        byUser.set(notification.userId, [...(byUser.get(notification.userId) ?? []), notification]);
+    }
+    stats.windowNotifications = windowNotifications.length;
+    stats.usersWithWindowNotifications = byUser.size;
+    if (!byUser.size) {
+        return stats;
+    }
+
+    const candidateUsers = await getCandidateUsers(
+        Array.from(byUser.keys()),
+        new Date(now.getTime() - DIGEST_MIN_GAP_MS),
+        limit,
+    );
     const baseUrl = getEmailBaseUrl();
 
     for (const user of candidateUsers) {
         stats.scannedUsers += 1;
 
         const enabledNotificationTypes = getEnabledNotificationTypes(user);
-        if (!enabledNotificationTypes.length) {
-            stats.skipped += 1;
-            continue;
-        }
-
-        const unreadNotifications = await Notifications.find(
-            {
-                userId: user.did,
-                isRead: false,
-                type: { $in: enabledNotificationTypes },
-            },
-            {
-                projection: {
-                    _id: 1,
-                    type: 1,
-                    createdAt: 1,
-                },
-            },
-        ).toArray();
-
+        const unreadNotifications = (byUser.get(user.did) ?? []).filter((notification) =>
+            enabledNotificationTypes.includes(notification.type),
+        );
         if (!unreadNotifications.length) {
-            stats.skipped += 1;
-            continue;
-        }
-
-        const hasDigestEligibleActivity = unreadNotifications.some((notification) => notification.createdAt <= cutoff);
-        if (!hasDigestEligibleActivity) {
             stats.skipped += 1;
             continue;
         }
@@ -215,6 +274,9 @@ export const processDailyActionableEmailDigests = async (limit: number = DEFAULT
         }
 
         stats.eligibleUsers += 1;
+        if (dryRun) {
+            continue;
+        }
 
         try {
             await sendEmail({
@@ -225,13 +287,14 @@ export const processDailyActionableEmailDigests = async (limit: number = DEFAULT
                     notifications: summaryLines,
                     actionUrl: baseUrl,
                     productUrl: baseUrl,
-                    introText: "You have activity waiting on Peerify.",
-                    bodyText: "Here is your daily digest of actionable updates.",
+                    introText: "You have unread activity on Peerify from yesterday.",
+                    bodyText: "Here is what is still waiting for you.",
                     summaryText: summaryLines.join(" • "),
                     actionText: "Open Peerify",
                 },
             });
 
+            // Only the notifications this email counted: each is emailed once, never again.
             await Promise.all([
                 markNotificationsEmailed(
                     unreadNotifications

@@ -10,7 +10,9 @@ export async function GET(req: NextRequest) {
     }
 
     try {
-        const result = await processDailyActionableEmailDigests();
+        // ?dryRun=1: counts only (how many would get a digest now); sends nothing, writes nothing.
+        const dryRun = req.nextUrl.searchParams.get("dryRun") === "1";
+        const result = await processDailyActionableEmailDigests({ dryRun });
         return NextResponse.json({ success: true, ...result });
     } catch (error) {
         console.error("Error processing actionable email digests:", error);
