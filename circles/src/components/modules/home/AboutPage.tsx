@@ -58,6 +58,8 @@ import { UpcomingShiftsPanel } from "./upcoming-shifts-panel";
 import type { FundingAskDisplay, TaskDisplay } from "@/models/models";
 import TeamCard, { shouldShowTeamCard } from "./team-card";
 import MemberReview from "@/components/modules/reviews/member-review";
+import ReviewsHighlightsCard from "@/components/modules/reviews/reviews-highlights-card";
+import type { PublicReview } from "@/lib/data/review";
 import type { TeamCardData, TeamCardRole } from "@/lib/peerify/team-card";
 import { ProofOfHumanityCard } from "./proof-of-humanity-card";
 import type { HumanityVerificationSummary } from "@/lib/data/proof-of-humanity";
@@ -94,6 +96,8 @@ interface AboutPageProps {
     viewerOnTeamCard?: boolean;
     proofOfHumanitySummary?: HumanityVerificationSummary | null;
     featuredTracks?: FeaturedTrack[];
+    // Reviews highlights (reviews, step 9): from getReviewHighlights; empty hides the card.
+    reviewHighlights?: PublicReview[];
 }
 
 type FeaturedTrack = {
@@ -165,6 +169,7 @@ export default function AboutPage({
     viewerOnTeamCard = false,
     proofOfHumanitySummary = null,
     featuredTracks = [],
+    reviewHighlights = [],
 }: AboutPageProps) {
     const isCompact = useIsCompact();
     const router = useRouter();
@@ -439,8 +444,10 @@ export default function AboutPage({
     const showArtistBookingCard =
         PEERIFY_BOOKING_ENQUIRIES_ENABLED && isPeerifyArtistProfile && peerifyArtistProfile.bookingEnabled;
     const hasTeamCard = !isUserProfile && !!teamCard && shouldShowTeamCard(teamCard, viewerTeamRole);
+    const shouldShowReviewHighlights = isPeerifyArtistProfile && reviewHighlights.length > 0 && !!circle.handle;
     const hasSidebarContent =
         isPeerifyArtistProfile ||
+        shouldShowReviewHighlights ||
         hasTeamCard ||
         hasBandInfoContent ||
         shouldShowProfileStatus ||
@@ -1119,8 +1126,20 @@ export default function AboutPage({
                                 </div>
                             )}
 
-                            {/* Member reviews (reviews, step 7): renders only for people who may write one. */}
-                            {isPeerifyArtistProfile && circle.handle && (
+                            {/* Reviews highlights (reviews, step 9), below Team; it carries "Write a review". */}
+                            {shouldShowReviewHighlights && circle.handle && (
+                                <div className="md:order-[27]">
+                                    <ReviewsHighlightsCard
+                                        circleHandle={circle.handle}
+                                        artistName={circle.name}
+                                        reviews={reviewHighlights}
+                                        isCompact={isCompact}
+                                    />
+                                </div>
+                            )}
+                            {/* Member reviews (reviews, step 7), when there are no highlights: renders only for
+                                people who may write one. */}
+                            {isPeerifyArtistProfile && !shouldShowReviewHighlights && circle.handle && (
                                 <div className="md:order-[27] empty:hidden">
                                     <MemberReview circleHandle={circle.handle} artistName={circle.name} variant="card" />
                                 </div>

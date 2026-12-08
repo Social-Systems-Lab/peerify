@@ -13,6 +13,7 @@ import type { FundingAskDisplay } from "@/models/models";
 import { getFundingCirclePermissions, isFundingEnabledForCircle, listFundingAsksByCircleId } from "@/lib/data/funding";
 import { getMember } from "@/lib/data/member";
 import { getTeamCard } from "@/lib/data/team-card";
+import { getReviewHighlights } from "@/lib/data/review";
 import { teamCardRoleOf, type TeamCardData, type TeamCardRole } from "@/lib/peerify/team-card";
 import { getHumanityVerificationSummary } from "@/lib/data/proof-of-humanity";
 import { isPeerifyArtistIdentity, isPeerifyManagedIdentity, isPeerifyVenueIdentity } from "@/lib/peerify/artist-profile";
@@ -82,6 +83,9 @@ export default async function CircleHomePage(props: PageProps) {
         viewerTeamRole = teamCardRoleOf(viewerMember?.userGroups);
         viewerOnTeamCard = !!viewerTeamRole && viewerMember?.teamCardVisible === true;
     }
+
+    // Reviews highlights (reviews, step 9): artists only, when the Reviews module is on.
+    const reviewHighlights = isPeerifyArtistProfile ? await getReviewHighlights(circle, viewerDid) : [];
 
     // Same condition as AboutPage's shouldShowVerifiedContributions — while the panel is hidden,
     // don't load (or send to the client) any contribution data at all.
@@ -305,6 +309,7 @@ export default async function CircleHomePage(props: PageProps) {
             viewerOnTeamCard={viewerOnTeamCard}
             proofOfHumanitySummary={proofOfHumanitySummary ? JSON.parse(JSON.stringify(proofOfHumanitySummary)) : null}
             featuredTracks={featuredTracks}
+            reviewHighlights={reviewHighlights}
         />
     );
 }

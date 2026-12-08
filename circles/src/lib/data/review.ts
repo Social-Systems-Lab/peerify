@@ -7,6 +7,7 @@ import { ObjectId } from "mongodb";
 import { Circles, Events, Members, Reviews, Tasks } from "./db";
 import { getCirclesByDids } from "./circle";
 import { features } from "./constants";
+import { isAuthorized } from "@/lib/auth/auth";
 import {
     anonymousReviewerName,
     publicVenueCircleId,
@@ -334,4 +335,25 @@ export const getReviewsForCircle = async (
         else if (viewerIsAdmin) result.privateToAdmins.push(privateShape);
     }
     return result;
+};
+
+export const REVIEW_HIGHLIGHTS_COUNT = 3;
+
+/**
+ * The "Reviews highlights" card on an artist's About page (step 9, 2026-12-08): up to 3 featured
+ * reviews, newest first; if none is featured, the 3 latest public reviews. Built from the signed-out
+ * view of the Reviews tab, so it carries the same rules (public, live, author still in good standing)
+ * and nothing that is only the viewer's own. Empty when the Reviews module is off or the viewer may
+ * not view reviews.
+ */
+export const getReviewHighlights = async (
+    circle: { _id?: unknown; enabledModules?: string[] },
+    viewerDid?: string | null,
+): Promise<PublicReview[]> => {
+    if (!circle?._id || !(circle.enabledModules ?? []).includes(REVIEWS_MODULE)) return [];
+    const circleId = String(circle._id);
+    if (!(await isAuthorized(viewerDid ?? undefined, circleId, features.reviews.view))) return [];
+    const { public: reviews } = await getReviewsForCircle(circleId, null);
+    const featured = reviews.filter((review) => review.featured);
+    return (featured.length ? featured : reviews).slice(0, REVIEW_HIGHLIGHTS_COUNT);
 };
