@@ -663,11 +663,10 @@ const limitMentions = <M extends MentionBearing>(
             : mention,
     );
 };
-// The Verified badge next to the name stays (Tim, 2026-11-22), as a boolean only. The Founding
-// Member flag doesn't (Tim, 2026-11-23): full views and connections keep it, so a verified founding
-// member reads "Verified" to a stranger. circleType is kept only when the author
-// already had it: the feed and comment authors don't, so no viewer gets a badge there, and adding
-// it would show "Incomplete profile" next to every stranger.
+// isVerified stays as a boolean only (Tim, 2026-11-22; the profile-status badge it fed was removed
+// 2026-12-08). The Founding Member flag doesn't (Tim, 2026-11-23): full views and connections keep
+// it, so a stranger sees no badge. circleType is kept only when the author already had it: the
+// feed and comment authors don't, so no viewer gets a badge there.
 const toLimitedAuthor = (author: Record<string, unknown>): Record<string, unknown> => {
     const limited: Record<string, unknown> = {};
     if (author.circleType !== undefined) limited.circleType = "user";

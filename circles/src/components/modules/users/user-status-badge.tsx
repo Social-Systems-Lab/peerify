@@ -1,6 +1,4 @@
 import Image from "next/image";
-import { Badge } from "@/components/ui/badge";
-import { isVerifiedUser } from "@/lib/auth/verification";
 import type { Circle } from "@/models/models";
 import { cn } from "@/lib/utils";
 
@@ -9,13 +7,14 @@ type UserStatusBadgeProps = {
     className?: string;
 };
 
+// Next to an author's name on posts, comments and forum posts: the Founding Member badge, or nothing.
+
 export function UserStatusBadge({ user, className }: UserStatusBadgeProps) {
     if (!user || user.circleType !== "user") {
         return null;
     }
 
     const isFoundingMember = user.isFoundingMember === true;
-    const isPlatformVerified = isVerifiedUser(user);
 
     if (isFoundingMember) {
         return (
@@ -37,18 +36,7 @@ export function UserStatusBadge({ user, className }: UserStatusBadgeProps) {
         );
     }
 
-    if (isPlatformVerified) {
-        return (
-            <Badge
-                className={cn(
-                    "border-transparent bg-[hsl(var(--platform-yellow))] text-[hsl(var(--platform-yellow-foreground))] hover:bg-[hsl(var(--platform-yellow-hover))] hover:text-[hsl(var(--platform-yellow-foreground))]",
-                    className,
-                )}
-            >
-                Complete profile
-            </Badge>
-        );
-    }
-
-    return <Badge className={cn("border-slate-200 bg-slate-50 text-slate-700", className)}>Incomplete profile</Badge>;
+    // No profile-status badge (Tim, 2026-12-08): only complete profiles can post or comment, so
+    // "Complete profile" next to an author carried no information. Founding Member stays.
+    return null;
 }
