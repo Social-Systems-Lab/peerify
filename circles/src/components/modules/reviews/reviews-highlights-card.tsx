@@ -6,9 +6,10 @@ import { Button } from "@/components/ui/button";
 import type { PublicReview } from "@/lib/data/review";
 import MemberReview from "./member-review";
 
-// "Reviews highlights" (reviews, step 9, 2026-12-08): on an artist's About page, below Team. Up to 3
-// featured reviews, otherwise the 3 latest (getReviewHighlights). Shown only when there are public
-// reviews to show; "Write a review" sits at the bottom for those who may write one.
+// "Reviews highlights" (reviews, step 9, 2026-12-08): on an artist's About page, first in the right
+// column (after the About text on mobile). Up to 3 featured reviews, otherwise the 3 latest
+// (getReviewHighlights). Shown only when there are public reviews to show; "Write a review" sits at
+// the bottom for those who may write one.
 
 type Props = {
     circleHandle: string;

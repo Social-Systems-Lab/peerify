@@ -731,6 +731,18 @@ export default function AboutPage({
                                 )}
                             </div>
                         )}
+                        {/* Reviews highlights on mobile: directly after the About text (Tim, 2026-12-08). On
+                            desktop the sidebar copy shows instead. */}
+                        {shouldShowReviewHighlights && circle.handle && (
+                            <div className="md:hidden">
+                                <ReviewsHighlightsCard
+                                    circleHandle={circle.handle}
+                                    artistName={circle.name}
+                                    reviews={reviewHighlights}
+                                    isCompact={isCompact}
+                                />
+                            </div>
+                        )}
                         {isPeerifyArtistProfile && featuredTracks.length > 0 && (
                             <div
                                 className={`bg-white p-6 ${isCompact ? "rounded-none" : "rounded-[15px] border-0 shadow-lg"}`}
@@ -762,6 +774,18 @@ export default function AboutPage({
                 {hasSidebarContent && (
                     <div className="md:col-span-1">
                         <div className="flex flex-col gap-6">
+                            {/* Reviews highlights (reviews, step 9; first card on desktop, Tim 2026-12-08). It
+                                carries "Write a review". On mobile the copy in the main column shows instead. */}
+                            {shouldShowReviewHighlights && circle.handle && (
+                                <div className="hidden md:order-[1] md:block">
+                                    <ReviewsHighlightsCard
+                                        circleHandle={circle.handle}
+                                        artistName={circle.name}
+                                        reviews={reviewHighlights}
+                                        isCompact={isCompact}
+                                    />
+                                </div>
+                            )}
                             {hasVenueEventsContent && (
                                 <div
                                     className={`flex flex-col bg-white p-6 md:order-[5] ${
@@ -1126,22 +1150,15 @@ export default function AboutPage({
                                 </div>
                             )}
 
-                            {/* Reviews highlights (reviews, step 9), below Team; it carries "Write a review". */}
-                            {shouldShowReviewHighlights && circle.handle && (
-                                <div className="md:order-[27]">
-                                    <ReviewsHighlightsCard
-                                        circleHandle={circle.handle}
-                                        artistName={circle.name}
-                                        reviews={reviewHighlights}
-                                        isCompact={isCompact}
-                                    />
-                                </div>
-                            )}
                             {/* Member reviews (reviews, step 7), when there are no highlights: renders only for
                                 people who may write one. */}
                             {isPeerifyArtistProfile && !shouldShowReviewHighlights && circle.handle && (
-                                <div className="md:order-[27] empty:hidden">
-                                    <MemberReview circleHandle={circle.handle} artistName={circle.name} variant="card" />
+                                <div className="empty:hidden md:order-[27]">
+                                    <MemberReview
+                                        circleHandle={circle.handle}
+                                        artistName={circle.name}
+                                        variant="card"
+                                    />
                                 </div>
                             )}
 
@@ -1439,7 +1456,6 @@ export default function AboutPage({
                                     <ProofOfHumanityCard circle={circle} summary={proofOfHumanitySummary} />
                                 </div>
                             )}
-
                         </div>
                     </div>
                 )}{" "}
