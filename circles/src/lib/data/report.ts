@@ -11,7 +11,8 @@
 //   it: the decision stands.
 // Deciding (step 13, superadmins only): Remove (removedAt; the review never shows again), Restore (a
 // hidden review shows again), Dismiss (a review that isn't hidden stays up). The reviewer is told when
-// their review is removed or restored. Who reported is never shown, to superadmins neither.
+// their review is removed or restored. Who reported is never shown, to superadmins neither; superadmins
+// do see who wrote the review (Tim, 2026-12-08).
 
 import { ObjectId } from "mongodb";
 import { Circles, Members, Reports, Reviews } from "./db";
@@ -152,6 +153,9 @@ export type ReportQueueItem = {
         createdAt: string;
     } | null;
     subject: { circleId: string; name?: string; handle?: string } | null;
+    // Who wrote the review (Tim, 2026-12-08: superadmins see the author, also of an anonymous or private
+    // review). Name and handle only. Null when the review or the account is gone.
+    author: { name?: string; handle?: string } | null;
     // Restored artist flags on this artist's reviews, counted per review (G6).
     restoredFlags: number;
     reports: { reporterRole: Report["reporterRole"]; reason: ReportReason; note?: string; createdAt: string }[];
@@ -199,6 +203,7 @@ export const listOpenReports = async (): Promise<ReportQueueItem[]> => {
                   hiddenAt: 1,
                   removedAt: 1,
                   subjectCircleId: 1,
+                  authorDid: 1,
                   createdAt: 1,
               },
           }).toArray()) as Review[])
@@ -213,6 +218,13 @@ export const listOpenReports = async (): Promise<ReportQueueItem[]> => {
         : [];
     const circleById = new Map(circles.map((c) => [String(c._id), c]));
     const restoredFlags = await countRestoredFlags(circleIds);
+    const authorDids = Array.from(new Set(reviews.map((r) => r.authorDid).filter(Boolean)));
+    const authors = authorDids.length
+        ? await Circles.find({ did: { $in: authorDids }, circleType: "user" } as any, {
+              projection: { did: 1, name: 1, handle: 1 },
+          }).toArray()
+        : [];
+    const authorByDid = new Map(authors.map((a) => [a.did as string, a]));
 
     return Array.from(byTarget.values()).map((reports) => {
         const first = reports[0];
@@ -238,6 +250,15 @@ export const listOpenReports = async (): Promise<ReportQueueItem[]> => {
                       ...(circle?.handle ? { handle: circle.handle as string } : {}),
                   }
                 : null,
+            author: (() => {
+                const author = review && !review.removedAt ? authorByDid.get(review.authorDid) : undefined;
+                return author
+                    ? {
+                          ...(author.name ? { name: author.name as string } : {}),
+                          ...(author.handle ? { handle: author.handle as string } : {}),
+                      }
+                    : null;
+            })(),
             restoredFlags: first.subjectCircleId ? (restoredFlags.get(first.subjectCircleId) ?? 0) : 0,
             reports: reports.map((r) => ({
                 reporterRole: r.reporterRole,

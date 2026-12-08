@@ -11,7 +11,8 @@ import { REPORT_REASON_LABELS } from "@/lib/reviews/report-reasons";
 import type { ReportDecision, ReportQueueItem } from "@/lib/data/report";
 
 // Superadmin "Reports" tab (reviews, step 13, 2026-12-08). One card per reported review with its open
-// reports. Who reported is never shown, only whether it was the artist's admin or someone else.
+// reports. Who reported is never shown, only whether it was the artist's admin or someone else. Who
+// wrote the review is shown, also for anonymous and private reviews (Tim, 2026-12-08).
 // - Hidden review (an artist admin flagged it): Remove or Restore.
 // - Visible review: Remove or Dismiss.
 // - A review that no longer exists: Dismiss.
@@ -89,6 +90,27 @@ export default function ReportsTab() {
                         <CardDescription>Restored flags for this artist: {item.restoredFlags}</CardDescription>
                     </CardHeader>
                     <CardContent className="flex flex-col gap-3">
+                        {item.review && (
+                            <div className="text-sm" data-testid="report-author">
+                                Written by{" "}
+                                {item.author?.handle ? (
+                                    <Link
+                                        href={`/circles/${item.author.handle}`}
+                                        className="font-medium hover:underline"
+                                    >
+                                        {item.author.name || item.author.handle}
+                                    </Link>
+                                ) : (
+                                    <span className="font-medium">{item.author?.name || "a deleted account"}</span>
+                                )}
+                                {item.author?.handle && (
+                                    <span className="text-muted-foreground"> @{item.author.handle}</span>
+                                )}
+                                {item.review.visibility !== "public_named" && (
+                                    <span className="text-muted-foreground"> (not shown to anyone else)</span>
+                                )}
+                            </div>
+                        )}
                         {item.review ? (
                             <p className="mb-0 whitespace-pre-wrap rounded-md border bg-muted/30 p-3 text-sm">
                                 {item.review.text}

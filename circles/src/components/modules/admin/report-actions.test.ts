@@ -2,8 +2,9 @@
 // The superadmin "Reports" tab (reviews, step 13, 2026-12-08):
 // - only superadmins (isAdmin) see the queue or decide; the artist's admins, others and signed-out
 //   visitors get nothing and change nothing;
-// - the queue has one item per reported review: its text, the artist, and per report the reporter's
-//   role, the reason and the note, never who reported or who wrote the review;
+// - the queue has one item per reported review: its text, the artist, who wrote it (name and handle,
+//   also on an anonymous review; Tim, 2026-12-08), and per report the reporter's role, the reason and
+//   the note, never who reported;
 // - Restore brings a hidden review back and tells the reviewer; Remove hides it for good, tells the
 //   reviewer, and stops them writing another; Dismiss leaves a visible review up and tells nobody;
 // - "Restored flags" per artist counts the reviews its admins flagged that were restored.
@@ -133,7 +134,7 @@ describe("superadmins only", () => {
 });
 
 describe("the queue", () => {
-    test("one item per review: text, artist, reporter roles, reasons and notes; never who reported or wrote it", async () => {
+    test("one item per review: text, artist, its author, reporter roles, reasons and notes; never who reported", async () => {
         // The stranger first: once hidden, only the artist's admins can see (and report) it.
         await flag(STRANGER, REVIEW_ID, "spam");
         await flag(ADMIN, REVIEW_ID, "abusive", "CANARY NOTE ONE");
@@ -148,8 +149,10 @@ describe("the queue", () => {
             ["user", "spam", undefined],
             ["subject_admin", "abusive", "CANARY NOTE ONE"],
         ]);
+        // The review is anonymous, but superadmins see who wrote it: name and handle, no DID.
+        expect(item.author).toEqual({ name: REVIEWER_NAME, handle: "canary-reviewer" });
         const json = JSON.stringify(queue);
-        for (const canary of [ADMIN, STRANGER, REVIEWER, REVIEWER_NAME, "canary-artist-admin", "canary-stranger"]) {
+        for (const canary of [ADMIN, STRANGER, REVIEWER, "canary-artist-admin", "canary-stranger"]) {
             expect(json).not.toContain(canary);
         }
     });
@@ -159,6 +162,7 @@ describe("the queue", () => {
         fakeDb.col("Reviews").docs.splice(0, 1);
         const [item] = await as(SUPERADMIN, () => getOpenReportsAction());
         expect(item.review).toBeNull();
+        expect(item.author).toBeNull();
         expect((await as(SUPERADMIN, () => decideReviewReportsAction(REVIEW_ID, "dismiss"))).success).toBe(true);
         expect(await as(SUPERADMIN, () => getOpenReportsAction())).toEqual([]);
     });
