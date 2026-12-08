@@ -7,6 +7,7 @@ import { Circle } from "@/models/models";
 import MemberReview, { EditMemberReviewButton } from "./member-review";
 import ReviewAdminControls from "./review-admin-controls";
 import ReportReviewButton from "./report-review-button";
+import ReviewAuthorAvatar from "./review-author-avatar";
 
 // What the viewer may do on public reviews (step 8): reply as the artist, feature.
 type ArtistPermissions = { canReply: boolean; canFeature: boolean };
@@ -154,6 +155,7 @@ function ReviewCard({
             data-testid="review"
         >
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+                <ReviewAuthorAvatar review={review} />
                 {review.author?.handle ? (
                     <Link
                         href={`/circles/${review.author.handle}`}

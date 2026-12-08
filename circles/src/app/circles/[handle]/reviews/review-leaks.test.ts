@@ -11,6 +11,7 @@
 // In-memory fakes; session and permissions stubbed.
 
 import { beforeEach, describe, expect, mock, test } from "bun:test";
+import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { ObjectId } from "mongodb";
 import { createFakeDb } from "@/lib/testing/fake-db";
@@ -40,6 +41,8 @@ mock.module("next/navigation", () => ({ ...realNavigation, useRouter: () => ({ r
 
 const { default: ReviewsModule } = await import("@/components/modules/reviews/reviews");
 const { getReviewsForCircle } = await import("@/lib/data/review");
+const { default: ReviewsHighlightsCard } = await import("@/components/modules/reviews/reviews-highlights-card");
+const { DEFAULT_REVIEWER_PICTURE } = await import("@/components/modules/reviews/review-author-avatar");
 const { saveEventReviewsAction } = await import("@/app/circles/[handle]/events/review-actions");
 const { markEventGuestAttendanceAction } = await import("@/app/circles/[handle]/events/actions");
 const { setModuleEnabledAction } = await import("@/app/circles/[handle]/settings/pages/actions");
@@ -62,10 +65,13 @@ const CANARY = {
     privateText: "CANARY_PRIVATE_REVIEW_TEXT",
     anonHandle: "canary-anon-handle",
     anonName: "CANARY ANON NAME",
+    anonPicture: "https://cdn.example/canary-anon-avatar.png",
     privateVenue: "CANARY PRIVATE VENUE",
     street: "CANARY STREET 1",
     ownCity: "CANARYOWNCITY",
 };
+
+const NAMED_PICTURE = "https://cdn.example/named-avatar.png";
 
 const HOUR = 60 * 60 * 1000;
 const user = (did: string, extra: Record<string, unknown> = {}) => ({
@@ -153,8 +159,8 @@ const seed = (reviews: Record<string, unknown>[] = [], artistExtra: Record<strin
                 name: "The Blue Room",
                 circleType: "circle",
             },
-            user(ANON, { handle: CANARY.anonHandle, name: CANARY.anonName }),
-            user(NAMED, { name: "Nadia Named" }),
+            user(ANON, { handle: CANARY.anonHandle, name: CANARY.anonName, picture: { url: CANARY.anonPicture } }),
+            user(NAMED, { name: "Nadia Named", picture: { url: NAMED_PICTURE } }),
             ...[PRIVATE_AUTHOR, ARTIST_ADMIN, MODERATOR, MEMBER, STRANGER].map((did) => user(did)),
         ],
         Events: [homeEvent(), venueEvent()],
@@ -249,6 +255,7 @@ describe("anonymity and private venues", () => {
                 ANON,
                 CANARY.anonHandle,
                 CANARY.anonName,
+                CANARY.anonPicture,
                 CANARY.privateVenue,
                 CANARY.street,
                 CANARY.ownCity,
@@ -272,6 +279,28 @@ describe("anonymity and private venues", () => {
             expect(out).not.toContain(CANARY.privateVenue);
         });
     }
+
+    test("avatars: the named author's picture links to their profile; the anonymous one is the default", async () => {
+        for (const did of [undefined, STRANGER, ARTIST_ADMIN]) {
+            sessionDid = did;
+            // What getReviewHighlights hands the card once its module and access checks pass (this
+            // file's auth stub doesn't grant reviews.view): the signed-out view's public reviews.
+            const highlights = (await getReviewsForCircle(ARTIST_ID, null)).public.slice(0, 3);
+            const card = renderToStaticMarkup(
+                React.createElement(ReviewsHighlightsCard, { circleHandle: "artist", reviews: highlights }),
+            );
+            for (const out of [await tabOutput(), card + JSON.stringify(highlights)]) {
+                expect(out).not.toContain(CANARY.anonPicture);
+                expect(out).not.toContain("canary-anon");
+                expect(out).toContain(NAMED_PICTURE);
+            }
+            for (const html of [renderToStaticMarkup(await ReviewsModule({ circle: artistCircle })), card]) {
+                expect(html).toContain(`src="${DEFAULT_REVIEWER_PICTURE}" alt="" class="`);
+                expect(html).toContain(`data-testid="review-avatar-anonymous"`);
+                expect(html).toContain(`href="/circles/named"><img src="${NAMED_PICTURE}"`);
+            }
+        }
+    });
 
     test("a named review shows its author and a public venue by name", async () => {
         const out = await tabOutput();

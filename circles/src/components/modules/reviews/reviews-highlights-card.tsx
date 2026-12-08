@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import type { PublicReview } from "@/lib/data/review";
 import MemberReview from "./member-review";
+import ReviewAuthorAvatar from "./review-author-avatar";
 
 // "Reviews highlights" (reviews, step 9, 2026-12-08): on an artist's About page, first in the right
 // column (after the About text on mobile). Up to 3 featured reviews, otherwise the 3 latest
@@ -47,7 +48,17 @@ export default function ReviewsHighlightsCard({ circleHandle, artistName, review
                             <p className="mb-0 line-clamp-4 whitespace-pre-wrap text-sm">&ldquo;{review.text}&rdquo;</p>
                         </Link>
                         <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-                            <span className="font-medium text-foreground">{review.authorName}</span>
+                            <ReviewAuthorAvatar review={review} size="sm" />
+                            {review.author?.handle ? (
+                                <Link
+                                    href={`/circles/${review.author.handle}`}
+                                    className="font-medium text-foreground hover:underline"
+                                >
+                                    {review.authorName}
+                                </Link>
+                            ) : (
+                                <span className="font-medium text-foreground">{review.authorName}</span>
+                            )}
                             <span className="rounded-full border border-[#93ab83] bg-[#edf4e7] px-2 py-0.5 font-medium text-[#42553b]">
                                 {review.badge}
                             </span>
