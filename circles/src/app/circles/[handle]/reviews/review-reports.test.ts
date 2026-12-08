@@ -36,6 +36,7 @@ const {
     REPORT_NEEDS_REASON,
     REPORT_NOTE_TOO_LONG,
     REPORT_SIGN_IN,
+    REPORT_NEEDS_COMPLETE_PROFILE,
 } = await import("@/lib/data/report");
 const { REVIEW_HIDDEN_LOCKED } = await import("@/lib/reviews/review-display");
 
@@ -169,6 +170,20 @@ describe("who can report", () => {
             message: REPORT_NOT_FOUND,
         });
         expect(reports()).toHaveLength(1);
+        expect(stored().hiddenAt).toBeUndefined();
+    });
+
+    test("an incomplete profile can't report, not even the artist's admin; the usual wording", async () => {
+        for (const did of [STRANGER, ADMIN]) {
+            const doc = fakeDb.col("Circles").docs.find((c) => c.did === did)!;
+            doc.isVerified = false;
+            doc.verificationStatus = "unverified";
+            expect(await report(did)).toEqual({ success: false, message: REPORT_NEEDS_COMPLETE_PROFILE });
+        }
+        expect(REPORT_NEEDS_COMPLETE_PROFILE).toBe(
+            "You need a complete profile before you can report reviews. Add a profile picture and a short bio to complete your profile.",
+        );
+        expect(reports()).toHaveLength(0);
         expect(stored().hiddenAt).toBeUndefined();
     });
 

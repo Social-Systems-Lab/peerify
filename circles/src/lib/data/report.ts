@@ -2,8 +2,8 @@
 // posts, comments and users can be added later; only reviews can be reported for now.
 //
 // Reporting a review (step 12):
-// - any signed-in person who can see a review and didn't write it can report it, once, with a reason
-//   from a fixed list and an optional note;
+// - any signed-in person with a complete profile who can see a review and didn't write it can report
+//   it, once, with a reason from a fixed list and an optional note;
 // - a report from an admin of the reviewed artist (G6: admins only, not moderators) hides the review at
 //   once (hiddenAt, hiddenReason "artist_flag") until a superadmin decides, and the reviewer is told it
 //   is hidden; a report from anyone else only queues it;
@@ -19,6 +19,7 @@ import { Circles, Members, Reports, Reviews } from "./db";
 import { getCircleById } from "./circle";
 import { sendNotifications } from "./notifications";
 import { sanitizeObjectForJSON } from "@/lib/utils/sanitize";
+import { canPerformRestrictedAction, getRestrictedActionMessage } from "@/lib/auth/verification";
 import { REPORT_REASON_LABELS } from "@/lib/reviews/report-reasons";
 import {
     REPORT_NOTE_MAX_LENGTH,
@@ -39,6 +40,8 @@ export const REPORT_ALREADY = "You've already reported this review.";
 export const REPORT_NEEDS_REASON = "Choose a reason.";
 export const REPORT_NOTE_TOO_LONG = `The note can be up to ${REPORT_NOTE_MAX_LENGTH} characters.`;
 export const REPORT_SIGN_IN = "Sign in to report a review.";
+// Reporting needs a complete profile, like posting and messaging (Tim, 2026-12-08).
+export const REPORT_NEEDS_COMPLETE_PROFILE = getRestrictedActionMessage("report reviews");
 
 const reviewObjectId = (reviewId: string): ObjectId | null =>
     ObjectId.isValid(String(reviewId)) ? new ObjectId(String(reviewId)) : null;
@@ -64,6 +67,10 @@ export const reportReview = async (
     now: Date = new Date(),
 ): Promise<ReportReviewResult> => {
     if (!reporterDid) return { ok: false, message: REPORT_SIGN_IN };
+    const reporter = await Circles.findOne({ did: reporterDid, circleType: "user" } as any, {
+        projection: { isVerified: 1, verificationStatus: 1, isAdmin: 1 },
+    });
+    if (!canPerformRestrictedAction(reporter as any)) return { ok: false, message: REPORT_NEEDS_COMPLETE_PROFILE };
     const reason = reportReasonSchema.safeParse(input?.reason);
     if (!reason.success) return { ok: false, message: REPORT_NEEDS_REASON };
     const note = typeof input?.note === "string" ? input.note.trim() : "";
