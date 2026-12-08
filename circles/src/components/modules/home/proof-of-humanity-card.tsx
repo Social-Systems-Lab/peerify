@@ -296,9 +296,9 @@ export function ProofOfHumanityCard({ circle, summary }: ProofOfHumanityCardProp
                             {summary.viewerNeedsVerificationToVouch && (
                                 <p className="text-sm text-muted-foreground" data-testid="vouch-needs-verification">
                                     {viewerVerification
-                                        ? "Your confirmation doesn't count until your own profile is verified."
-                                        : "Only verified profiles can confirm someone."}{" "}
-                                    Add a profile picture and a short bio to your own profile to get verified.
+                                        ? "Your confirmation doesn't count until your own profile is complete."
+                                        : "Only complete profiles can verify someone as a human."}{" "}
+                                    Add a profile picture and a short bio to your own profile to complete it.
                                 </p>
                             )}
                             {summary.isOwnProfile && !viewerVerification && (

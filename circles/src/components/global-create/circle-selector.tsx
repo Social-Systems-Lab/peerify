@@ -236,7 +236,7 @@ export const CircleSelector: React.FC<CircleSelectorProps> = ({
             )}
             {showVerificationHint && (
                 <p className={`mt-1 text-xs text-amber-700 ${variant === "condensed" ? "text-center" : ""}`}>
-                    Verify your account to post in other circles where you have noticeboard access.
+                    Complete your profile to post in other circles where you have noticeboard access.
                 </p>
             )}
         </div>

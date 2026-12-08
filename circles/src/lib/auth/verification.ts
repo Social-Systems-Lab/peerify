@@ -33,7 +33,7 @@ export function canSendConnectionRequest(user: VerificationSubject): boolean {
 }
 
 export function getRestrictedActionMessage(action: string): string {
-    return `You need to verify your account before you can ${action}.`;
+    return `You need a complete profile before you can ${action}. Add a profile picture and a short bio to complete your profile.`;
 }
 
 // Personal profiles verify automatically (see updateCircle in src/lib/data/circle.ts) once

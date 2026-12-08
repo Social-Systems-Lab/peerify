@@ -45,10 +45,10 @@ export function UserStatusBadge({ user, className }: UserStatusBadgeProps) {
                     className,
                 )}
             >
-                Verified
+                Complete profile
             </Badge>
         );
     }
 
-    return <Badge className={cn("border-slate-200 bg-slate-50 text-slate-700", className)}>Unverified</Badge>;
+    return <Badge className={cn("border-slate-200 bg-slate-50 text-slate-700", className)}>Incomplete profile</Badge>;
 }

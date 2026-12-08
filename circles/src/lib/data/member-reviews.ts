@@ -20,7 +20,7 @@ import { REVIEW_NEEDS_VERIFIED, REVIEW_TOO_LONG } from "./event-reviews";
 import { reviewVisibilitySchema, type ReviewVisibility } from "@/models/models";
 
 export const MEMBER_REVIEW_NEEDS_VOUCH =
-    'Member reviews need at least one "Verified as a human" confirmation from a verified member. Ask someone who knows you to confirm you on your profile.';
+    'Member reviews need at least one "Verified as a human" confirmation from someone with a complete profile. Ask someone who knows you to confirm you on your profile.';
 export const MEMBER_REVIEW_NOT_AVAILABLE = "This profile can't be reviewed.";
 export const MEMBER_REVIEW_OWN_ARTIST = "You can't review an artist you admin or moderate.";
 export const MEMBER_REVIEW_REVIEWS_OFF = "This artist has switched reviews off.";

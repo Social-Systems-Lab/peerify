@@ -2,7 +2,7 @@
 // Post and comment authors (Tim, 2026-11-22): an author who is a personal profile the viewer has
 // no relationship with is sent as name, handle and picture only (plus _id and did for linking),
 // and the Verified badge next to the name. The Founding Member flag is for full views only (Tim,
-// 2026-11-23), so a verified founding member reads "Verified" to a stranger. The author themselves, their accepted connections and superadmins get the author as
+// 2026-11-23), so a verified founding member reads "Complete profile" to a stranger. The author themselves, their accepted connections and superadmins get the author as
 // before; artist, band and venue authors are unchanged. Checks the returned payload.
 
 import { beforeEach, describe, expect, mock, test } from "bun:test";
@@ -48,7 +48,7 @@ const bandAuthor = () => ({
     description: "Public band text",
 });
 // The feed and comment aggregations build authors without circleType, so no viewer gets a badge
-// there; the limited author doesn't add one (it would read "Unverified").
+// there; the limited author doesn't add one (it would read "Incomplete profile").
 const LIMITED_AUTHOR = {
     _id: AUTHOR_ID,
     did: AUTHOR,
@@ -136,18 +136,18 @@ describe("the badge next to a stranger's name", () => {
         ...extra,
     });
 
-    test("a verified author: Verified, as for everyone else", async () => {
+    test("a verified author: Complete profile, as for everyone else", async () => {
         const [shaped]: any[] = await limitContentAuthorsForViewer(
             [{ author: pageAuthor({ verificationStatus: "verified" }) }],
             STRANGER,
         );
         expect(shaped.author).toEqual({ ...LIMITED_AUTHOR, circleType: "user", isVerified: true });
-        expect(badgeHtml(shaped.author)).toContain("Verified");
-        expect(badgeHtml(shaped.author)).not.toContain("Unverified");
+        expect(badgeHtml(shaped.author)).toContain("Complete profile");
+        expect(badgeHtml(shaped.author)).not.toContain("Incomplete profile");
         expect(JSON.stringify(shaped)).not.toContain("CANARY");
     });
 
-    test("a founding member, to a stranger: no Founding Member flag, so a verified one reads Verified", async () => {
+    test("a founding member, to a stranger: no Founding Member flag, so a verified one reads Complete profile", async () => {
         const [shaped]: any[] = await limitContentAuthorsForViewer(
             [{ author: pageAuthor({ isVerified: true, isFoundingMember: true, foundingMemberNumber: 7 }) }],
             STRANGER,
@@ -155,7 +155,7 @@ describe("the badge next to a stranger's name", () => {
         expect(shaped.author.isFoundingMember).toBeUndefined();
         expect(shaped.author.foundingMemberNumber).toBeUndefined();
         expect(badgeHtml(shaped.author)).not.toContain("Founding Member");
-        expect(badgeHtml(shaped.author)).toContain("Verified");
+        expect(badgeHtml(shaped.author)).toContain("Complete profile");
     });
 
     for (const [who, did] of [

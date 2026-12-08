@@ -15,7 +15,7 @@ const ACTIVE_VERIFICATION_QUERY = {
 // relies on "vouched for" (review eligibility, later) only use vouchers who are verified *now*, so a
 // voucher who loses verification stops counting without any record changing.
 export const VOUCHER_MUST_BE_VERIFIED =
-    "Only verified profiles can confirm someone. Add a profile picture and a short bio to get verified.";
+    "Only complete profiles can verify someone as a human. Add a profile picture and a short bio to complete your profile.";
 
 const VERIFIED_USER_QUERY = { $or: [{ verificationStatus: "verified" }, { isVerified: true }] };
 

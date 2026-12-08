@@ -102,7 +102,7 @@ describe("server actions", () => {
         const result = await createSpaceAction(privateInput());
         expect(result).toEqual({
             success: false,
-            message: "You need to verify your account before you can add a space.",
+            message: "You need a complete profile before you can add a space. Add a profile picture and a short bio to complete your profile.",
         });
         expect(stored()).toHaveLength(0);
     });

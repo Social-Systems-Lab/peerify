@@ -667,7 +667,7 @@ const limitMentions = <M extends MentionBearing>(
 // Member flag doesn't (Tim, 2026-11-23): full views and connections keep it, so a verified founding
 // member reads "Verified" to a stranger. circleType is kept only when the author
 // already had it: the feed and comment authors don't, so no viewer gets a badge there, and adding
-// it would show "Unverified" next to every stranger.
+// it would show "Incomplete profile" next to every stranger.
 const toLimitedAuthor = (author: Record<string, unknown>): Record<string, unknown> => {
     const limited: Record<string, unknown> = {};
     if (author.circleType !== undefined) limited.circleType = "user";

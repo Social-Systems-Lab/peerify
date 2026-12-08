@@ -245,7 +245,7 @@ export const buildNotificationBody = (type: string, payload: any): string => {
         case "ranking_grace_period_ended":
             return "Your ranking grace period ended";
         case "user_verified":
-            return "Your account has been verified";
+            return "Your profile is complete";
         case "user_verification_request":
             return payload?.messageBody || `${actorName} requested account verification`;
         case "user_verification_rejected":
@@ -253,7 +253,7 @@ export const buildNotificationBody = (type: string, payload: any): string => {
         case "user_becomes_member":
             return "You are now a founding member";
         case "proof_of_humanity_verified":
-            return payload?.messageBody || `${actorName} publicly verified your profile`;
+            return payload?.messageBody || `${actorName} publicly verified you as a human`;
         case "pm_received":
             if (payload?.contactType === "ask_question") {
                 return `${actorName} asked for help in ${circleName}`;
@@ -656,7 +656,7 @@ export async function sendAttachCircleRequestNotification(
 // fix
 export async function sendUserVerifiedNotification(
     user: UserPrivate,
-    messageBody: string = "Congratulations! Your account has been verified.",
+    messageBody: string = "Congratulations! Your profile is complete.",
 ): Promise<void> {
     try {
         console.log(`🔔 [NOTIFY] Sending user_verified notification to ${user.name}`);

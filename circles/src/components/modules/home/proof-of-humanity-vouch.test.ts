@@ -92,7 +92,7 @@ describe("who can vouch", () => {
         sessionDid = UNVERIFIED;
         const result = await save();
         expect(result.success).toBe(false);
-        expect(result.message).toContain("Only verified profiles");
+        expect(result.message).toContain("Only complete profiles");
         expect(activeVouches()).toHaveLength(0);
         expect(sent).toEqual([]);
     });

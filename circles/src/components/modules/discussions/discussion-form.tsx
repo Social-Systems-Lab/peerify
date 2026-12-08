@@ -676,8 +676,8 @@ export function DiscussionForm({
                                     <div className="flex items-center">
                                         <Info className="mr-2 h-5 w-5 flex-shrink-0" />
                                         <p className="mt-0 pt-0" style={{ paddingTop: 0, marginTop: 0 }}>
-                                            Your account is not verified. Forum posts from unverified accounts are not
-                                            shown to other users until the account is verified.
+                                            Your profile isn&apos;t complete yet. Forum posts from incomplete profiles aren&apos;t
+                                            shown to other users until the profile is complete.
                                         </p>
                                     </div>
                                 </div>

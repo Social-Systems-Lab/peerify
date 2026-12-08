@@ -27,7 +27,7 @@ export const REVIEW_NOT_ATTENDED = "Only guests who came to this show, and its c
 export const REVIEW_NOT_ENDED = "You can review this show once it has ended.";
 export const REVIEW_WINDOW_CLOSED = `Reviews can be written up to ${REVIEW_WINDOW_DAYS} days after the show.`;
 export const REVIEW_NEEDS_VERIFIED =
-    "Only verified profiles can write reviews. Add a profile picture and a short bio to get verified.";
+    "Only complete profiles can write reviews. Add a profile picture and a short bio to complete your profile.";
 export const REVIEW_NOT_AVAILABLE = "This show can't be reviewed.";
 export const REVIEW_NO_ARTISTS = "There's no artist on this show you can review.";
 export const REVIEW_NEEDS_TEXT = "Write a review for at least one artist.";
