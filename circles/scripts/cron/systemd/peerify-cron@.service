@@ -1,5 +1,5 @@
 # Installed as /etc/systemd/system/peerify-cron@.service. One instance per cron route, started by
-# peerify-cron@<route>.timer: peerify-cron@email-reminders.
+# peerify-cron@<route>.timer: peerify-cron@email-reminders, peerify-cron@event-review-prompts.
 # Prod's app listens on 3000; staging sets 3001 in peerify-cron@.service.d/staging.conf.
 # Install and test: scripts/cron/INSTALL.md.
 [Unit]

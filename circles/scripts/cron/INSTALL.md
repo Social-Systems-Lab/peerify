@@ -10,6 +10,7 @@ Reviews build plan, step 10 (2026-12-08). Nothing on the servers runs the app's 
 
 **Routes:**
 - `email-reminders`: the daily email digest. It is safe since step 9b: only unread, never-emailed notifications from 24–48 hours ago, at most one email per user per 20 hours.
+- `event-review-prompts`: "Review this show" (step 11). For one-off open events that ended 24–48 hours ago, once per event: guests who came and crew who worked it get a bell and push notice; if guests said they're going but nobody was confirmed, the organisers are asked to tick who came.
 
 **How to use this:**
 - Paste **one command at a time** and check its output against "You should see".
@@ -86,6 +87,14 @@ You should see `peerify-cron: GET /api/cron/email-reminders?dryRun=1` and a JSON
 
 `eligibleUsers` is how many digests a real run would send now. On prod, use `-E PEERIFY_APP_PORT=3000`.
 
+The same for the review prompts:
+
+```
+sudo systemd-run --wait --pipe --quiet -p LoadCredential=app.env:/srv/peerify/env/app.env -p DynamicUser=yes -p IPAddressDeny=any -p IPAddressAllow=localhost -E PEERIFY_APP_PORT=3001 /usr/local/sbin/peerify-cron event-review-prompts --dry-run
+```
+
+You should see `{"success":true,"dryRun":true,...,"events":0,"promptedEvents":0,"reviewPrompts":0,"attendancePrompts":0}`: `events` is how many shows ended 24–48 hours ago and haven't been prompted; the prompt counts are how many people a real run would notify.
+
 ## 5. One real run by hand
 
 ```
@@ -101,14 +110,14 @@ You should see the same JSON with `"dryRun":false` and `"sent"` equal to the dry
 ## 6. Switch on the timers
 
 ```
-sudo systemctl enable --now peerify-cron@email-reminders.timer
+sudo systemctl enable --now peerify-cron@email-reminders.timer peerify-cron@event-review-prompts.timer
 ```
 
 ```
 systemctl list-timers 'peerify-cron@*' --no-pager
 ```
 
-You should see one line per timer, with the next run at about :05 past the next hour.
+You should see two lines, one per timer, with the next run at about :05 past the next hour.
 
 ## Later: checking and switching off
 

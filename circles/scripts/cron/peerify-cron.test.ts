@@ -1,52 +1,53 @@
 // Run: IS_BUILD=true bun test scripts/cron/peerify-cron.test.ts
 // peerify-cron (reviews build plan, step 10, 2026-12-08): the script the systemd timer runs. It reads
 // CRON_SECRET from the env file systemd hands it ($CREDENTIALS_DIRECTORY/app.env) and calls the route
-// on 127.0.0.1:$PEERIFY_APP_PORT with the Bearer header. Here a local Bun server stands in for the app.
+// on 127.0.0.1:$PEERIFY_APP_PORT with the Bearer header. Here a local HTTP server stands in for the app.
 
 import { afterAll, beforeEach, describe, expect, test } from "bun:test";
+import { spawn } from "node:child_process";
 import fs from "node:fs";
+import http from "node:http";
+import type { AddressInfo } from "node:net";
 import os from "node:os";
 import path from "node:path";
 
-const SCRIPT = path.join(import.meta.dir, "peerify-cron.sh");
+const SCRIPT = path.join(__dirname, "peerify-cron.sh");
 const SECRET = "a1b2c3d4e5f6-test_secret";
 
 type Seen = { path: string; auth: string | null };
 const seen: Seen[] = [];
 let status = 200;
-const server = Bun.serve({
-    hostname: "127.0.0.1",
-    port: 0,
-    fetch(req) {
-        const url = new URL(req.url);
-        seen.push({ path: url.pathname + url.search, auth: req.headers.get("authorization") });
-        return Response.json({ success: status === 200, sent: 0 }, { status });
-    },
+const server = http.createServer((req, res) => {
+    seen.push({ path: req.url ?? "", auth: req.headers.authorization ?? null });
+    res.writeHead(status, { "content-type": "application/json" });
+    res.end(JSON.stringify({ success: status === 200, sent: 0 }));
 });
-afterAll(() => server.stop(true));
+await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+const port = (server.address() as AddressInfo).port;
+afterAll(() => {
+    server.close();
+});
 
 const credsDir = fs.mkdtempSync(path.join(os.tmpdir(), "peerify-cron-test-"));
 const writeEnv = (content: string) => fs.writeFileSync(path.join(credsDir, "app.env"), content);
 
 // Async: the test server runs on this process's event loop, so a blocking spawn would deadlock.
-const run = async (args: string[], env: Record<string, string> = {}) => {
-    const proc = Bun.spawn(["/bin/bash", SCRIPT, ...args], {
-        env: {
-            PATH: process.env.PATH ?? "/usr/bin:/bin",
-            CREDENTIALS_DIRECTORY: credsDir,
-            PEERIFY_APP_PORT: String(server.port),
-            ...env,
-        },
-        stdout: "pipe",
-        stderr: "pipe",
+const run = (args: string[], env: Record<string, string> = {}) =>
+    new Promise<{ code: number | null; out: string; err: string }>((resolve) => {
+        const child = spawn("/bin/bash", [SCRIPT, ...args], {
+            env: {
+                PATH: process.env.PATH ?? "/usr/bin:/bin",
+                CREDENTIALS_DIRECTORY: credsDir,
+                PEERIFY_APP_PORT: String(port),
+                ...env,
+            } as unknown as NodeJS.ProcessEnv,
+        });
+        let out = "";
+        let err = "";
+        child.stdout.on("data", (chunk: Buffer) => (out += chunk));
+        child.stderr.on("data", (chunk: Buffer) => (err += chunk));
+        child.on("close", (code) => resolve({ code, out, err }));
     });
-    const [out, err, code] = await Promise.all([
-        new Response(proc.stdout).text(),
-        new Response(proc.stderr).text(),
-        proc.exited,
-    ]);
-    return { code, out, err };
-};
 
 beforeEach(() => {
     seen.length = 0;
@@ -62,6 +63,11 @@ describe("peerify-cron", async () => {
         expect(result.out).toContain('"success":true');
         // The secret is never printed.
         expect(result.out + result.err).not.toContain(SECRET);
+    });
+
+    test("event-review-prompts (step 11) is a known route too", async () => {
+        expect((await run(["event-review-prompts", "--dry-run"])).code).toBe(0);
+        expect(seen.map((s) => s.path)).toEqual(["/api/cron/event-review-prompts?dryRun=1"]);
     });
 
     test("--dry-run adds ?dryRun=1", async () => {

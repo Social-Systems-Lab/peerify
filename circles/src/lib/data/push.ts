@@ -27,6 +27,8 @@ export const PUSH_NOTIFICATION_CATEGORIES: Record<
             "event_artist_added",
             "event_host_change_requested",
             "event_host_change_decided",
+            "event_review_prompt",
+            "event_attendance_prompt",
         ],
     },
     verification: {
@@ -140,6 +142,8 @@ export const resolvePushUrl = (type: string, payload: any): string | undefined =
         case "event_guest_confirmed":
         case "event_artist_added":
         case "event_host_change_decided":
+        case "event_review_prompt":
+        case "event_attendance_prompt":
             return circleHandle && payload?.eventId ? `/circles/${circleHandle}/events/${payload.eventId}` : undefined;
         case "event_host_change_requested":
             return circleHandle ? `/circles/${circleHandle}/settings/event-host-requests` : undefined;

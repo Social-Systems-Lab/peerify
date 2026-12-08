@@ -1,5 +1,5 @@
 # Installed as /etc/systemd/system/peerify-cron@.timer. Enable one per route:
-#   systemctl enable --now peerify-cron@email-reminders.timer
+#   systemctl enable --now peerify-cron@email-reminders.timer peerify-cron@event-review-prompts.timer
 # Each starts peerify-cron@<route>.service once an hour.
 [Unit]
 Description=Hourly Peerify cron route %i

@@ -237,6 +237,11 @@ export const buildNotificationBody = (type: string, payload: any): string => {
         // Reviews, step 8: names the artist, not who replied; no review or reply text.
         case "review_reply_received":
             return `${circleName} replied to your review`;
+        // Reviews, step 11: a day after the show; the event only, nobody named.
+        case "event_review_prompt":
+            return `How was ${eventName}? Review this show`;
+        case "event_attendance_prompt":
+            return `Tick who came to ${eventName} so they can review the show`;
         case "event_host_change_requested":
             return `${actorName} wants to move ${eventName} to ${circleName}`;
         case "event_host_change_decided":

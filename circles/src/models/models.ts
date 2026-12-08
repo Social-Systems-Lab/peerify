@@ -1770,6 +1770,8 @@ export type NotificationType =
     | "event_host_change_decided" // The requester is told whether their host-change request was approved/rejected
     | "event_guest_confirmed" // An organiser confirmed someone who clicked Attend (event guests, D3)
     | "review_reply_received" // The artist replied to your review (reviews, step 8)
+    | "event_review_prompt" // "How was ⟨event⟩? Review this show", a day after it ends (reviews, step 11)
+    | "event_attendance_prompt" // To organisers: guests said they're going but nobody is ticked as came (step 11, G9)
     // Ranking Notifications
     | "ranking_stale_reminder" // User's ranking list is stale, reminder sent
     | "ranking_grace_period_ended" // User's ranking list is past grace period
@@ -1855,6 +1857,8 @@ export const notificationTypeValues = [
     "event_host_change_decided",
     "event_guest_confirmed",
     "review_reply_received",
+    "event_review_prompt",
+    "event_attendance_prompt",
     "ranking_stale_reminder",
     "ranking_grace_period_ended",
     "user_verified",
@@ -2452,6 +2456,10 @@ export const eventSchema = z.object({
         .optional(),
     // Invitations
     invitations: z.array(didSchema).optional(),
+    // When the "Review this show" prompts went out (reviews, step 11): set once, atomically, by the
+    // event-review-prompts cron before it notifies, so a show is never prompted twice. Server only: in
+    // no event projection.
+    reviewPromptSentAt: z.date().optional(),
     // Recurrence
     recurrence: z
         .object({

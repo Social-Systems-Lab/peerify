@@ -5,7 +5,7 @@
 # /usr/local/sbin/peerify-cron and started hourly by peerify-cron@<route>.timer (reviews build plan,
 # step 10, 2026-12-08). It changes nothing itself: the app does the work and returns counts.
 #
-#   route        email-reminders
+#   route        email-reminders | event-review-prompts
 #   --dry-run    adds ?dryRun=1 (counts only; the route sends and writes nothing)
 #
 # The app's env file arrives through systemd's LoadCredential= as $CREDENTIALS_DIRECTORY/app.env, so
@@ -22,8 +22,8 @@ fail() {
 
 route="${1:-}"
 case "$route" in
-    email-reminders) ;;
-    *) fail "unknown route '${route}' (expected email-reminders)" ;;
+    email-reminders | event-review-prompts) ;;
+    *) fail "unknown route '${route}' (expected email-reminders or event-review-prompts)" ;;
 esac
 
 query=""

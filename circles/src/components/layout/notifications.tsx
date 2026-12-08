@@ -634,6 +634,8 @@ export const Notifications = ({
                 case "event_guest_confirmed":
                 case "event_artist_added":
                 case "event_host_change_decided":
+                case "event_review_prompt":
+                case "event_attendance_prompt":
                     return notification.eventId ? `/circles/${circleHandle}/events/${notification.eventId}` : null;
                 case "event_host_change_requested":
                     return `/circles/${circleHandle}/settings/event-host-requests`;
