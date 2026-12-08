@@ -276,15 +276,42 @@ describe("the reviewer's notification", () => {
 });
 
 describe("feature", () => {
-    test("the admin features and unfeatures; it shows as Featured", async () => {
+    test("the admin features and unfeatures; only the artist's admins see the Featured label", async () => {
         expect((await feature(ADMIN, true)).success).toBe(true);
         expect(!!stored().featuredAt).toBe(true);
         expect((await getReviewsForCircle(ARTIST_ID, undefined)).public[0].featured).toBe(true);
-        sessionDid = undefined;
-        expect(await renderTab()).toContain("Featured");
+        sessionDid = ADMIN;
+        expect(await renderTab()).toContain(">Featured<");
+        for (const viewer of [undefined, STRANGER, MEMBER, MODERATOR, REVIEWER, OTHER_ADMIN]) {
+            sessionDid = viewer;
+            const html = await renderTab();
+            expect(html).toContain(REVIEW_TEXT);
+            expect(html).not.toContain(">Featured<");
+        }
         expect((await feature(ADMIN, false)).success).toBe(true);
         expect(stored().featuredAt).toBeUndefined();
         expect((await getReviewsForCircle(ARTIST_ID, undefined)).public[0].featured).toBe(false);
+    });
+
+    test("featured reviews come first on the Reviews tab, newest first within each group", async () => {
+        const at = (day: number) => new Date(`2026-12-0${day}T00:00:00Z`);
+        const docs = [
+            reviewDoc("public_anonymous", { text: "PLAIN-OLD", createdAt: at(1) }),
+            reviewDoc("public_anonymous", { text: "FEATURED-OLD", createdAt: at(2), featuredAt: at(8) }),
+            reviewDoc("public_anonymous", { text: "PLAIN-NEW", createdAt: at(3) }),
+            reviewDoc("public_anonymous", { text: "FEATURED-NEW", createdAt: at(4), featuredAt: at(8) }),
+            reviewDoc("public_anonymous", { text: "PLAIN-NEWEST", createdAt: at(5) }),
+        ];
+        fakeDb.col("Reviews").docs.splice(0, 1, ...docs);
+        const expected = ["FEATURED-NEW", "FEATURED-OLD", "PLAIN-NEWEST", "PLAIN-NEW", "PLAIN-OLD"];
+        for (const viewer of [undefined, ADMIN]) {
+            expect((await getReviewsForCircle(ARTIST_ID, viewer)).public.map((r) => r.text)).toEqual(expected);
+            sessionDid = viewer;
+            const html = await renderTab();
+            const positions = expected.map((text) => html.indexOf(text));
+            expect(positions.every((p) => p >= 0)).toBe(true);
+            expect([...positions].sort((a, b) => a - b)).toEqual(positions);
+        }
     });
 
     test("a review that went private can still be unfeatured", async () => {

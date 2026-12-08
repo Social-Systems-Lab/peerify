@@ -8,12 +8,7 @@ import { Circles, Events, Members, Reviews, Tasks } from "./db";
 import { getCirclesByDids } from "./circle";
 import { features } from "./constants";
 import { isAuthorized } from "@/lib/auth/auth";
-import {
-    anonymousReviewerName,
-    publicVenueCircleId,
-    reviewBadge,
-    reviewEventLine,
-} from "@/lib/reviews/review-display";
+import { anonymousReviewerName, publicVenueCircleId, reviewBadge, reviewEventLine } from "@/lib/reviews/review-display";
 import type { Review, ReviewAuthorRole, ReviewKind } from "@/models/models";
 import { memberReviewAuthorsInGoodStanding } from "./member-reviews";
 
@@ -199,7 +194,8 @@ export type ReviewForViewer = PublicReview & {
 };
 
 export type CircleReviewsForViewer = {
-    // Public reviews, newest first. The viewer's own are marked isMine (to them only).
+    // Public reviews: featured first, then the rest, newest first within each. The viewer's own are
+    // marked isMine (to them only).
     public: ReviewForViewer[];
     // Private reviews: to the artist's admins only, without their authors.
     privateToAdmins: ReviewForViewer[];
@@ -334,6 +330,9 @@ export const getReviewsForCircle = async (
         if (viewerDid && review.authorDid === viewerDid) result.myPrivate.push(mine(review, privateShape));
         else if (viewerIsAdmin) result.privateToAdmins.push(privateShape);
     }
+    // Featured reviews first, then the rest; newest first within each (Tim, 2026-12-08). Only the
+    // artist's admins see a "Featured" label; for everyone else the order is all there is.
+    result.public = [...result.public.filter((r) => r.featured), ...result.public.filter((r) => !r.featured)];
     return result;
 };
 

@@ -23,9 +23,9 @@ const VISIBILITY_LABEL: Record<string, string> = {
 const formatDate = (value: Date | string) =>
     new Date(value).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 
-// The Reviews tab (reviews, steps 3, 5 and 7, 2026-12-07). Public reviews, newest first, for everyone,
-// signed out included. Private reviews only to the artist's admins (without their authors), and each
-// reviewer sees their own private reviews. The data comes shaped from getReviewsForCircle: an anonymous
+// The Reviews tab (reviews, steps 3, 5 and 7, 2026-12-07). Public reviews (featured first, then newest
+// first) for everyone, signed out included. Private reviews only to the artist's admins (without their
+// authors), and each reviewer sees their own private reviews. The data comes shaped from getReviewsForCircle: an anonymous
 // review carries no author at all.
 export default async function ReviewsModule({ circle }: ReviewsModuleProps) {
     const viewerDid = await getAuthenticatedUserDid();
@@ -149,7 +149,9 @@ function ReviewCard({
                 <span className="rounded-full border border-[#93ab83] bg-[#edf4e7] px-2 py-0.5 text-xs font-medium text-[#42553b]">
                     {review.badge}
                 </span>
-                {review.featured && (
+                {/* The label is for the artist's admins only (Tim, 2026-12-08); visitors just see featured
+                    reviews listed first. */}
+                {review.featured && permissions?.canFeature && (
                     <span className="rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-xs text-amber-800">
                         Featured
                     </span>
