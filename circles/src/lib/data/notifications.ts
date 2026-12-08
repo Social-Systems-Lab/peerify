@@ -234,6 +234,9 @@ export const buildNotificationBody = (type: string, payload: any): string => {
             return `You're confirmed for ${eventName}. Guest details are on the event page.`;
         case "event_artist_added":
             return `${artistCircleName} was added to the lineup for ${eventName}`;
+        // Reviews, step 8: names the artist, not who replied; no review or reply text.
+        case "review_reply_received":
+            return `${circleName} replied to your review`;
         case "event_host_change_requested":
             return `${actorName} wants to move ${eventName} to ${circleName}`;
         case "event_host_change_decided":
@@ -2824,6 +2827,27 @@ export async function notifyEventGuestConfirmed(
         );
     } catch (error) {
         console.error("🔔 [NOTIFY] Error in notifyEventGuestConfirmed:", error);
+    }
+}
+
+// Reviews, step 8 (2026-12-08): the artist replied to someone's review. Bell only, to the reviewer.
+// The artist circle only, no `user` (the reply reads as the artist's), and no text: the bell links
+// to the review on the artist's Reviews tab.
+export async function notifyReviewReply(
+    artistCircleId: string,
+    reviewId: string,
+    reviewer: { did: string },
+): Promise<void> {
+    try {
+        const circle = await getCircleById(artistCircleId);
+        if (!circle) return;
+        await sendNotifications(
+            "review_reply_received",
+            [reviewer],
+            sanitizeObjectForJSON({ circle, reviewId: String(reviewId) }),
+        );
+    } catch (error) {
+        console.error("🔔 [NOTIFY] Error in notifyReviewReply:", error);
     }
 }
 

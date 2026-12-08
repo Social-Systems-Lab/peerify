@@ -1769,6 +1769,7 @@ export type NotificationType =
     | "event_host_change_requested" // A circle's admins are asked to approve an event moving to them
     | "event_host_change_decided" // The requester is told whether their host-change request was approved/rejected
     | "event_guest_confirmed" // An organiser confirmed someone who clicked Attend (event guests, D3)
+    | "review_reply_received" // The artist replied to your review (reviews, step 8)
     // Ranking Notifications
     | "ranking_stale_reminder" // User's ranking list is stale, reminder sent
     | "ranking_grace_period_ended" // User's ranking list is past grace period
@@ -1853,6 +1854,7 @@ export const notificationTypeValues = [
     "event_host_change_requested",
     "event_host_change_decided",
     "event_guest_confirmed",
+    "review_reply_received",
     "ranking_stale_reminder",
     "ranking_grace_period_ended",
     "user_verified",

@@ -90,6 +90,8 @@ type Notification = {
     // Event fields
     eventId?: string;
     eventName?: string;
+    // Review fields (reviews, step 8)
+    reviewId?: string;
     // Track (song) fields
     trackId?: string;
     trackTitle?: string;
@@ -307,6 +309,7 @@ export const Notifications = ({
                     newGoalStage: content.newGoalStage,
                     eventId: content.eventId,
                     eventName: content.eventName,
+                    reviewId: typeof content.reviewId === "string" ? content.reviewId : undefined,
                     trackId: content.trackId,
                     trackTitle: content.trackTitle,
                     invitationId: typeof content.invitationId === "string" ? content.invitationId : undefined,
@@ -634,6 +637,10 @@ export const Notifications = ({
                     return notification.eventId ? `/circles/${circleHandle}/events/${notification.eventId}` : null;
                 case "event_host_change_requested":
                     return `/circles/${circleHandle}/settings/event-host-requests`;
+                case "review_reply_received":
+                    return notification.reviewId
+                        ? `/circles/${circleHandle}/reviews#review-${notification.reviewId}`
+                        : `/circles/${circleHandle}/reviews`;
                 case "admin_invitation_received":
                     // The invitee answers on the invitation page, which works for unpublished
                     // circles. Notifications sent before invitationId was added fall back to
