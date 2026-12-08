@@ -371,11 +371,11 @@ describe("Message the organisers (Tim, 2026-11-21)", () => {
         expect(dms()).toEqual([]);
     });
 
-    test("a guest without a verified profile is told to verify, as for any new DM", async () => {
+    test("a guest without a complete profile is told to complete it, as for any new DM", async () => {
         await confirm(CY);
         const res = await press(CY);
         expect(res.success).toBe(false);
-        expect(res.message).toContain("verify your account");
+        expect(res.message).toContain("You need a complete profile before you can message the organisers.");
         expect(dms()).toEqual([]);
     });
 
