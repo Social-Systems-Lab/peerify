@@ -14,12 +14,18 @@
 // their review is removed or restored. Who reported is never shown, to superadmins neither.
 
 import { ObjectId } from "mongodb";
-import { Members, Reports, Reviews } from "./db";
+import { Circles, Members, Reports, Reviews } from "./db";
 import { getCircleById } from "./circle";
 import { sendNotifications } from "./notifications";
 import { sanitizeObjectForJSON } from "@/lib/utils/sanitize";
 import { REPORT_REASON_LABELS } from "@/lib/reviews/report-reasons";
-import { REPORT_NOTE_MAX_LENGTH, reportReasonSchema, type Report, type Review } from "@/models/models";
+import {
+    REPORT_NOTE_MAX_LENGTH,
+    reportReasonSchema,
+    type Report,
+    type ReportReason,
+    type Review,
+} from "@/models/models";
 
 Reports?.createIndex({ targetType: 1, targetId: 1, reporterDid: 1 }, { unique: true });
 Reports?.createIndex({ status: 1, createdAt: 1 });
@@ -130,4 +136,178 @@ const notifyReviewer = async (
     } catch (error) {
         console.error(`Error sending ${type}:`, error);
     }
+};
+
+// --- Superadmin queue (step 13) -------------------------------------------------------------------------
+
+export type ReportQueueItem = {
+    targetType: "review";
+    targetId: string;
+    // Null when the review no longer exists (deleted by its author or with an account).
+    review: {
+        kind: Review["kind"];
+        text: string;
+        visibility: Review["visibility"];
+        hidden: boolean;
+        createdAt: string;
+    } | null;
+    subject: { circleId: string; name?: string; handle?: string } | null;
+    // Restored artist flags on this artist's reviews, counted per review (G6).
+    restoredFlags: number;
+    reports: { reporterRole: Report["reporterRole"]; reason: ReportReason; note?: string; createdAt: string }[];
+};
+
+// Restored artist flags per artist: reviews that the artist's admins flagged and a superadmin restored.
+export const countRestoredFlags = async (subjectCircleIds: string[]): Promise<Map<string, number>> => {
+    const unique = Array.from(new Set(subjectCircleIds.filter(Boolean)));
+    if (!unique.length) return new Map();
+    const restored = await Reports.find(
+        {
+            targetType: "review",
+            subjectCircleId: { $in: unique },
+            reporterRole: "subject_admin",
+            status: "restored",
+        } as any,
+        { projection: { subjectCircleId: 1, targetId: 1 } },
+    ).toArray();
+    const reviewsPerCircle = new Map<string, Set<string>>();
+    for (const report of restored) {
+        const circleId = String(report.subjectCircleId);
+        reviewsPerCircle.set(circleId, (reviewsPerCircle.get(circleId) ?? new Set()).add(String(report.targetId)));
+    }
+    return new Map(unique.map((id) => [id, reviewsPerCircle.get(id)?.size ?? 0]));
+};
+
+/** The open reports, one item per reported review, oldest first. Superadmins only (the caller checks). */
+export const listOpenReports = async (): Promise<ReportQueueItem[]> => {
+    const open = (await Reports.find({ status: "open" } as any)
+        .sort({ createdAt: 1 })
+        .toArray()) as Report[];
+    const byTarget = new Map<string, Report[]>();
+    for (const report of open) {
+        const key = `${report.targetType}:${report.targetId}`;
+        byTarget.set(key, [...(byTarget.get(key) ?? []), report]);
+    }
+
+    const reviewIds = Array.from(new Set(open.map((r) => r.targetId))).filter((id) => ObjectId.isValid(id));
+    const reviews = reviewIds.length
+        ? ((await Reviews.find({ _id: { $in: reviewIds.map((id) => new ObjectId(id)) } } as any, {
+              projection: {
+                  kind: 1,
+                  text: 1,
+                  visibility: 1,
+                  hiddenAt: 1,
+                  removedAt: 1,
+                  subjectCircleId: 1,
+                  createdAt: 1,
+              },
+          }).toArray()) as Review[])
+        : [];
+    const reviewById = new Map(reviews.map((r) => [String(r._id), r]));
+    const circleIds = Array.from(new Set(open.map((r) => r.subjectCircleId).filter((id): id is string => !!id)));
+    const circles = circleIds.length
+        ? await Circles.find(
+              { _id: { $in: circleIds.filter((id) => ObjectId.isValid(id)).map((id) => new ObjectId(id)) } } as any,
+              { projection: { name: 1, handle: 1 } },
+          ).toArray()
+        : [];
+    const circleById = new Map(circles.map((c) => [String(c._id), c]));
+    const restoredFlags = await countRestoredFlags(circleIds);
+
+    return Array.from(byTarget.values()).map((reports) => {
+        const first = reports[0];
+        const review = reviewById.get(first.targetId);
+        const circle = first.subjectCircleId ? circleById.get(first.subjectCircleId) : undefined;
+        return {
+            targetType: "review" as const,
+            targetId: first.targetId,
+            review:
+                review && !review.removedAt
+                    ? {
+                          kind: review.kind,
+                          text: review.text,
+                          visibility: review.visibility,
+                          hidden: !!review.hiddenAt,
+                          createdAt: new Date(review.createdAt).toISOString(),
+                      }
+                    : null,
+            subject: first.subjectCircleId
+                ? {
+                      circleId: first.subjectCircleId,
+                      ...(circle?.name ? { name: circle.name as string } : {}),
+                      ...(circle?.handle ? { handle: circle.handle as string } : {}),
+                  }
+                : null,
+            restoredFlags: first.subjectCircleId ? (restoredFlags.get(first.subjectCircleId) ?? 0) : 0,
+            reports: reports.map((r) => ({
+                reporterRole: r.reporterRole,
+                reason: r.reason,
+                ...(r.note ? { note: r.note } : {}),
+                createdAt: new Date(r.createdAt).toISOString(),
+            })),
+        };
+    });
+};
+
+export type ReportDecision = "remove" | "restore" | "dismiss";
+export const REPORT_NOTHING_OPEN = "There are no open reports on this review.";
+export const REPORT_RESTORE_NOT_HIDDEN = "This review isn't hidden; dismiss the reports instead.";
+export const REPORT_DISMISS_HIDDEN = "This review is hidden; restore or remove it.";
+
+/**
+ * A superadmin decides on the open reports of one review. Remove: the review never shows again and
+ * the reviewer is told. Restore: a hidden review shows again and the reviewer is told. Dismiss: a
+ * review that isn't hidden stays up, nobody is told. All open reports on the review get the outcome.
+ * Superadmins only (the caller checks).
+ */
+export const decideReviewReports = async (
+    reviewId: string,
+    decision: ReportDecision,
+    adminDid: string,
+    now: Date = new Date(),
+): Promise<{ ok: true; subjectCircleId?: string } | { ok: false; message: string }> => {
+    if (decision !== "remove" && decision !== "restore" && decision !== "dismiss") {
+        return { ok: false, message: "Unknown decision" };
+    }
+    const targetId = String(reviewId);
+    const openFilter = { targetType: "review", targetId, status: "open" };
+    if (!(await Reports.findOne(openFilter as any, { projection: { _id: 1 } }))) {
+        return { ok: false, message: REPORT_NOTHING_OPEN };
+    }
+    const _id = reviewObjectId(targetId);
+    const review = _id
+        ? ((await Reviews.findOne({ _id } as any, {
+              projection: { subjectCircleId: 1, authorDid: 1, hiddenAt: 1, removedAt: 1 },
+          })) as Review | null)
+        : null;
+    const live = review && !review.removedAt ? review : null;
+
+    const status = decision === "remove" ? "removed" : decision === "restore" ? "restored" : "dismissed";
+    if (decision === "restore" && !live?.hiddenAt) return { ok: false, message: REPORT_RESTORE_NOT_HIDDEN };
+    if (decision === "dismiss" && live?.hiddenAt) return { ok: false, message: REPORT_DISMISS_HIDDEN };
+
+    if (decision === "remove" && live) {
+        const removed = await Reviews.updateOne(
+            { _id, removedAt: { $exists: false } } as any,
+            { $set: { removedAt: now } } as any,
+        );
+        if (removed.modifiedCount) await notifyReviewer("review_removed", live);
+    }
+    if (decision === "restore" && live) {
+        const restored = await Reviews.updateOne(
+            { _id, hiddenAt: { $exists: true }, removedAt: { $exists: false } } as any,
+            { $unset: { hiddenAt: "", hiddenReason: "" } } as any,
+        );
+        if (restored.modifiedCount) await notifyReviewer("review_restored", live);
+    }
+
+    // Every open report on the review gets the outcome.
+    const reports = await Reports.find(openFilter as any, { projection: { _id: 1 } }).toArray();
+    for (const report of reports) {
+        await Reports.updateOne(
+            { _id: report._id, status: "open" } as any,
+            { $set: { status, resolvedBy: adminDid, resolvedAt: now } } as any,
+        );
+    }
+    return { ok: true, ...(review?.subjectCircleId ? { subjectCircleId: String(review.subjectCircleId) } : {}) };
 };

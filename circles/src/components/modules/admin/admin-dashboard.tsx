@@ -18,6 +18,7 @@ import CirclesTab from "./tabs/circles-tab";
 import UsersTab from "./tabs/users-tab";
 import SuperAdminsTab from "./tabs/super-admins-tab";
 import VerificationRequestsTab from "./tabs/verification-requests-tab";
+import ReportsTab from "./tabs/reports-tab";
 import SystemMessagesTab from "./tabs/system-messages-tab";
 import type { OnboardingMcpAmountBucket, OnboardingMcpStats } from "@/lib/data/user";
 import { toast } from "sonner"; // Import toast for feedback
@@ -44,6 +45,7 @@ const ADMIN_TABS = new Set([
     "circles",
     "users",
     "verification-requests",
+    "reports",
     "super-admins",
     "system-messages",
     "spaces",
@@ -176,6 +178,7 @@ export default function AdminDashboard({
                 <TabsTrigger value="circles">Circles</TabsTrigger>
                 <TabsTrigger value="users">Users</TabsTrigger>
                 <TabsTrigger value="verification-requests">Verification Requests</TabsTrigger>
+                <TabsTrigger value="reports">Reports</TabsTrigger>
                 <TabsTrigger value="super-admins">Super Admins</TabsTrigger>
                 <TabsTrigger value="system-messages">System Messages</TabsTrigger>
                 <TabsTrigger value="spaces">Spaces</TabsTrigger>
@@ -307,6 +310,14 @@ export default function AdminDashboard({
                 <div className="mb-8">
                     <h2 className="mb-2 text-xl font-semibold">Verification Requests</h2>
                     <VerificationRequestsTab initialCircleId={initialVerificationCircleId} />
+                </div>
+            </TabsContent>
+
+            {/* Reviews, step 13: reported reviews. Superadmins only, like the whole dashboard. */}
+            <TabsContent value="reports" className="space-y-4">
+                <div className="mb-8">
+                    <h2 className="mb-2 text-xl font-semibold">Reports</h2>
+                    <ReportsTab />
                 </div>
             </TabsContent>
 
