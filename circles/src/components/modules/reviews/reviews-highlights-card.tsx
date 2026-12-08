@@ -35,7 +35,9 @@ export default function ReviewsHighlightsCard({ circleHandle, artistName, review
                     <Link href={`/circles/${circleHandle}/reviews`}>See all reviews</Link>
                 </Button>
             </div>
-            <ul className="mb-0 list-none space-y-2 pl-0">
+            {/* "!" because the About page wraps everything in .formatted, whose "ul" rule (disc bullets,
+                left padding) outranks plain list-none/pl-0. */}
+            <ul className="mb-0 !list-none space-y-2 !pl-0">
                 {reviews.map((review) => (
                     <li key={review._id} className="rounded-xl border border-slate-200 p-3 sm:p-4">
                         <Link

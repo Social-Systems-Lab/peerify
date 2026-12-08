@@ -110,7 +110,7 @@ function ReviewSection({
             {empty ? (
                 <p className="mt-3 text-sm text-muted-foreground">{empty}</p>
             ) : (
-                <ul className="mt-3 flex flex-col gap-4">
+                <ul className="mb-0 mt-3 flex list-none flex-col gap-4 pl-0">
                     {reviews.map((review) => (
                         <ReviewCard key={review._id} review={review} circle={circle} permissions={permissions} />
                     ))}
