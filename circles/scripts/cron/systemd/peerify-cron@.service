@@ -1,0 +1,32 @@
+# Installed as /etc/systemd/system/peerify-cron@.service. One instance per cron route, started by
+# peerify-cron@<route>.timer: peerify-cron@email-reminders.
+# Prod's app listens on 3000; staging sets 3001 in peerify-cron@.service.d/staging.conf.
+# Install and test: scripts/cron/INSTALL.md.
+[Unit]
+Description=Peerify cron route %i
+Documentation=file:///srv/peerify/app/circles/scripts/cron/INSTALL.md
+After=network-online.target pm2-peerify.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+Environment=PEERIFY_APP_PORT=3000
+# systemd reads the env file as root and hands this run a private copy; the run itself is a
+# throwaway user with no access to /srv/peerify.
+LoadCredential=app.env:/srv/peerify/env/app.env
+DynamicUser=yes
+ExecStart=/usr/local/sbin/peerify-cron %i
+TimeoutStartSec=15min
+
+# Hardening: it only needs to reach the app on localhost.
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+IPAddressDeny=any
+IPAddressAllow=localhost

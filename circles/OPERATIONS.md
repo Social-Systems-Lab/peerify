@@ -112,6 +112,10 @@ Use copy-verify-then-remove with exact paths only. Record object count before an
 
 ---
 
+### Cron routes (systemd timer, since 2026-12-08)
+
+The app's cron routes (`/api/cron/email-reminders`, and more later) are called hourly by `peerify-cron@<route>.timer` on each server, not by the repo's Docker `crontab`. Install, dry run, checking and switching off: `scripts/cron/INSTALL.md`.
+
 ## 5. Known issues / outstanding tasks
 
 - [ ] **Prod not yet on the isolation fixes.** `db.ts` + `storage.ts` fixes are committed on `staging` and proven there, but `main`/prod has not been deployed yet. Requires merge to main + prod rebuild + the one deliberate restart.

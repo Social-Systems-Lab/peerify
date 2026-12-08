@@ -1,0 +1,14 @@
+# Installed as /etc/systemd/system/peerify-cron@.timer. Enable one per route:
+#   systemctl enable --now peerify-cron@email-reminders.timer
+# Each starts peerify-cron@<route>.service once an hour.
+[Unit]
+Description=Hourly Peerify cron route %i
+
+[Timer]
+OnCalendar=*-*-* *:05:00
+RandomizedDelaySec=5min
+# A missed hourly run isn't made up: the routes look at a 24-hour window, so the next run covers it.
+Persistent=false
+
+[Install]
+WantedBy=timers.target
