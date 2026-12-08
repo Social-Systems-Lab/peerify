@@ -14,6 +14,10 @@ import { createFakeDb } from "@/lib/testing/fake-db";
 import { installPostmarkMock } from "@/lib/testing/mock-postmark";
 
 const postmark = installPostmarkMock();
+// The fields given, compared with toEqual (this project's bun:test types have no toMatchObject).
+const expectFields = (actual: Record<string, unknown>, expected: Record<string, unknown>) =>
+    expect(Object.fromEntries(Object.keys(expected).map((key) => [key, actual[key]]))).toEqual(expected);
+
 const fakeDb = createFakeDb();
 const fakeModule = fakeDb.module as Record<string, any>;
 
@@ -218,7 +222,7 @@ describe("digest safety: the 24–48 hour window, never twice, dry run", () => {
         delete process.env.POSTMARK_API_TOKEN;
         try {
             const stats = await processDailyActionableEmailDigests({ dryRun: true });
-            expect(stats).toMatchObject({
+            expectFields(stats, {
                 dryRun: true,
                 emailConfigured: false,
                 windowNotifications: 2,
@@ -247,13 +251,13 @@ describe("digest safety: the 24–48 hour window, never twice, dry run", () => {
         const response = await call("?dryRun=1", "Bearer test-cron-secret");
         expect(response.status).toBe(200);
         const body = await response.json();
-        expect(body).toMatchObject({ success: true, dryRun: true, eligibleUsers: 1, sent: 0 });
+        expectFields(body, { success: true, dryRun: true, eligibleUsers: 1, sent: 0 });
         const text = JSON.stringify(body);
         for (const canary of [DID, EMAIL]) expect(text).not.toContain(canary);
         expect(postmark.sent).toHaveLength(0);
         // Without dryRun it sends.
         const real = await (await call("", "Bearer test-cron-secret")).json();
-        expect(real).toMatchObject({ dryRun: false, sent: 1 });
+        expectFields(real, { dryRun: false, sent: 1 });
         expect(postmark.sent).toHaveLength(1);
     });
 });
