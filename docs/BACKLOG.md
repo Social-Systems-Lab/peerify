@@ -148,13 +148,13 @@ Each item can become one GitHub issue: the heading is the issue title, and the r
 - **Not in this round:** guests reviewing each other, public venue ratings, account pausing, reviews of repeating events.
 - **Done when:** all of the above works on staging and the reviews and host-feedback leak tests pass.
 
-
 ### 71. "My reviews" on a person's profile
 - **Area:** Profiles, Events · **Type:** Feature · **Priority:** P3 · **Size:** M
 - **Background:** Item 21 shows reviews on the reviewed artist's Reviews tab only.
 - **Proposal:** A person's profile collects the reviews they wrote, so others can discover artists through people whose taste they trust. Each entry links to the reviewed artist (and, for an event review, shows the same show line as on the artist's tab).
 - **Privacy:** only reviews that are public with the reviewer's name are listed. Anonymous and private reviews never appear there, and nothing on the profile may reveal that they exist (no counts, no gaps). Reviews that don't show on the artist's tab (hidden, removed, or failing the read-time rules) don't show here either.
 - **Done when:** a profile lists its named public reviews, and a leak test shows that no anonymous or private review, nor any count of them, reaches the profile page.
+
 ### 22. Events backlog (to scope)
 - **Area:** Events · **Type:** Feature · **Priority:** P3 · **Size:** M–L in total
 - Each of these can become its own issue once scoped:
