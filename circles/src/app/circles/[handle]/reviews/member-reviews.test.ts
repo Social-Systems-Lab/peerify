@@ -23,6 +23,9 @@ mock.module("@/lib/auth/auth", () => ({
     getAuthenticatedUserDid: async () => sessionDid,
 }));
 mock.module("next/cache", () => ({ revalidatePath: () => undefined, revalidateTag: () => undefined }));
+// The review form refreshes the page after saving; rendered here without an app router.
+const realNavigation = await import("next/navigation");
+mock.module("next/navigation", () => ({ ...realNavigation, useRouter: () => ({ refresh: () => undefined }) }));
 
 const { getMemberReviewStateAction, saveMemberReviewAction } = await import(
     "@/app/circles/[handle]/reviews/member-review-actions"
@@ -237,6 +240,24 @@ describe("on the Reviews tab", () => {
                 renderToStaticMarkup(await ReviewsModule({ circle: { _id: ARTIST_ID, handle: "artist" } as any }));
             expect(out).toContain(TEXT);
             for (const canary of [FAN, FAN_NAME, FAN_HANDLE]) expect(out).not.toContain(canary);
+        }
+    });
+
+    test("'Edit your review' sits on the author's own card only, public or private", async () => {
+        const render = async () =>
+            renderToStaticMarkup(
+                await ReviewsModule({ circle: { _id: ARTIST_ID, handle: "artist", name: "The Artist" } as any }),
+            );
+        for (const visibility of ["public_named", "public_anonymous", "private"]) {
+            await write(FAN, TEXT, visibility);
+            sessionDid = FAN;
+            const own = await render();
+            expect(own.split("Edit your review").length - 1).toBe(1);
+            expect(own.indexOf("Edit your review")).toBeGreaterThan(own.indexOf('data-testid="review"'));
+            for (const other of [STRANGER, ADMIN, undefined]) {
+                sessionDid = other;
+                expect(await render()).not.toContain("Edit your review");
+            }
         }
     });
 

@@ -50,6 +50,8 @@ export default function MemberReview({ circleHandle, artistName, variant }: Prop
     useEffect(load, [load]);
 
     if (!state || (!state.canWrite && !state.hint)) return null;
+    // On the Reviews tab, someone who has reviewed edits from their own review card (EditMemberReviewButton).
+    if (variant === "inline" && state.canWrite && state.mine) return null;
 
     const button = state.canWrite ? (
         <Button variant={variant === "card" ? "outline" : "default"} size="sm" onClick={() => setOpen(true)}>
@@ -93,6 +95,34 @@ export default function MemberReview({ circleHandle, artistName, variant }: Prop
             {hint}
             {dialog}
         </div>
+    );
+}
+
+// "Edit your review" on the reviewer's own member review card on the Reviews tab.
+export function EditMemberReviewButton({
+    circleHandle,
+    artistName,
+    mine,
+}: {
+    circleHandle: string;
+    artistName?: string;
+    mine: { text: string; visibility: ReviewVisibility };
+}) {
+    const [open, setOpen] = useState(false);
+    return (
+        <>
+            <Button variant="outline" size="sm" className="h-7 px-2 text-xs" onClick={() => setOpen(true)}>
+                Edit your review
+            </Button>
+            <MemberReviewDialog
+                open={open}
+                onOpenChange={setOpen}
+                circleHandle={circleHandle}
+                artistName={artistName}
+                mine={mine}
+                onSaved={() => undefined}
+            />
+        </>
     );
 }
 

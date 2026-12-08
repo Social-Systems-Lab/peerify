@@ -3,7 +3,7 @@ import { MessageSquareQuote } from "lucide-react";
 import { getAuthenticatedUserDid } from "@/lib/auth/auth";
 import { getReviewsForCircle, type ReviewForViewer } from "@/lib/data/review";
 import { Circle } from "@/models/models";
-import MemberReview from "./member-review";
+import MemberReview, { EditMemberReviewButton } from "./member-review";
 
 type ReviewsModuleProps = {
     circle: Circle;
@@ -53,6 +53,7 @@ export default async function ReviewsModule({ circle }: ReviewsModuleProps) {
                             title="Your private reviews"
                             hint="Only you and the artist's admins can read these."
                             reviews={reviews.myPrivate}
+                            circle={circle}
                         />
                     )}
                     {reviews.privateToAdmins.length > 0 && (
@@ -60,11 +61,13 @@ export default async function ReviewsModule({ circle }: ReviewsModuleProps) {
                             title="Private to you"
                             hint="Reviews written for the artist's admins only. They aren't shown to anyone else."
                             reviews={reviews.privateToAdmins}
+                            circle={circle}
                         />
                     )}
                     <ReviewSection
                         title="Reviews"
                         reviews={reviews.public}
+                        circle={circle}
                         empty={reviews.public.length ? undefined : "No public reviews yet."}
                     />
                 </div>
@@ -78,11 +81,13 @@ function ReviewSection({
     hint,
     reviews,
     empty,
+    circle,
 }: {
     title: string;
     hint?: string;
     reviews: ReviewForViewer[];
     empty?: string;
+    circle: Circle;
 }) {
     return (
         <section>
@@ -93,7 +98,7 @@ function ReviewSection({
             ) : (
                 <ul className="mt-3 flex flex-col gap-4">
                     {reviews.map((review) => (
-                        <ReviewCard key={review._id} review={review} />
+                        <ReviewCard key={review._id} review={review} circle={circle} />
                     ))}
                 </ul>
             )}
@@ -101,7 +106,7 @@ function ReviewSection({
     );
 }
 
-function ReviewCard({ review }: { review: ReviewForViewer }) {
+function ReviewCard({ review, circle }: { review: ReviewForViewer; circle: Circle }) {
     return (
         <li className="rounded-[15px] bg-white p-5 shadow-sm" data-testid="review">
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
@@ -122,6 +127,15 @@ function ReviewCard({ review }: { review: ReviewForViewer }) {
                     <span className="rounded-full border px-2 py-0.5 text-xs text-muted-foreground">
                         Yours{review.visibility ? ` · ${VISIBILITY_LABEL[review.visibility]}` : ""}
                     </span>
+                )}
+                {/* Step 7 (Tim, 2026-12-08): a member review is edited from its own card. Event reviews are
+                    edited from the event page. */}
+                {review.isMine && review.kind === "member" && review.visibility && circle?.handle && (
+                    <EditMemberReviewButton
+                        circleHandle={circle.handle}
+                        artistName={circle.name}
+                        mine={{ text: review.text, visibility: review.visibility }}
+                    />
                 )}
             </div>
             <div className="mt-1 text-xs text-muted-foreground">{review.eventLine ?? formatDate(review.createdAt)}</div>
