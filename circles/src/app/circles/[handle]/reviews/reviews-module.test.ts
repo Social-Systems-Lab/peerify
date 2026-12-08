@@ -195,10 +195,10 @@ describe("the public shape of a review", () => {
         },
     };
 
-    test("anonymous: 'Verified guest', badge 'Verified attendee', and no trace of the author", () => {
+    test("anonymous: 'Anonymous guest', badge 'Attended', and no trace of the author", () => {
         const shaped = shapeReviewForPublic({ ...base, visibility: "public_anonymous" }, { author, event: homeShow })!;
-        expect(shaped.authorName).toBe("Verified guest");
-        expect(shaped.badge).toBe("Verified attendee");
+        expect(shaped.authorName).toBe("Anonymous guest");
+        expect(shaped.badge).toBe("Attended");
         expect(shaped.author).toBeUndefined();
         const json = JSON.stringify(shaped);
         for (const secret of [AUTHOR_DID, "canary-author", "Canary Author", "/p.png", "authorDid"]) {

@@ -5,7 +5,7 @@
 // - one per member per artist: writing again edits it, clearing it removes it;
 // - the read-time check (G5): the review hides while its author loses verification, their vouch, or
 //   their voucher's verification, or becomes an admin or moderator, and comes back when that's undone;
-// - an anonymous member review is signed "Verified member" and carries nothing of its author.
+// - an anonymous member review is signed "Anonymous member" and carries nothing of its author.
 // In-memory fakes; session stubbed.
 
 import { beforeEach, describe, expect, mock, test } from "bun:test";
@@ -221,7 +221,7 @@ describe("one per member per artist", () => {
 });
 
 describe("on the Reviews tab", () => {
-    test("labelled 'Member review'; named shows the author, anonymous is 'Verified member' with no trace", async () => {
+    test("labelled 'Member review'; named shows the author, anonymous is 'Anonymous member' with no trace", async () => {
         await write(FAN, TEXT, "public_named");
         let shown = (await getReviewsForCircle(ARTIST_ID, STRANGER)).public[0];
         expect(shown.badge).toBe("Member review");
@@ -233,7 +233,7 @@ describe("on the Reviews tab", () => {
             sessionDid = viewer;
             const data = await getReviewsForCircle(ARTIST_ID, viewer);
             shown = data.public[0];
-            expect(shown.authorName).toBe("Verified member");
+            expect(shown.authorName).toBe("Anonymous member");
             expect(shown.badge).toBe("Member review");
             const out =
                 JSON.stringify(data) +

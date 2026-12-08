@@ -210,7 +210,7 @@ describe("who sees what", () => {
         sessionDid = ARTIST_ADMIN;
         const data = await getReviewsForCircle(ARTIST_ID, ARTIST_ADMIN);
         expect(data.privateToAdmins.map((r) => r.text)).toEqual([CANARY.privateText]);
-        expect(data.privateToAdmins[0].authorName).toBe("Verified guest");
+        expect(data.privateToAdmins[0].authorName).toBe("Anonymous guest");
         const out = await tabOutput();
         expect(out).toContain("Private to you");
         expect(out).not.toContain(PRIVATE_AUTHOR);
@@ -253,8 +253,8 @@ describe("anonymity and private venues", () => {
                 expect(out).not.toContain(secret);
             }
             expect(out).not.toContain("authorDid");
-            expect(out).toContain("Verified guest");
-            expect(out).toContain("Verified attendee");
+            expect(out).toContain("Anonymous guest");
+            expect(out).toContain("Attended");
             expect(out).toContain("Home show · Cape Town · Dec 2026");
         });
     }
@@ -308,7 +308,7 @@ describe("a guest in the artist's crew", () => {
         let out = await tabOutput();
         expect(out).toContain("Crew words");
         expect(out).toContain(">Crew<");
-        expect(out).not.toContain("Verified attendee");
+        expect(out).not.toContain(">Attended<");
 
         sessionDid = ARTIST_ADMIN;
         await markEventGuestAttendanceAction("artist", HOME_EVENT, NAMED, false);

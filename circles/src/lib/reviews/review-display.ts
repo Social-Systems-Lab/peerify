@@ -1,7 +1,7 @@
 // How a review is labelled and where its show is described (reviews, step 3, 2026-12-07). Nothing here
 // reads the database. Decisions G3 and G7 of the build plan:
-// - Name shown: "Verified guest" on an anonymous review, the person's name on a named one.
-// - Badge: "Verified attendee" for a guest, "Crew" for crew, "Member review" for a member review.
+// - Name shown: "Anonymous guest" on an anonymous review, the person's name on a named one.
+// - Badge: "Attended" for a guest, "Crew" for crew, "Member review" for a member review.
 // - A venue is named only when the event shows it publicly (venueDisclosure "public" and a
 //   venueCircleId, the public event metadata's own rule). Otherwise "Home show" (venue type tag
 //   "home") or "Private venue", with the city the public event page itself shows, never the street
@@ -12,9 +12,9 @@
 
 import type { ReviewAuthorRole } from "@/models/models";
 
-export const ANONYMOUS_REVIEWER_NAME = "Verified guest";
+export const ANONYMOUS_REVIEWER_NAME = "Anonymous guest";
 // An anonymous member review (step 7): its author needn't have been a guest.
-export const ANONYMOUS_MEMBER_REVIEWER_NAME = "Verified member";
+export const ANONYMOUS_MEMBER_REVIEWER_NAME = "Anonymous member";
 export const anonymousReviewerName = (kind?: string): string =>
     kind === "member" ? ANONYMOUS_MEMBER_REVIEWER_NAME : ANONYMOUS_REVIEWER_NAME;
 
@@ -23,7 +23,7 @@ export const REVIEW_WINDOW_DAYS = 30;
 export const REVIEW_MAX_LENGTH = 2000;
 
 export const REVIEW_BADGES: Record<ReviewAuthorRole, string> = {
-    guest: "Verified attendee",
+    guest: "Attended",
     crew: "Crew",
     member: "Member review",
 };

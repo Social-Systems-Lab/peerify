@@ -135,7 +135,7 @@ describe("which reviews", () => {
             review("by named", { authorDid: NAMED, visibility: "public_named" }),
         ]);
         const out = await getReviewHighlights(artistDoc, ANON);
-        expect(out.map((r) => r.authorName)).toEqual(["Nadia Named", "Verified member"]);
+        expect(out.map((r) => r.authorName)).toEqual(["Nadia Named", "Anonymous member"]);
         const json = JSON.stringify(out);
         for (const canary of [ANON, ANON_NAME, "isMine", "visibility"]) expect(json).not.toContain(canary);
     });
@@ -180,7 +180,7 @@ describe("the card", () => {
         expect(html).toContain('href="/circles/artist/reviews"');
         expect(html).toContain("See all reviews");
         expect(html).toContain("by named");
-        expect(html).toContain("Verified member");
+        expect(html).toContain("Anonymous member");
         expect(html).toContain("Member review");
         for (const canary of [ANON, ANON_NAME]) expect(html).not.toContain(canary);
     });

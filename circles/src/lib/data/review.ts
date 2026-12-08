@@ -62,12 +62,12 @@ export type PublicReview = {
     _id: string;
     kind: ReviewKind;
     subjectCircleId: string;
-    // "Verified guest" ("Verified member" for a member review) on an anonymous review, the author's
+    // "Anonymous guest" ("Anonymous member" for a member review) on an anonymous review, the author's
     // name on a named one.
     authorName: string;
     // Only on a named review.
     author?: PublicReviewAuthor;
-    // "Verified attendee", "Crew" or "Member review".
+    // "Attended", "Crew" or "Member review".
     badge: string;
     text: string;
     // The show, for an event review: "Home show · Cape Town · Dec 2026".
