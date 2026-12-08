@@ -146,6 +146,7 @@ Each item can become one GitHub issue: the heading is the issue title, and the r
 - **Prompt:** "Review this show" notification 24–48 h after the event ends (cron, UTC). Organisers of shows with no confirmed guests are asked to tick who came.
 - **Reporting (first version):** report button on reviews, a generic reports collection and a superadmin queue. An artist's flag hides the review at once until a superadmin removes or restores it; the reviewer is told either way; a private count of restored flags per artist. See item 69 for the next step.
 - **Not in this round:** guests reviewing each other, public venue ratings, account pausing, reviews of repeating events.
+- **Later:** Discovery chips: one optional tap-only question on member and event reviews, 'How did you discover them?', with chips: at a live show · a friend's recommendation · online · radio · on Peerify. No free text, no location. Shown to the artist as counts (helps artists and Peerify see how discovery happens). Decide after the first 20–30 real reviews.
 - **Done when:** all of the above works on staging and the reviews and host-feedback leak tests pass.
 
 ### 71. "My reviews" on a person's profile
