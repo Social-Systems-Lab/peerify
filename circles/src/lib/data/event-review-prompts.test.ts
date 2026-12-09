@@ -53,7 +53,6 @@ const {
     promptGuestAfterAttendanceTick,
     getManualReviewPromptState,
     sendManualReviewPrompt,
-    MANUAL_REVIEW_PROMPT_ALREADY_SENT,
     MANUAL_REVIEW_PROMPT_NOBODY,
     MANUAL_REVIEW_PROMPT_UNAVAILABLE,
 } = await import("./event-review-prompts");
@@ -394,42 +393,105 @@ describe("ticked as attended after the show (Tim, 2026-12-08)", () => {
     });
 });
 
-describe("asked by hand from the guest list (Tim, 2026-12-09)", () => {
+describe("asked by hand from the guest list (Tim, 2026-12-09; once per person)", () => {
     // A show the hourly run missed: it ended four days ago.
     const PAST = { startAt: hoursBefore(98), endAt: hoursBefore(96) };
     const entryOf = (did: string) => eventById(EVENT_ID).guestConfirmations.find((c: any) => c.userDid === did);
+    // The default event: one reviewed, one incomplete profile, one admin of the artist (the no-show
+    // and the absent crew member didn't come, so they aren't counted at all).
+    const LEFT_OUT = {
+        reviewed: 1,
+        asked: 0,
+        crewAskedOnce: 0,
+        incompleteProfile: 1,
+        ownArtist: 1,
+        noArtist: 0,
+        other: 0,
+    };
+    const completeProfile = (did: string) => {
+        const circle = (fakeDb.col("Circles").docs as any[]).find((c: any) => c.did === did);
+        circle.verificationStatus = "verified";
+        circle.isVerified = true;
+    };
 
-    test("a past show: the same people the hourly run would ask, once; the button then shows it was sent", async () => {
+    test("a past show: the people the hourly run would ask, with who is left out and why", async () => {
         seed([eventDoc(EVENT_ID, PAST)]);
-        expect(await getManualReviewPromptState(EVENT_ID, NOW)).toEqual({ recipients: 3 });
+        expect(await getManualReviewPromptState(EVENT_ID, NOW)).toEqual({ recipients: 3, leftOut: LEFT_OUT });
         expect(await sendManualReviewPrompt(EVENT_ID, NOW)).toEqual({ ok: true, sent: 3 });
         expect(sent.map((s) => [s.type, s.to])).toEqual([["event_review_prompt", [CREW, GUEST, GUEST_2].sort()]]);
         expect(sent[0].payload.eventId).toBe(EVENT_ID);
         expect(eventById(EVENT_ID).reviewPromptSentAt).toEqual(NOW);
         expect(entryOf(GUEST).reviewPromptedAt).toEqual(NOW);
-        expect(await getManualReviewPromptState(EVENT_ID, NOW)).toEqual({ sentAt: NOW, recipients: 0 });
+        expect(await getManualReviewPromptState(EVENT_ID, NOW)).toEqual({
+            lastAskedAt: NOW,
+            recipients: 0,
+            leftOut: { ...LEFT_OUT, asked: 2, crewAskedOnce: 1 },
+        });
 
+        // Pressed again with nobody new: nothing sent.
         const later = new Date(NOW.getTime() + HOUR);
         expect(await sendManualReviewPrompt(EVENT_ID, later)).toEqual({
             ok: false,
-            message: MANUAL_REVIEW_PROMPT_ALREADY_SENT,
+            message: MANUAL_REVIEW_PROMPT_NOBODY,
         });
         expect(sent).toHaveLength(1);
+    });
+
+    test("a guest who completes their profile later can be asked then, once; the others aren't asked again", async () => {
+        seed([eventDoc(EVENT_ID, PAST)]);
+        expect(await sendManualReviewPrompt(EVENT_ID, NOW)).toEqual({ ok: true, sent: 3 });
+
+        completeProfile(UNVERIFIED);
+        const later = new Date(NOW.getTime() + 24 * HOUR);
+        expect(await getManualReviewPromptState(EVENT_ID, later)).toEqual({
+            lastAskedAt: NOW,
+            recipients: 1,
+            leftOut: { ...LEFT_OUT, incompleteProfile: 0, asked: 2, crewAskedOnce: 1 },
+        });
+        expect(await sendManualReviewPrompt(EVENT_ID, later)).toEqual({ ok: true, sent: 1 });
+        expect(sent[1].to).toEqual([UNVERIFIED]);
+        expect(entryOf(UNVERIFIED).reviewPromptedAt).toEqual(later);
+        // The first prompt's time stays on the event (it keeps the hourly run away).
+        expect(eventById(EVENT_ID).reviewPromptSentAt).toEqual(NOW);
+        expect((await getManualReviewPromptState(EVENT_ID, later))?.lastAskedAt).toEqual(later);
+        expect((await sendManualReviewPrompt(EVENT_ID, later)).ok).toBe(false);
+        expect(sent).toHaveLength(2);
+    });
+
+    test("crew are asked only with the show's first prompt", async () => {
+        seed([eventDoc(EVENT_ID, { ...PAST, guestConfirmations: [confirmed(GUEST), confirmed(UNVERIFIED)] })]);
+        // First press: the guest and the crew member.
+        expect(await sendManualReviewPrompt(EVENT_ID, NOW)).toEqual({ ok: true, sent: 2 });
+        expect(sent[0].to).toEqual([CREW, GUEST].sort());
+        completeProfile(UNVERIFIED);
+        expect(await sendManualReviewPrompt(EVENT_ID, NOW)).toEqual({ ok: true, sent: 1 });
+        expect(sent[1].to).toEqual([UNVERIFIED]);
     });
 
     test("guests already prompted when ticked aren't asked again", async () => {
         seed([eventDoc(EVENT_ID, PAST)]);
         entryOf(GUEST).reviewPromptedAt = hoursBefore(50);
+        expect(await getManualReviewPromptState(EVENT_ID, NOW)).toEqual({
+            lastAskedAt: hoursBefore(50),
+            recipients: 2,
+            leftOut: { ...LEFT_OUT, asked: 1 },
+        });
         expect(await sendManualReviewPrompt(EVENT_ID, NOW)).toEqual({ ok: true, sent: 2 });
         expect(sent[0].to).toEqual([CREW, GUEST_2].sort());
     });
 
-    test("after the hourly run: already sent, nothing more", async () => {
+    test("after the hourly run: only people who may review since then", async () => {
         seed([eventDoc(EVENT_ID)]);
         await processEventReviewPrompts({ now: NOW });
-        expect((await getManualReviewPromptState(EVENT_ID, NOW))?.sentAt).toEqual(NOW);
+        expect(await getManualReviewPromptState(EVENT_ID, NOW)).toEqual({
+            lastAskedAt: NOW,
+            recipients: 0,
+            leftOut: { ...LEFT_OUT, asked: 2, crewAskedOnce: 1 },
+        });
         expect((await sendManualReviewPrompt(EVENT_ID, NOW)).ok).toBe(false);
-        expect(sent).toHaveLength(1);
+        completeProfile(UNVERIFIED);
+        expect(await sendManualReviewPrompt(EVENT_ID, NOW)).toEqual({ ok: true, sent: 1 });
+        expect(sent.map((s) => s.to)).toEqual([[CREW, GUEST, GUEST_2].sort(), [UNVERIFIED]]);
     });
 
     test("asked by hand first: the hourly run then skips the show", async () => {
@@ -444,13 +506,25 @@ describe("asked by hand from the guest list (Tim, 2026-12-09)", () => {
         seed([eventDoc(EVENT_ID, { ...PAST, guestConfirmations: [confirmed(REVIEWED), confirmed(UNVERIFIED)] })], {
             Tasks: [],
         });
-        expect(await getManualReviewPromptState(EVENT_ID, NOW)).toEqual({ recipients: 0 });
+        expect(await getManualReviewPromptState(EVENT_ID, NOW)).toEqual({
+            recipients: 0,
+            leftOut: { ...LEFT_OUT, ownArtist: 0 },
+        });
         expect(await sendManualReviewPrompt(EVENT_ID, NOW)).toEqual({
             ok: false,
             message: MANUAL_REVIEW_PROMPT_NOBODY,
         });
         expect(eventById(EVENT_ID).reviewPromptSentAt).toBeUndefined();
         expect(sent).toHaveLength(0);
+    });
+
+    test("no artist on the bill: counted apart from the artist's own admins", async () => {
+        seed([eventDoc(EVENT_ID, PAST)]);
+        (fakeDb.col("Circles").docs as any[]).find((c: any) => c.handle === "hostband").metadata = {};
+        expect(await getManualReviewPromptState(EVENT_ID, NOW)).toEqual({
+            recipients: 0,
+            leftOut: { ...LEFT_OUT, ownArtist: 0, noArtist: 4 },
+        });
     });
 
     test("not before the show ends, not once reviews close, not for repeating or unpublished events", async () => {
@@ -474,13 +548,13 @@ describe("asked by hand from the guest list (Tim, 2026-12-09)", () => {
         expect(sent).toHaveLength(0);
     });
 
-    test("two clicks at the same moment: one prompt", async () => {
+    test("two clicks at the same moment: each person asked once", async () => {
         seed([eventDoc(EVENT_ID, PAST)]);
         const results = await Promise.all([
             sendManualReviewPrompt(EVENT_ID, NOW),
             sendManualReviewPrompt(EVENT_ID, NOW),
         ]);
         expect(results.filter((r) => r.ok)).toHaveLength(1);
-        expect(sent).toHaveLength(1);
+        expect(sent.flatMap((s) => s.to).sort()).toEqual([CREW, GUEST, GUEST_2].sort());
     });
 });

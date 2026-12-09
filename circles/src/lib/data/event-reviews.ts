@@ -153,15 +153,30 @@ export const getEventReviewEligibility = async (
     return { eligible: true, role: attendance.role, artists, closesAt: attendance.closesAt };
 };
 
-// The artist circles on the bill this person may review: not ones they admin or moderate.
-const getReviewableArtists = async (event: StoredEvent, viewerDid: string): Promise<ReviewableArtist[]> => {
-    const ids = Array.from(new Set([event.circleId, ...(event.additionalArtistCircleIds ?? [])].map(String))).filter(
-        (id) => ObjectId.isValid(id),
+const billCircleIds = (event: Pick<StoredEvent, "circleId" | "additionalArtistCircleIds">): string[] =>
+    Array.from(new Set([event.circleId, ...(event.additionalArtistCircleIds ?? [])].map(String))).filter((id) =>
+        ObjectId.isValid(id),
     );
-    if (!ids.length) return [];
-    const circles = await Circles.find({ _id: { $in: ids.map((id) => new ObjectId(id)) } } as any, {
+
+const findBillCircles = (ids: string[]) =>
+    Circles.find({ _id: { $in: ids.map((id) => new ObjectId(id)) } } as any, {
         projection: IDENTITY_CIRCLE_PROJECTION,
     }).toArray();
+
+/** Whether any circle on the bill is an artist profile, i.e. whether anyone could review this show. */
+export const eventBillHasArtist = async (
+    event: Pick<StoredEvent, "circleId" | "additionalArtistCircleIds">,
+): Promise<boolean> => {
+    const ids = billCircleIds(event);
+    if (!ids.length) return false;
+    return (await findBillCircles(ids)).some((c) => isPeerifyArtistIdentity(c as any));
+};
+
+// The artist circles on the bill this person may review: not ones they admin or moderate.
+const getReviewableArtists = async (event: StoredEvent, viewerDid: string): Promise<ReviewableArtist[]> => {
+    const ids = billCircleIds(event);
+    if (!ids.length) return [];
+    const circles = await findBillCircles(ids);
     const memberships = await Members.find({ userDid: viewerDid, circleId: { $in: ids } } as any).toArray();
     const groupsOf = (circleId: string) =>
         memberships.filter((m) => String(m.circleId) === circleId).flatMap((m) => m.userGroups ?? []);

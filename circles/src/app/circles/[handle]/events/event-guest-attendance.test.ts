@@ -242,13 +242,18 @@ describe("'Ask guests to review' (2026-12-09)", () => {
             .filter((n) => n.type === "event_review_prompt")
             .map((n) => n.userId);
 
-    test("the guest list offers it to organisers, and an organiser sends it once", async () => {
+    test("the guest list offers it to organisers, and an organiser sends it once per person", async () => {
         seedPastShow();
-        expect((await getEventGuestsAction("host", EVENT_ID)).reviewPrompt).toEqual({ recipients: 1 });
+        const before = (await getEventGuestsAction("host", EVENT_ID)).reviewPrompt;
+        expect(before?.recipients).toBe(1);
+        expect(before?.lastAskedAt).toBeUndefined();
         const res = await sendEventReviewPromptAction("host", EVENT_ID);
         expect(res).toEqual({ success: true, message: "Asked 1 person to review the show" });
         expect(prompts()).toEqual([ANN]);
-        expect(!!(await getEventGuestsAction("host", EVENT_ID)).reviewPrompt?.sentAt).toBe(true);
+        const after = (await getEventGuestsAction("host", EVENT_ID)).reviewPrompt;
+        expect(!!after?.lastAskedAt).toBe(true);
+        expect(after?.recipients).toBe(0);
+        expect(after?.leftOut.asked).toBe(1);
         expect((await sendEventReviewPromptAction("host", EVENT_ID)).success).toBe(false);
         expect(prompts()).toEqual([ANN]);
     });

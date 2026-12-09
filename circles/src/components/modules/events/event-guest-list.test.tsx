@@ -249,25 +249,42 @@ describe("attendance ticks once the event has started (reviews, step 1, 2026-12-
     });
 });
 
-describe("'Ask guests to review' (2026-12-09)", () => {
+describe("'Ask guests to review' (2026-12-09, once per person)", () => {
+    const NONE = { reviewed: 0, asked: 0, crewAskedOnce: 0, incompleteProfile: 0, ownArtist: 0, noArtist: 0, other: 0 };
+    const DEC_9 = new Date(Date.UTC(2026, 11, 9, 12));
     const withPrompt = (reviewPrompt?: Result["reviewPrompt"]) =>
         render({ ...organiserResult, eventStarted: true, ...(reviewPrompt ? { reviewPrompt } : {}) });
 
     test("people to ask: the button and how many", () => {
-        const html = withPrompt({ recipients: 3 });
+        const html = withPrompt({ recipients: 3, leftOut: NONE });
         expect(html).toContain('data-testid="ask-to-review"');
         expect(html).toContain(">Ask guests to review</button>");
-        expect(html).toContain("Once per show, to 3 people.");
+        expect(html).toContain("3 people can be asked now.");
+        expect(html).not.toContain("review-prompt-left-out");
     });
 
-    test("already sent: the date, no button", () => {
-        const html = withPrompt({ sentAt: new Date(Date.UTC(2026, 11, 9, 12)), recipients: 0 });
-        expect(html).toContain("Guests were asked to review this show on 9 Dec 2026.");
+    test("asked before, and more people may review now: the button again, with the date", () => {
+        const html = withPrompt({ lastAskedAt: DEC_9, recipients: 1, leftOut: { ...NONE, asked: 4 } });
+        expect(html).toContain('data-testid="ask-to-review"');
+        expect(html).toContain("Last asked on 9 Dec 2026. 1 more person can be asked now.");
+    });
+
+    test("nobody new: the date, who is left out as counts, no button", () => {
+        const html = withPrompt({
+            lastAskedAt: DEC_9,
+            recipients: 0,
+            leftOut: { ...NONE, asked: 1, incompleteProfile: 3, ownArtist: 1 },
+        });
+        expect(html).toContain("Guests were last asked to review this show on 9 Dec 2026.");
         expect(html).not.toContain("ask-to-review");
+        expect(html).toContain("3 can&#x27;t review yet: their profile isn&#x27;t complete");
+        expect(html).toContain("1 is an organiser or artist admin: they can&#x27;t review their own artist");
+        expect(html).toContain("1 was already asked");
+        expect(html).toContain("once they&#x27;ve completed their profile");
     });
 
     test("nobody to ask: says so, no button", () => {
-        const html = withPrompt({ recipients: 0 });
+        const html = withPrompt({ recipients: 0, leftOut: NONE });
         expect(html).toContain('data-testid="review-prompt-nobody"');
         expect(html).not.toContain("ask-to-review");
     });
@@ -276,5 +293,29 @@ describe("'Ask guests to review' (2026-12-09)", () => {
         const html = withPrompt();
         expect(html).not.toContain("ask-to-review");
         expect(html).not.toContain("review-prompt-");
+    });
+});
+
+describe("the left-out lines (counts only)", () => {
+    test("each reason, singular and plural; zero counts are left out", async () => {
+        const { reviewPromptLeftOutLines } = await import("./attendees-list");
+        expect(
+            reviewPromptLeftOutLines({
+                reviewed: 2,
+                asked: 1,
+                crewAskedOnce: 1,
+                incompleteProfile: 1,
+                ownArtist: 2,
+                noArtist: 0,
+                other: 1,
+            }),
+        ).toEqual([
+            "1 can't review yet: their profile isn't complete",
+            "2 are organisers or artist admins: they can't review their own artist",
+            "2 already reviewed",
+            "1 was already asked",
+            "1 crew: crew are asked only with the first prompt",
+            "1 can't review for another reason",
+        ]);
     });
 });

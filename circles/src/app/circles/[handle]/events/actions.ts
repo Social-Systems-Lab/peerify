@@ -2267,8 +2267,9 @@ export async function markEventGuestAttendanceAction(
 }
 
 /**
- * "Ask guests to review" (organisers only, 2026-12-09): sends "Review this show" once per event, after
- * the show while reviews are open, to the people who may review it and haven't been asked or reviewed.
+ * "Ask guests to review" (organisers only, 2026-12-09): sends "Review this show", after the show while
+ * reviews are open, to the people who may review it and haven't been asked or reviewed. Once per person,
+ * so it can be pressed again when more people may review (e.g. after completing their profile).
  */
 export async function sendEventReviewPromptAction(
     circleHandle: string,

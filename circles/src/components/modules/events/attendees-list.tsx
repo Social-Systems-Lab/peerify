@@ -75,27 +75,62 @@ type RowActions = Omit<ViewProps, "result" | "onAskToReview" | "askingToReview">
 
 const peopleCount = (count: number) => `${count} ${count === 1 ? "person" : "people"}`;
 
-export function AskToReview({
-    state,
-    onAsk,
-    busy,
-}: {
-    state: NonNullable<EventGuestsResult["reviewPrompt"]>;
-    onAsk?: () => void;
-    busy?: boolean;
-}) {
-    if (state.sentAt) {
-        return (
-            <p className="mb-3 mt-0 text-xs text-muted-foreground" data-testid="review-prompt-sent">
-                Guests were asked to review this show on {format(new Date(state.sentAt), "d MMM yyyy")}.
-            </p>
-        );
-    }
+type ReviewPromptState = NonNullable<EventGuestsResult["reviewPrompt"]>;
+
+// Who came but isn't asked now, and why. Counts only, never names (Tim, 2026-12-09).
+export const reviewPromptLeftOutLines = (leftOut: ReviewPromptState["leftOut"]): string[] => {
+    const lines: string[] = [];
+    const add = (count: number, text: (count: number) => string) => {
+        if (count > 0) lines.push(text(count));
+    };
+    add(leftOut.incompleteProfile, (n) => `${n} can't review yet: their profile isn't complete`);
+    add(
+        leftOut.ownArtist,
+        (n) =>
+            `${n} ${n === 1 ? "is an organiser or artist admin" : "are organisers or artist admins"}: they can't review their own artist`,
+    );
+    add(leftOut.noArtist, (n) => `${n} can't review: there's no artist on the bill`);
+    add(leftOut.reviewed, (n) => `${n} already reviewed`);
+    add(leftOut.asked, (n) => `${n} ${n === 1 ? "was" : "were"} already asked`);
+    add(leftOut.crewAskedOnce, (n) => `${n} crew: crew are asked only with the first prompt`);
+    add(leftOut.other, (n) => `${n} can't review for another reason`);
+    return lines;
+};
+
+function ReviewPromptLeftOut({ leftOut }: { leftOut: ReviewPromptState["leftOut"] }) {
+    const lines = reviewPromptLeftOutLines(leftOut);
+    if (!lines.length) return null;
+    return (
+        <div className="text-xs text-muted-foreground" data-testid="review-prompt-left-out">
+            <p className="m-0">Not asked now:</p>
+            <ul className="m-0 list-disc pl-5">
+                {lines.map((line) => (
+                    <li key={line}>{line}</li>
+                ))}
+            </ul>
+            {leftOut.incompleteProfile > 0 && (
+                <p className="m-0">You can ask them once they&apos;ve completed their profile.</p>
+            )}
+        </div>
+    );
+}
+
+export function AskToReview({ state, onAsk, busy }: { state: ReviewPromptState; onAsk?: () => void; busy?: boolean }) {
+    const lastAsked = state.lastAskedAt ? format(new Date(state.lastAskedAt), "d MMM yyyy") : null;
     if (state.recipients < 1) {
         return (
-            <p className="mb-3 mt-0 text-xs text-muted-foreground" data-testid="review-prompt-nobody">
-                Nobody to ask to review yet: tick who came, and they&apos;re asked when you do.
-            </p>
+            <div className="mb-3 space-y-1">
+                {lastAsked ? (
+                    <p className="m-0 text-xs text-muted-foreground" data-testid="review-prompt-sent">
+                        Guests were last asked to review this show on {lastAsked}.
+                    </p>
+                ) : (
+                    <p className="m-0 text-xs text-muted-foreground" data-testid="review-prompt-nobody">
+                        Nobody to ask to review yet: tick who came, and they&apos;re asked when you do.
+                    </p>
+                )}
+                <ReviewPromptLeftOut leftOut={state.leftOut} />
+            </div>
         );
     }
     return (
@@ -110,17 +145,22 @@ export function AskToReview({
                     <AlertDialogHeader>
                         <AlertDialogTitle>Ask guests to review?</AlertDialogTitle>
                         <AlertDialogDescription>
-                            {peopleCount(state.recipients)} who came and haven&apos;t reviewed yet will get
-                            &ldquo;Review this show&rdquo;. You can do this once per show.
+                            {peopleCount(state.recipients)} who came and haven&apos;t been asked yet will get
+                            &ldquo;Review this show&rdquo;. Each person is asked only once.
                         </AlertDialogDescription>
                     </AlertDialogHeader>
+                    <ReviewPromptLeftOut leftOut={state.leftOut} />
                     <AlertDialogFooter>
                         <AlertDialogCancel>Cancel</AlertDialogCancel>
                         <AlertDialogAction onClick={onAsk}>Send</AlertDialogAction>
                     </AlertDialogFooter>
                 </AlertDialogContent>
             </AlertDialog>
-            <span className="text-xs text-muted-foreground">Once per show, to {peopleCount(state.recipients)}.</span>
+            <span className="text-xs text-muted-foreground" data-testid="review-prompt-count">
+                {lastAsked
+                    ? `Last asked on ${lastAsked}. ${state.recipients} more ${state.recipients === 1 ? "person" : "people"} can be asked now.`
+                    : `${peopleCount(state.recipients)} can be asked now.`}
+            </span>
         </div>
     );
 }
