@@ -88,6 +88,11 @@ export const getNotificationActionLabel = (
         // Crew polish (2026-11-25): event invitations had a link but no button.
         case "event_invitation":
             return "RSVP";
+        // 2026-12-09: the review form, or the guest list, opens on arrival.
+        case "event_review_prompt":
+            return "Review";
+        case "event_attendance_prompt":
+            return "Open guest list";
         case "crew_application_approved":
             return "View Crew";
         case "crew_broadcast":

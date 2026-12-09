@@ -194,7 +194,7 @@ describe("who gets 'Review this show'", () => {
         for (const canary of [GUEST, ORGANISER, "CANARY NAME"]) expect(json).not.toContain(canary);
     });
 
-    test("text, push category and links: to the event page", () => {
+    test("text, push category and links: to the event page, with the review form or the guest list open", () => {
         const payload = { circle: { handle: "hostband" }, eventId: EVENT_ID, eventName: "Home show" };
         expect(buildNotificationBody("event_review_prompt", payload)).toBe("How was Home show? Review this show");
         expect(buildNotificationBody("event_attendance_prompt", payload)).toBe(
@@ -202,8 +202,11 @@ describe("who gets 'Review this show'", () => {
         );
         for (const type of ["event_review_prompt", "event_attendance_prompt"]) {
             expect(getPushCategoryForType(type)).toBe("events");
-            expect(resolvePushUrl(type, payload)).toBe(`/circles/hostband/events/${EVENT_ID}`);
         }
+        expect(resolvePushUrl("event_review_prompt", payload)).toBe(`/circles/hostband/events/${EVENT_ID}?open=review`);
+        expect(resolvePushUrl("event_attendance_prompt", payload)).toBe(
+            `/circles/hostband/events/${EVENT_ID}?open=guests`,
+        );
     });
 });
 

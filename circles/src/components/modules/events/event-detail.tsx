@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useRef, useState, useTransition } from "react";
+import React, { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { EventDisplay } from "@/models/models";
 import { cn, haversineKm, getUserLocation } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -31,7 +31,8 @@ import {
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import CircleSelector from "@/components/global-create/circle-selector";
 import { creatableItemsList } from "@/components/global-create/global-create-dialog-content";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { EVENT_GUEST_LIST_ID, EVENT_PAGE_OPEN_PARAM, readEventPageOpen } from "@/lib/events/event-page-open";
 import { format } from "date-fns";
 import ImageCarousel from "@/components/ui/image-carousel";
 import { Calendar, MapPin, Clock, X, EyeOff, Eye } from "lucide-react";
@@ -257,6 +258,41 @@ export default function EventDetail({
                   onClick: () => setReviewDialogOpen(true),
               }
             : null;
+    // ?open=review (the "Review this show" notice) opens the review form once it has loaded, for
+    // someone who may review; ?open=guests (the "Tick who came" notice) scrolls to the guest list once
+    // the list has loaded (2026-12-09). The parameter is then dropped, so a reload doesn't repeat it.
+    const searchParams = useSearchParams();
+    const pathname = usePathname();
+    const openOnArrival = readEventPageOpen(searchParams?.get(EVENT_PAGE_OPEN_PARAM));
+    const onThisEventsPage = !!eventId && !!pathname && pathname.endsWith(`/events/${eventId}`);
+    const dropOpenParam = useCallback(() => {
+        if (!pathname) return;
+        const params = new URLSearchParams(searchParams?.toString() ?? "");
+        params.delete(EVENT_PAGE_OPEN_PARAM);
+        const query = params.toString();
+        router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+    }, [pathname, router, searchParams]);
+    useEffect(() => {
+        if (openOnArrival !== "review" || !onThisEventsPage || !reviewState) return;
+        if (reviewState.canReview) setReviewDialogOpen(true);
+        dropOpenParam();
+    }, [openOnArrival, onThisEventsPage, reviewState, dropOpenParam]);
+    useEffect(() => {
+        if (openOnArrival !== "guests" || !onThisEventsPage) return;
+        let tries = 0;
+        const timer = window.setInterval(() => {
+            const list = document.getElementById(EVENT_GUEST_LIST_ID);
+            tries += 1;
+            if (list && list.childElementCount > 0) {
+                list.scrollIntoView({ behavior: "smooth", block: "start" });
+            } else if (tries < 40) {
+                return;
+            }
+            window.clearInterval(timer);
+            dropOpenParam();
+        }, 250);
+        return () => window.clearInterval(timer);
+    }, [openOnArrival, onThisEventsPage, dropOpenParam]);
     // The "You're confirmed" notice: clicking it while this page is open (the link alone reloads
     // nothing here), or its arrival while the viewer waits as someone who clicked Attend.
     useEffect(() => {
@@ -1039,12 +1075,14 @@ export default function EventDetail({
                     {/* Organisers only (the action decides). Not in the "as a visitor" preview, which must
                         look as it does to someone signed out. */}
                     {effectiveUser && (
-                        <AttendeesList
-                            circleHandle={circleHandle}
-                            circleId={event.circleId}
-                            eventId={event._id!.toString()}
-                            viewerDid={effectiveUser.did}
-                        />
+                        <div id={EVENT_GUEST_LIST_ID} className="scroll-mt-4 empty:hidden">
+                            <AttendeesList
+                                circleHandle={circleHandle}
+                                circleId={event.circleId}
+                                eventId={event._id!.toString()}
+                                viewerDid={effectiveUser.did}
+                            />
+                        </div>
                     )}
                     {/* Step 6: guests' private feedback for the host, after the event. The event's
                         guest-list managers only (the action decides); not in the visitor preview. */}

@@ -38,6 +38,7 @@ import { findOrCreateDMConversationAction } from "../modules/chat/actions";
 import { getConnectStatusesAction } from "../modules/home/actions";
 import type { RelationshipConnectStatus } from "@/lib/data/relationships";
 import { showsActorPicture } from "./notification-avatar";
+import { eventPageHref } from "@/lib/events/event-page-open";
 import {
     getActionNeededReminder,
     getInlineTaskAction,
@@ -634,9 +635,16 @@ export const Notifications = ({
                 case "event_guest_confirmed":
                 case "event_artist_added":
                 case "event_host_change_decided":
-                case "event_review_prompt":
-                case "event_attendance_prompt":
                     return notification.eventId ? `/circles/${circleHandle}/events/${notification.eventId}` : null;
+                // Open the review form, or the guest list, on arrival (2026-12-09).
+                case "event_review_prompt":
+                    return notification.eventId && circleHandle
+                        ? eventPageHref(circleHandle, notification.eventId, "review")
+                        : null;
+                case "event_attendance_prompt":
+                    return notification.eventId && circleHandle
+                        ? eventPageHref(circleHandle, notification.eventId, "guests")
+                        : null;
                 case "event_host_change_requested":
                     return `/circles/${circleHandle}/settings/event-host-requests`;
                 case "review_reply_received":

@@ -4,6 +4,7 @@ import webpush from "web-push";
 import { PushSubscriptions, Circles } from "./db";
 import { NotificationType, PushSubscriptionDoc } from "@/models/models";
 import { getAdminInvitationPath, getCircleDefaultPath } from "@/lib/utils/circle-routes";
+import { eventPageHref } from "@/lib/events/event-page-open";
 
 export type PushCategory = "messages" | "events" | "verification" | "community";
 
@@ -142,9 +143,16 @@ export const resolvePushUrl = (type: string, payload: any): string | undefined =
         case "event_guest_confirmed":
         case "event_artist_added":
         case "event_host_change_decided":
-        case "event_review_prompt":
-        case "event_attendance_prompt":
             return circleHandle && payload?.eventId ? `/circles/${circleHandle}/events/${payload.eventId}` : undefined;
+        // Open the review form, or the guest list, on arrival (2026-12-09).
+        case "event_review_prompt":
+            return circleHandle && payload?.eventId
+                ? eventPageHref(circleHandle, payload.eventId, "review")
+                : undefined;
+        case "event_attendance_prompt":
+            return circleHandle && payload?.eventId
+                ? eventPageHref(circleHandle, payload.eventId, "guests")
+                : undefined;
         case "event_host_change_requested":
             return circleHandle ? `/circles/${circleHandle}/settings/event-host-requests` : undefined;
         case "admin_invitation_received":

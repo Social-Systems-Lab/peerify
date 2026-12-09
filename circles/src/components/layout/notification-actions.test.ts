@@ -24,6 +24,14 @@ describe("action button label", () => {
         expect(getNotificationActionLabel("admin_invitation_received", HREF)).toBe("Review");
     });
 
+    test("review prompts (2026-12-09): Review for the guest, Open guest list for the organiser", () => {
+        expect(getNotificationActionLabel("event_review_prompt", "/circles/a/events/e1?open=review")).toBe("Review");
+        expect(getNotificationActionLabel("event_attendance_prompt", "/circles/a/events/e1?open=guests")).toBe(
+            "Open guest list",
+        );
+        expect(getNotificationActionLabel("event_review_prompt", null)).toBeNull();
+    });
+
     test("task notices, as before", () => {
         expect(getNotificationActionLabel("task_assigned", HREF)).toBe("Review");
         expect(getNotificationActionLabel("task_shift_signup", HREF)).toBe("Review");
