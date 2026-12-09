@@ -1,395 +1,176 @@
 # Creating a new module
 
-A module is a component providing specific capabilities to the Circles platform. When a page is created, users can select which module it should use, determining the content and features rendered on that page. In this document we explain how to create a new module "Poke" that will list all the circle members on a page and allow the user to poke them.
+A module is a tab on a circle's profile (Home, Noticeboard, Events, Crew, Reviews, …) with its own page, its own permissions and, usually, its own data. Admins switch modules on and off in **Settings → Pages**; the circle's `enabledModules` array is the only record of which are on.
 
-[toc]
+This guide follows how the **Reviews** module was added (December 2026), because it is the most recent and touches every part. Paths are relative to `circles/`.
 
-## Setup
+_Updated 9 December 2026. The previous version described a `modules.ts` registry with components and a `page-icon.tsx` switch, which no longer exist._
 
-### Creating the module component
+## Where a module is wired in
 
-Add a new react server component for the module at:
+| What | Where | Reviews example |
+|---|---|---|
+| Name, handle, description, tab order | `modules` in `src/lib/data/constants.ts` | `{ name: "Reviews", handle: "reviews", … }`, placed after Crew |
+| Permissions (features) | `features` in `src/lib/data/constants.ts` | `features.reviews.view`, `.reply`, `.feature` |
+| On by default for new circles? | `defaultUserModules`, `defaultCircleModules`, `defaultProjectModules` in `constants.ts` | Not in any list: off by default |
+| The route (page) | `src/app/circles/[handle]/<handle>/page.tsx` | `src/app/circles/[handle]/reviews/page.tsx` |
+| The module's components | `src/components/modules/<handle>/` | `src/components/modules/reviews/reviews.tsx` |
+| Data model | `src/models/models.ts` (zod schema and type) | `reviewSchema`, `Review` |
+| Collection | `src/lib/data/db.ts` (declare, assign, export) | `Reviews = db.collection<Review>("reviews")` |
+| Test fake | `COLLECTION_NAMES` in `src/lib/testing/fake-db.ts` | `"Reviews"` |
+| Data layer | `src/lib/data/<name>.ts` | `src/lib/data/review.ts` |
+| Server actions | next to the route, or in the module folder | `src/app/circles/[handle]/reviews/review-reply-actions.ts`, `report-actions.ts`, … |
+| Account erasure | `src/lib/data/account-erasure.ts` (+ its test) | the person's reviews, and reviews of their own circles, are deleted |
+| Who may switch it on | `src/app/circles/[handle]/settings/pages/actions.ts` and `src/components/forms/circle-settings/pages-settings-form.tsx` | artist profiles only |
+| Notifications (if any) | see "Notifications" below | `event_review_prompt`, `review_reply`, … |
 
-`src/components/modules/poke/poke.tsx`. 
+There is no module icon to add: the circle tabs show names only.
 
-```tsx
-"use server";
+## 1. Register the module
 
-import { ModulePageProps } from "../dynamic-page";
-
-export default async function PokeModule({ circle, page, subpage, isDefaultCircle }: ModulePageProps) {
-    return (
-        <div className="flex flex-1 flex-col">
-           Poke Module Content
-        </div>
-    );
-}
-```
-
-
-
-### Module config
-
-Add the module to the `modules` constant inside  `src/components/modules/modules.ts` 
-
-```tsx
-...
-import PokeModule from "./poke/poke";
-
-export const modules: Record<string, Module> = {
-	...
-    poke: {
-        name: "Poke",
-        handle: "poke",
-        description: "Displays members and allows the user to poke them",
-        component: PokeModule,
-    },
-};
-
-```
-
-**name** - Human readable name of the module.
-
-**handle** - Used to reference the module, should have the same name as the field.
-
-**description** - Brief description of the module.
-
-**component** - React component used to render the module, the one we created in the previous section.
-
-**layoutComponent** - (optional) React component used to render the layout page for the module. Useful if you want sub-navigation menus and pages (see settings module for example). 
-
-Once the module component and config is created, new pages with the module can be added to a circle through the settings menu.
-
-
-
-### Module icon
-
-Specify the module icon in the `src/components/modules/page-icon.tsx` file.
-
-```js
-export const PageIcon = ({ module, size }: PageIconProps) => {
-    switch (module) {
-		...
-        case "poke":
-            return <AiOutlineUnorderedList size={size} />;
-		...
-    }
-};
-```
-
-
-
-### Add module page
-
-Navigate to the setting menu on the circle and the pages submenu. There you can add a new page and specify the new poke module to be rendered. 
-
-
-
-### Add default page
-
-This is an optional step if you want a page with the module to be created by default when a new circle is created. Add the page to the constant `defaultPages`  in `src/lib/data/constants.ts`:
+Add it to `modules` in `src/lib/data/constants.ts`. The array order is the tab order.
 
 ```ts
-export const defaultPages: Page[] = [
-    ...
-    {
-        name: "Poke",
-        handle: "poke",
-        description: "Poke page",
-        module: "poke",
-    },
-];
+{
+    name: "Reviews",
+    handle: "reviews",
+    description: "Public reviews of the artist from people who came to their shows, with the artist's replies.",
+},
 ```
 
-**name** - Name of the page that appears in the top navigation menu.
+- **handle** is used everywhere: the URL segment, `enabledModules`, the access rules key and the `features` key. Keep them the same.
+- **readOnly: true** means admins can't switch it off (Home and Settings only).
+- To keep a finished module out of the tabs for now, add its handle to `hiddenPublicModuleHandles`.
 
-**handle** - Handle of the page that, e.g. appears in the URL when navigating to the page. 
+`src/components/layout/circle-tabs.tsx` shows a tab for each enabled module the viewer may view. It reads `modules`, `enabledModules` and the module's `view` permission; there is nothing to add there.
 
-**description** - Description of the page.
+## 2. Add its permissions
 
-**module** - Handle of the module that is to be rendered on the page. This should be the handle you specified in the module config.
-
-**readOnly** - (optional) Pages with readOnly set to true can't be removed by the administrators. This would be set for essential core pages such as the settings page without which settings can't be changed.
-
-
-
-## Implementing Module
-
-Now when we have the basic scaffolding set up for our poke module, we can dive into details on how to implement some functionality for the module.
-
-
-
-### Basic Architecture
-
-Modules will generally consist of the following elements:
-
-- **Models** - the data types that will be stored and retrieved from the database and worked with in the various layers of the application. Defined using zod schemas that allows us to validate data.
-- **Database interface** - The database collections for the data types that allows us to do CRUD operations on the data, and functions that can be reused.
-
-- **Server Component** - React component that is rendered server-side and does things like fetching data from the database and provides the non-intractable part of the UI.
-- **Client Component** - The bulk of most module UI will be in client components that allows for interactivity and state management. 
-- **Server Action** - function that can be called from the client component but are executed on the server. Basically a more convenient way to create API endpoints.
-
-
-
-### Models
-
-If the module works with new types of data that is to be stored and retrieved from the database we can define the model in the `src/models/models.ts` file. We generally do this by creating a [zod schema](https://zod.dev/?id=basic-usage) for the data and then deriving the type from that schema. The advantage of this is that we get validation methods for every data type we introduce.
-
-So for the poke module we want to store poke information in the database so we added the type Poke like this:
+Add a block to `features` in the same file. Every module needs a `view` feature: `/api/access` uses it to decide who may open the tab.
 
 ```ts
-export const pokeSchema = z.object({
-    pokerDid: z.string(),
-    pokeeDid: z.string(),
-    pokedAt: z.date().optional(),
-});
-
-export type Poke = z.infer<typeof pokeSchema>;
+reviews: {
+    view: {
+        name: "View Reviews",
+        handle: "view",
+        description: "View the public reviews on the Reviews tab",
+        defaultUserGroups: ["admins", "moderators", "members", "everyone"],
+        module: "reviews",
+    } as Feature,
+    reply: {
+        name: "Reply to Reviews",
+        handle: "reply",
+        description: "Write the artist's public reply to a review",
+        defaultUserGroups: ["admins"],
+        module: "reviews",
+        needsToBeVerified: true,
+    } as Feature,
+},
 ```
 
-**pokerDid** - The ID of the user doing the poking.
+- **defaultUserGroups**: who has it by default. `"everyone"` includes signed-out visitors. The groups are `admins`, `moderators`, `crew` (circles only), `members` (shown as Followers) and `everyone`.
+- **needsToBeVerified**: the person also needs a complete profile (`isVerified`). The refusal text comes from `getRestrictedActionMessage` in `src/lib/auth/verification.ts`.
+- Existing circles have no access rule stored for a new feature. `isAuthorized` then uses the feature's `defaultUserGroups`, so nothing needs migrating. Admins can change the groups in Settings → Access Rules, which stores them in `circle.accessRules`.
+- `/api/access` (called by `src/middleware.ts`) is different: with no stored `view` rule it falls back to `["everyone"]`, not to the feature's defaults. A module whose tab must not be public needs its own check in the page as well.
 
-**pokeeDid** - The ID of the user being poked. 
-
-**pokedAt** - Date of poking
-
-Now when the model is created we can start creating the logic to interface with the database. 
-
-
-
-### Database interface
-
-First we create a database collection for our new model in `src/lib/data/db.ts`
+Check permissions on the server, in every action and data function, with:
 
 ```ts
-import { Poke, ... } from "@/models/models";
+import { isAuthorized } from "@/lib/auth/auth";
+import { features } from "@/lib/data/constants";
 
-...
-
-export const Pokes = db.collection<Poke>("pokes");
+if (!(await isAuthorized(userDid, circleId, features.reviews.reply))) return { success: false, message: "Unauthorized" };
 ```
 
-Now we can use the `Pokes` constant to interface with the poke collection in the database and do CRUD operations.
+The UI may hide buttons for the same reason, but the server check is the one that counts.
 
-In our example we want to create a method to poke a member. We add this method in a new file at `src/lib/data/poke.ts` 
+## 3. Add the route
 
-```ts
-import { Poke } from "@/models/models";
-import { Pokes } from "./db";
-
-export const pokeMember = async (pokerDid: string, pokeeDid: string): Promise<Poke> => {
-    let poke: Poke = {
-        pokerDid: pokerDid,
-        pokeeDid: pokeeDid,
-        pokedAt: new Date(),
-    };
-    await Pokes.insertOne(poke);
-    return poke;
-};
-```
-
-
-
-### Server Component
-
-The server component is the component we created in the first step. Since this is a server component we can make calls to the database within it.  Let's start by getting the members and displaying them.
+Create `src/app/circles/[handle]/<handle>/page.tsx`. `/api/access` has already answered "not found" if the module is off, and applied the `view` permission, before the page runs.
 
 ```tsx
-"use server";
-
-import { ModulePageProps } from "../dynamic-page";
-import { getMembers } from "@/lib/data/member";
-
-export default async function PokeModule({ circle, page, subpage, isDefaultCircle }: ModulePageProps) {
-    
-    // get circle members from the database
-    let members = await getMembers(circle!._id);
-    
-    return (
-        <div className="flex flex-1 flex-col pl-8">
-           <h3 className="pb-4">Poke Users</h3>
-           {members.map(member => (
-               <div key={member._id}>{member.name}</div>
-            ))}
-        </div>
-    );
-}
-```
-
-The component gets the circle members from the database and displays their names on the page. In order to add interactivity to our component we need to create a client component. 
-
-
-
-### Client Component
-
-Client components allow for interactivity and state management. Add a file `poke-list.tsx` in the same folder as the server component.
-
-```tsx
-"use client";
-
-import { Button } from "@/components/ui/button";
-import { Circle, MemberDisplay } from "@/models/models";
-
-type PokeListProps = {
-    members: MemberDisplay[];
-    circle: Circle;
-};
-
-const PokeList = ({ members, circle }: PokeListProps) => {
-    const handlePoke = (member: MemberDisplay) => {
-        // TODO
-        console.log("poked member", member);
-    };
-
-    return (
-        <div className="flex flex-col gap-2">
-            {members.map((member) => (
-                <div key={member.userDid} className="flex flex-row items-center gap-2">
-                    <div className="w-[200px]">{member.name}</div>
-                    <Button onClick={() => handlePoke(member)}>Poke</Button>
-                </div>
-            ))}
-        </div>
-    );
-};
-
-export default PokeList;
-
-```
-
-And add the component to the server component: 
-
-```tsx
-...
-import PokeList from "./poke-list"
-
-export default async function PokeModule({ circle, page, subpage, isDefaultCircle }: ModulePageProps) {
-    ...
-    return (
-        <div className="flex flex-1 flex-col pl-8">
-            <h2 className="pb-4">Poke Users</h2>
-            <PokeList members={members} circle={circle} />
-        </div>
-    );
-}
-```
-
-In the next step we want to implement the server action that will be invoked when the user clicks on the poke button.
-
-
-
-### Server Action
-
-Create server actions in the same folder to handle server-side logic. Add an `actions.ts` file in the same folder.
-
-```tsx
-"use server";
-
+import { notFound } from "next/navigation";
+import { getCircleByHandle } from "@/lib/data/circle";
+import { getPublicCircleForViewer } from "@/lib/data/public-circle-for-viewer";
 import { getAuthenticatedUserDid } from "@/lib/auth/auth";
-import { pokeMember } from "@/lib/data/poke";
+import ReviewsModule from "@/components/modules/reviews/reviews";
 
-type PokeMemberResponse = {
-    success: boolean;
-    message?: string;
-};
+type PageProps = { params: Promise<{ handle: string }> };
 
-export const pokeMemberAction = async (pokeeDid: string): Promise<PokeMemberResponse> => {
-    try {
-        const userDid = await getAuthenticatedUserDid();        
-        await pokeMember(userDid, pokeeDid);
-        return { success: true, message: "Poked user." };
-    } catch (error) {
-        return { success: false, message: "Failed to poke user. " + error?.toString() };
-    }
-};
+export default async function ReviewsPage({ params }: PageProps) {
+    const { handle } = await params;
+    const circle = await getCircleByHandle(handle);
+    if (!circle || !circle._id) notFound();
+
+    const userDid = await getAuthenticatedUserDid();
+    const publicCircle = await getPublicCircleForViewer(circle, userDid);
+    return <ReviewsModule circle={publicCircle} />;
+}
 ```
 
-Now let's invoke this server action in `poke-list.tsx` when the user clicks on poke button.
+Pass the module `getPublicCircleForViewer(...)`, not the raw circle: it strips what this viewer may not see.
 
-```tsx
-...
-import { pokeMemberAction } from "./actions";
+## 4. Data: model, collection, data layer
 
-const PokeList = ({ members, circle }: PokeListProps) => {
-    ...
-    const handlePoke = async (member: MemberDisplay) => {
-        let result = await pokeMemberAction(member.userDid);
-        console.log("result", result);
-    };
-    ...
-};
-```
+1. **Model** in `src/models/models.ts`: a zod schema and its type.
+   ```ts
+   export const reviewSchema = z.object({
+       _id: z.any().optional(),
+       subjectCircleId: z.string(),
+       authorDid: didSchema,
+       text: z.string().max(REVIEW_MAX_LENGTH),
+       createdAt: z.date(),
+   });
+   export type Review = z.infer<typeof reviewSchema>;
+   ```
+2. **Collection** in `src/lib/data/db.ts`: declare `let Reviews: Collection<Review>;`, assign it where the others are (`Reviews = db.collection<Review>("reviews");`) and add it to the export list.
+3. **Test fake**: add `"Reviews"` to `COLLECTION_NAMES` in `src/lib/testing/fake-db.ts`, or tests that use the collection will fail.
+4. **Data layer** in `src/lib/data/<name>.ts`. Create indexes at the top of the file (`Reviews?.createIndex(...)`); a unique index is the simplest way to enforce "one per person". Return only the fields a viewer may see: Reviews has one function that shapes a review for the public (`shapeReviewForPublic`) and a fixed projection (`SAFE_REVIEW_PROJECTION`).
+5. **Account erasure**: decide what happens to the module's records when a person deletes their account, and add it to `src/lib/data/account-erasure.ts` and its test. Don't run prettier on those two files; edit them by hand.
 
-### Let's have a toast
+## 5. Components and server actions
 
-Congratulation now we have created a simple module that allows users to poke each other. Finally let's just add some additional polish and send out a toast after a poke and make sure the button is disabled while poking is in progress. Here is the final result:
+- Put the module's components in `src/components/modules/<handle>/`. Server components can read the database; interactive parts are client components (`"use client"`).
+- Server actions (`"use server"`) start by reading the viewer with `getAuthenticatedUserDid()`, then check permissions with `isAuthorized`. Return `{ success, message }` and let the client show the message in a toast (`useToast`).
+- After a change, call `revalidatePath(\`/circles/${handle}/<handle>\`)`, or `revalidatePath(\`/circles/${handle}\`, "layout")` when other tabs show the change too.
 
-```tsx
-"use client";
+## 6. Switching it on
 
-import { Button } from "@/components/ui/button";
-import { Circle, MemberDisplay } from "@/models/models";
-import { pokeMemberAction } from "./actions";
-import { useToast } from "@/components/ui/use-toast";
-import { useTransition } from "react";
-import { Loader2 } from "lucide-react";
+- **Settings → Pages** lists every module in `modules`. To limit which circles may switch a module on, filter it in `pages-settings-form.tsx` and refuse it in `settings/pages/actions.ts` (Reviews: artist profiles only). Always allow switching off.
+- **On by default for new circles**: add the handle to the right default list in `constants.ts`. Existing circles don't change.
+- **Switched on by the app**: Reviews switches itself on at the first public review, once (`enableReviewsModuleIfFirstTime` sets `reviewsAutoEnabledAt`), so a module the artist switched off stays off.
 
-type PokeListProps = {
-    members: MemberDisplay[];
-    circle: Circle;
-};
+## 7. Notifications (if the module sends any)
 
-const PokeList = ({ members, circle }: PokeListProps) => {
-    const [isPending, startTransition] = useTransition();
-    const { toast } = useToast();
+A new notification type has to be added in five places, or it won't show or link anywhere:
 
-    const handlePoke = async (member: MemberDisplay) => {
-        startTransition(async () => {
-            let result = await pokeMemberAction(member.userDid);
-            if (result.success) {
-                toast({
-                    icon: "success",
-                    title: "Member Poked",
-                    description: `${member.name} has been poked`,
-                });
-            } else {
-                toast({
-                    icon: "error",
-                    title: "Error",
-                    description: result.message,
-                    variant: "destructive",
-                });
-            }
-        });
-    };
+1. the type union and its list of values in `src/models/models.ts`;
+2. its text in `buildNotificationBody` (`src/lib/data/notifications.ts`);
+3. its push category in `PUSH_NOTIFICATION_CATEGORIES` (`src/lib/data/push.ts`), if it may be pushed;
+4. its push link in `resolvePushUrl` (`src/lib/data/push.ts`);
+5. its link in the bell in `getNotificationHref` (`src/components/layout/notifications.tsx`).
 
-    return (
-        <div className="flex flex-col gap-2">
-            {members.map((member) => (
-                <div key={member.userDid} className="flex flex-row items-center gap-2">
-                    <div className="w-[200px]">{member.name}</div>
-                    <Button onClick={() => handlePoke(member)} disabled={isPending}>
-                        Poke
-                    </Button>
-                </div>
-            ))}
-        </div>
-    );
-};
+Types in `summaryNotificationTypeDetails` can be switched off in the person's notification settings; others always send.
 
-export default PokeList;
-```
+## 8. Scheduled jobs (if any)
 
+Hourly jobs are an API route under `src/app/api/cron/<name>/route.ts`, protected by `Authorization: Bearer $CRON_SECRET`, with a `?dryRun=1` mode that only counts. They are run by the systemd timer in `scripts/cron/` (see `scripts/cron/INSTALL.md`). Add the route name to the allowed list in `scripts/cron/peerify-cron.sh`.
 
+## 9. Tests
 
+Tests run one file at a time: `IS_BUILD=true bun test <file>`. They use the in-memory fake database (`createFakeDb` from `src/lib/testing/fake-db.ts`) and stub the session with `mock.module("@/lib/auth/auth", …)`. Never point a test at a real database.
 
+For a module that shows other people's content, add a leak test: seed records containing unique strings ("canaries"), render the page for each kind of viewer, and check that private data never appears. `src/app/circles/[handle]/reviews/review-leaks.test.ts` is the example.
 
-### Access Rules and Features
+## Checklist
 
-TODO describe adding new features and checking if user is authorized to use the feature both client-side and server-side.
-
-
-
-
-
+- [ ] `modules` entry (tab order) and `features` block with a `view` feature
+- [ ] default module lists, if it should be on for new circles
+- [ ] route `src/app/circles/[handle]/<handle>/page.tsx`
+- [ ] components in `src/components/modules/<handle>/`
+- [ ] model, collection in `db.ts`, fake-db entry, indexes
+- [ ] permission checks in every server action
+- [ ] account erasure, with a test
+- [ ] Settings → Pages rules, if only some circles may use it
+- [ ] notifications wired in all five places
+- [ ] tests, including a leak test if it shows other people's content
