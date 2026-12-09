@@ -76,7 +76,7 @@ const line = (label, value) => print(`${String(value).padStart(7)}  ${label}`);
 const ACTIVE = { $or: [{ revokedAt: null }, { revokedAt: { $exists: false } }] };
 const active = db
     .getCollection("humanityVerifications")
-    .find(ACTIVE, { projection: { _id: 0, subjectDid: 1, verifierDid: 1 } })
+    .find(ACTIVE, { _id: 0, subjectDid: 1, verifierDid: 1 })
     .toArray();
 
 const voucherDids = Array.from(new Set(active.map((v) => v.verifierDid).filter(Boolean)));
@@ -89,7 +89,7 @@ const completeVouchers = new Set(
                 circleType: "user",
                 $or: [{ verificationStatus: "verified" }, { isVerified: true }],
             },
-            { projection: { _id: 0, did: 1 } },
+            { _id: 0, did: 1 },
         )
         .toArray()
         .map((c) => c.did),
