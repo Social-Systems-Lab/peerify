@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useToast } from "@/components/ui/use-toast";
 import { REPORT_REASON_LABELS } from "@/lib/reviews/report-reasons";
+import { notifyAdminAttentionChanged } from "@/lib/utils/admin-attention-event";
 import type { ReportDecision, ReportQueueItem } from "@/lib/data/report";
 
 // Superadmin "Reports" tab (reviews, step 13, 2026-12-08). One card per reported review with its open
@@ -58,7 +59,10 @@ export default function ReportsTab() {
                 title: result.success ? result.message : "Something went wrong",
                 ...(result.success ? {} : { description: result.message, variant: "destructive" as const }),
             });
-            if (result.success) await load();
+            if (result.success) {
+                notifyAdminAttentionChanged();
+                await load();
+            }
         });
     };
 
