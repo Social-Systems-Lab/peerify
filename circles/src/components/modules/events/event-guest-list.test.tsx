@@ -14,6 +14,7 @@ mock.module("@/app/circles/[handle]/events/actions", () => ({
     confirmEventGuestAction: async () => ({ success: true }),
     unconfirmEventGuestAction: async () => ({ success: true }),
     markEventGuestAttendanceAction: async () => ({ success: true }),
+    sendEventReviewPromptAction: async () => ({ success: true }),
 }));
 mock.module("@/components/modules/chat/actions", () => ({
     findOrCreateDMConversationAction: async () => ({ success: false }),
@@ -245,5 +246,35 @@ describe("attendance ticks once the event has started (reviews, step 1, 2026-12-
         expect(html).not.toContain(">Attended</label>");
         expect(html).toContain(">Undo</button>");
         expect(html).toContain(">Confirm</button>");
+    });
+});
+
+describe("'Ask guests to review' (2026-12-09)", () => {
+    const withPrompt = (reviewPrompt?: Result["reviewPrompt"]) =>
+        render({ ...organiserResult, eventStarted: true, ...(reviewPrompt ? { reviewPrompt } : {}) });
+
+    test("people to ask: the button and how many", () => {
+        const html = withPrompt({ recipients: 3 });
+        expect(html).toContain('data-testid="ask-to-review"');
+        expect(html).toContain(">Ask guests to review</button>");
+        expect(html).toContain("Once per show, to 3 people.");
+    });
+
+    test("already sent: the date, no button", () => {
+        const html = withPrompt({ sentAt: new Date(Date.UTC(2026, 11, 9, 12)), recipients: 0 });
+        expect(html).toContain("Guests were asked to review this show on 9 Dec 2026.");
+        expect(html).not.toContain("ask-to-review");
+    });
+
+    test("nobody to ask: says so, no button", () => {
+        const html = withPrompt({ recipients: 0 });
+        expect(html).toContain('data-testid="review-prompt-nobody"');
+        expect(html).not.toContain("ask-to-review");
+    });
+
+    test("not offered (during the show, after reviews close, not an organiser): nothing", () => {
+        const html = withPrompt();
+        expect(html).not.toContain("ask-to-review");
+        expect(html).not.toContain("review-prompt-");
     });
 });

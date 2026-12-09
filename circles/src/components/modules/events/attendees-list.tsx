@@ -11,9 +11,21 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+    AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+import {
     confirmEventGuestAction,
     getEventGuestsAction,
     markEventGuestAttendanceAction,
+    sendEventReviewPromptAction,
     unconfirmEventGuestAction,
     type EventGuestsResult,
 } from "@/app/circles/[handle]/events/actions";
@@ -33,6 +45,9 @@ import { PERSONAL_SETUP_PATH } from "@/lib/verification-readiness";
 // Attendance (reviews, step 1, 2026-12-07): once the event has started, Confirm and Undo give way to
 // an "Attended" tick on everyone who clicked Attend. Confirmed guests start ticked; unticking marks a
 // no-show; ticking an unconfirmed guest confirms them (no capacity cap after the start).
+// "Ask guests to review" (2026-12-09): after the show, while reviews are open, organisers can send
+// "Review this show" once per event, to whoever may review it and hasn't been asked or reviewed. The
+// hourly prompt counts as that once (lib/data/event-review-prompts.ts).
 
 export const GUESTS_NEED_PROFILE_TEXT =
     "To see who's coming, complete your profile: a picture, a short About text and the Community Guidelines.";
@@ -49,9 +64,66 @@ type ViewProps = {
     onMarkAttendance?: (guestDid: string, attended: boolean) => void;
     // The guest whose confirmation is being saved, if any.
     busyDid?: string | null;
+    onAskToReview?: () => void;
+    askingToReview?: boolean;
 };
 
-type RowActions = Omit<ViewProps, "result"> & { noPlacesLeft: boolean; eventStarted: boolean };
+type RowActions = Omit<ViewProps, "result" | "onAskToReview" | "askingToReview"> & {
+    noPlacesLeft: boolean;
+    eventStarted: boolean;
+};
+
+const peopleCount = (count: number) => `${count} ${count === 1 ? "person" : "people"}`;
+
+export function AskToReview({
+    state,
+    onAsk,
+    busy,
+}: {
+    state: NonNullable<EventGuestsResult["reviewPrompt"]>;
+    onAsk?: () => void;
+    busy?: boolean;
+}) {
+    if (state.sentAt) {
+        return (
+            <p className="mb-3 mt-0 text-xs text-muted-foreground" data-testid="review-prompt-sent">
+                Guests were asked to review this show on {format(new Date(state.sentAt), "d MMM yyyy")}.
+            </p>
+        );
+    }
+    if (state.recipients < 1) {
+        return (
+            <p className="mb-3 mt-0 text-xs text-muted-foreground" data-testid="review-prompt-nobody">
+                Nobody to ask to review yet: tick who came, and they&apos;re asked when you do.
+            </p>
+        );
+    }
+    return (
+        <div className="mb-3 flex flex-wrap items-center gap-2">
+            <AlertDialog>
+                <AlertDialogTrigger asChild>
+                    <Button size="sm" variant="outline" disabled={busy || !onAsk} data-testid="ask-to-review">
+                        Ask guests to review
+                    </Button>
+                </AlertDialogTrigger>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>Ask guests to review?</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            {peopleCount(state.recipients)} who came and haven&apos;t reviewed yet will get
+                            &ldquo;Review this show&rdquo;. You can do this once per show.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                        <AlertDialogAction onClick={onAsk}>Send</AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
+            <span className="text-xs text-muted-foreground">Once per show, to {peopleCount(state.recipients)}.</span>
+        </div>
+    );
+}
 
 export const attendedCountText = (guests: Guest[]): string =>
     `${guests.filter((guest) => guest.attended).length} attended`;
@@ -181,7 +253,7 @@ function GuestGroup({ title, guests, ...rowProps }: { title: string; guests: Gue
     );
 }
 
-export function EventGuestListView({ result, ...rowProps }: ViewProps) {
+export function EventGuestListView({ result, onAskToReview, askingToReview, ...rowProps }: ViewProps) {
     if (result.needsProfileToSeeGuests) {
         return (
             <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700">
@@ -212,6 +284,9 @@ export function EventGuestListView({ result, ...rowProps }: ViewProps) {
                 <p className="mb-3 mt-0 text-xs text-muted-foreground">
                     Tick who came. Confirmed guests are ticked unless you untick them.
                 </p>
+            ) : null}
+            {result.reviewPrompt ? (
+                <AskToReview state={result.reviewPrompt} onAsk={onAskToReview} busy={askingToReview} />
             ) : null}
             <div className="space-y-4">
                 <GuestGroup
@@ -245,6 +320,7 @@ export default function AttendeesList({ circleHandle, circleId, eventId, viewerD
     const [result, setResult] = useState<EventGuestsResult | null>(null);
     const [messaging, setMessaging] = useState<Circle | null>(null);
     const [busyDid, setBusyDid] = useState<string | null>(null);
+    const [askingToReview, setAskingToReview] = useState(false);
     const setContentPreview = useSetAtom(contentPreviewAtom);
     const router = useRouter();
     const { toast } = useToast();
@@ -292,6 +368,21 @@ export default function AttendeesList({ circleHandle, circleId, eventId, viewerD
         }
     };
 
+    const askToReview = async () => {
+        setAskingToReview(true);
+        try {
+            const res = await sendEventReviewPromptAction(circleHandle, eventId);
+            toast(
+                res.success
+                    ? { title: res.message }
+                    : { title: "Not sent", description: res.message, variant: "destructive" },
+            );
+            await load();
+        } finally {
+            setAskingToReview(false);
+        }
+    };
+
     if (!result) return null;
 
     return (
@@ -305,6 +396,8 @@ export default function AttendeesList({ circleHandle, circleId, eventId, viewerD
                 onUnconfirm={(guestDid) => changeConfirmation(guestDid, false)}
                 onMarkAttendance={markAttendance}
                 busyDid={busyDid}
+                onAskToReview={askToReview}
+                askingToReview={askingToReview}
             />
             <MessageGuestDialog
                 guest={messaging}

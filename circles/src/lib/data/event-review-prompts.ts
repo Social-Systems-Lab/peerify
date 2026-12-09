@@ -21,6 +21,7 @@ import { getEventReviewEligibility } from "./event-reviews";
 import { canReadHostFeedback } from "./host-feedback";
 import { getCircleById } from "./circle";
 import { eventHasEnded } from "@/lib/events/guest-attendance";
+import { REVIEW_WINDOW_DAYS } from "@/lib/reviews/review-display";
 import { sendNotifications } from "./notifications";
 import { sanitizeObjectForJSON } from "@/lib/utils/sanitize";
 
@@ -34,7 +35,9 @@ type PromptEvent = {
     title?: string;
     createdBy?: string;
     recurrence?: unknown;
+    stage?: string;
     endAt: Date;
+    reviewPromptSentAt?: Date;
     guestConfirmations?: { userDid: string; attendance?: string; reviewPromptedAt?: Date }[];
 };
 
@@ -169,6 +172,65 @@ export const promptGuestAfterAttendanceTick = async (
         console.error(`Error prompting a ticked guest for event ${eventId}:`, error);
         return false;
     }
+};
+
+export const MANUAL_REVIEW_PROMPT_UNAVAILABLE =
+    "Guests can be asked to review only after the show, while reviews are open.";
+export const MANUAL_REVIEW_PROMPT_ALREADY_SENT = "Guests have already been asked to review this show.";
+export const MANUAL_REVIEW_PROMPT_NOBODY = "There's nobody to ask: everyone who came has been asked or has reviewed.";
+
+// For the guest list (organisers only; the caller checks). Absent: the show hasn't ended, reviews have
+// closed, or it can't be reviewed (repeating, not open).
+export type ManualReviewPromptState = { sentAt?: Date; recipients: number };
+
+const loadManualPromptEvent = async (eventId: string, now: Date): Promise<PromptEvent | null> => {
+    if (!ObjectId.isValid(String(eventId)) || String(eventId).includes("_")) return null;
+    const event = (await Events.findOne({ _id: new ObjectId(String(eventId)) } as any, {
+        projection: {
+            circleId: 1,
+            title: 1,
+            stage: 1,
+            recurrence: 1,
+            startAt: 1,
+            endAt: 1,
+            reviewPromptSentAt: 1,
+            guestConfirmations: 1,
+        },
+    })) as unknown as PromptEvent | null;
+    if (!event || event.stage !== "open" || event.recurrence || !event.endAt) return null;
+    if (!eventHasEnded(event, now)) return null;
+    const closesAt = new Date(event.endAt).getTime() + REVIEW_WINDOW_DAYS * 24 * HOUR_MS;
+    return now.getTime() < closesAt ? event : null;
+};
+
+export const getManualReviewPromptState = async (
+    eventId: string,
+    now: Date = new Date(),
+): Promise<ManualReviewPromptState | null> => {
+    const event = await loadManualPromptEvent(eventId, now);
+    if (!event) return null;
+    if (event.reviewPromptSentAt) return { sentAt: event.reviewPromptSentAt, recipients: 0 };
+    return { recipients: (await reviewPromptRecipients(event, now)).length };
+};
+
+/** An organiser asks the show's reviewers by hand, once per event (the caller checks they're an organiser). */
+export const sendManualReviewPrompt = async (
+    eventId: string,
+    now: Date = new Date(),
+): Promise<{ ok: true; sent: number } | { ok: false; message: string }> => {
+    const event = await loadManualPromptEvent(eventId, now);
+    if (!event) return { ok: false, message: MANUAL_REVIEW_PROMPT_UNAVAILABLE };
+    if (event.reviewPromptSentAt) return { ok: false, message: MANUAL_REVIEW_PROMPT_ALREADY_SENT };
+    const reviewers = await reviewPromptRecipients(event, now);
+    if (!reviewers.length) return { ok: false, message: MANUAL_REVIEW_PROMPT_NOBODY };
+    const claim = await Events.updateOne(
+        { _id: event._id, reviewPromptSentAt: { $exists: false } } as any,
+        { $set: { reviewPromptSentAt: now } } as any,
+    );
+    if (!claim.modifiedCount) return { ok: false, message: MANUAL_REVIEW_PROMPT_ALREADY_SENT };
+    const claimed = await claimReviewers(event, reviewers, now);
+    const sent = (await notifyEvent("event_review_prompt", event, claimed)) ? claimed.length : 0;
+    return { ok: true, sent };
 };
 
 export const processEventReviewPrompts = async (

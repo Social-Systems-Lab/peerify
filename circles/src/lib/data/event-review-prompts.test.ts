@@ -48,7 +48,15 @@ mock.module("@/lib/data/notifications", () => ({
     },
 }));
 
-const { processEventReviewPrompts, promptGuestAfterAttendanceTick } = await import("./event-review-prompts");
+const {
+    processEventReviewPrompts,
+    promptGuestAfterAttendanceTick,
+    getManualReviewPromptState,
+    sendManualReviewPrompt,
+    MANUAL_REVIEW_PROMPT_ALREADY_SENT,
+    MANUAL_REVIEW_PROMPT_NOBODY,
+    MANUAL_REVIEW_PROMPT_UNAVAILABLE,
+} = await import("./event-review-prompts");
 const { buildNotificationBody } = realNotifications;
 const { getPushCategoryForType, resolvePushUrl } = await import("./push");
 const { GET: route } = await import("@/app/api/cron/event-review-prompts/route");
@@ -379,6 +387,97 @@ describe("ticked as attended after the show (Tim, 2026-12-08)", () => {
             promptGuestAfterAttendanceTick(EVENT_ID, LATE, NOW),
         ]);
         expect(results.filter(Boolean)).toHaveLength(1);
+        expect(sent).toHaveLength(1);
+    });
+});
+
+describe("asked by hand from the guest list (Tim, 2026-12-09)", () => {
+    // A show the hourly run missed: it ended four days ago.
+    const PAST = { startAt: hoursBefore(98), endAt: hoursBefore(96) };
+    const entryOf = (did: string) => eventById(EVENT_ID).guestConfirmations.find((c: any) => c.userDid === did);
+
+    test("a past show: the same people the hourly run would ask, once; the button then shows it was sent", async () => {
+        seed([eventDoc(EVENT_ID, PAST)]);
+        expect(await getManualReviewPromptState(EVENT_ID, NOW)).toEqual({ recipients: 3 });
+        expect(await sendManualReviewPrompt(EVENT_ID, NOW)).toEqual({ ok: true, sent: 3 });
+        expect(sent.map((s) => [s.type, s.to])).toEqual([["event_review_prompt", [CREW, GUEST, GUEST_2].sort()]]);
+        expect(sent[0].payload.eventId).toBe(EVENT_ID);
+        expect(eventById(EVENT_ID).reviewPromptSentAt).toEqual(NOW);
+        expect(entryOf(GUEST).reviewPromptedAt).toEqual(NOW);
+        expect(await getManualReviewPromptState(EVENT_ID, NOW)).toEqual({ sentAt: NOW, recipients: 0 });
+
+        const later = new Date(NOW.getTime() + HOUR);
+        expect(await sendManualReviewPrompt(EVENT_ID, later)).toEqual({
+            ok: false,
+            message: MANUAL_REVIEW_PROMPT_ALREADY_SENT,
+        });
+        expect(sent).toHaveLength(1);
+    });
+
+    test("guests already prompted when ticked aren't asked again", async () => {
+        seed([eventDoc(EVENT_ID, PAST)]);
+        entryOf(GUEST).reviewPromptedAt = hoursBefore(50);
+        expect(await sendManualReviewPrompt(EVENT_ID, NOW)).toEqual({ ok: true, sent: 2 });
+        expect(sent[0].to).toEqual([CREW, GUEST_2].sort());
+    });
+
+    test("after the hourly run: already sent, nothing more", async () => {
+        seed([eventDoc(EVENT_ID)]);
+        await processEventReviewPrompts({ now: NOW });
+        expect((await getManualReviewPromptState(EVENT_ID, NOW))?.sentAt).toEqual(NOW);
+        expect((await sendManualReviewPrompt(EVENT_ID, NOW)).ok).toBe(false);
+        expect(sent).toHaveLength(1);
+    });
+
+    test("asked by hand first: the hourly run then skips the show", async () => {
+        seed([eventDoc(EVENT_ID, { startAt: hoursBefore(4), endAt: hoursBefore(2) })]);
+        expect((await sendManualReviewPrompt(EVENT_ID, NOW)).ok).toBe(true);
+        const stats = await processEventReviewPrompts({ now: new Date(NOW.getTime() + 24 * HOUR) });
+        expect(stats.events).toBe(0);
+        expect(sent).toHaveLength(1);
+    });
+
+    test("nobody to ask: nothing sent, nothing claimed", async () => {
+        seed([eventDoc(EVENT_ID, { ...PAST, guestConfirmations: [confirmed(REVIEWED), confirmed(UNVERIFIED)] })], {
+            Tasks: [],
+        });
+        expect(await getManualReviewPromptState(EVENT_ID, NOW)).toEqual({ recipients: 0 });
+        expect(await sendManualReviewPrompt(EVENT_ID, NOW)).toEqual({
+            ok: false,
+            message: MANUAL_REVIEW_PROMPT_NOBODY,
+        });
+        expect(eventById(EVENT_ID).reviewPromptSentAt).toBeUndefined();
+        expect(sent).toHaveLength(0);
+    });
+
+    test("not before the show ends, not once reviews close, not for repeating or unpublished events", async () => {
+        const cases: Record<string, unknown>[] = [
+            { startAt: hoursBefore(1), endAt: new Date(NOW.getTime() + HOUR) },
+            { startAt: hoursBefore(24 * 30 + 2), endAt: hoursBefore(24 * 30) },
+            { ...PAST, recurrence: { frequency: "weekly" } },
+            { ...PAST, stage: "draft" },
+        ];
+        for (const extra of cases) {
+            seed([eventDoc(EVENT_ID, extra)]);
+            expect(await getManualReviewPromptState(EVENT_ID, NOW)).toBeNull();
+            expect(await sendManualReviewPrompt(EVENT_ID, NOW)).toEqual({
+                ok: false,
+                message: MANUAL_REVIEW_PROMPT_UNAVAILABLE,
+            });
+        }
+        // The last day of the window still counts.
+        seed([eventDoc(EVENT_ID, { startAt: hoursBefore(24 * 30 - 1), endAt: hoursBefore(24 * 30 - 2) })]);
+        expect((await getManualReviewPromptState(EVENT_ID, NOW))?.recipients).toBe(3);
+        expect(sent).toHaveLength(0);
+    });
+
+    test("two clicks at the same moment: one prompt", async () => {
+        seed([eventDoc(EVENT_ID, PAST)]);
+        const results = await Promise.all([
+            sendManualReviewPrompt(EVENT_ID, NOW),
+            sendManualReviewPrompt(EVENT_ID, NOW),
+        ]);
+        expect(results.filter((r) => r.ok)).toHaveLength(1);
         expect(sent).toHaveLength(1);
     });
 });

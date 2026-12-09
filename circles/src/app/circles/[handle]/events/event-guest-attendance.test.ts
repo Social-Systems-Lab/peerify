@@ -37,7 +37,7 @@ mock.module("@/lib/auth/auth", () => ({
 }));
 mock.module("next/cache", () => ({ revalidatePath: () => undefined, revalidateTag: () => undefined }));
 
-const { markEventGuestAttendanceAction, getEventGuestsAction } = await import("./actions");
+const { markEventGuestAttendanceAction, getEventGuestsAction, sendEventReviewPromptAction } = await import("./actions");
 
 const HOUR = 60 * 60 * 1000;
 const person = (did: string) => ({
@@ -222,5 +222,53 @@ describe("ticking after the show prompts the guest to review (reviews, step 11)"
         host.metadata = { peerify: { managedIdentity: true, identityType: "band" } };
         expect((await mark(BO, true)).success).toBe(true);
         expect((fakeDb.col("Notifications").docs as any[]).filter((n) => n.type === "event_review_prompt")).toEqual([]);
+    });
+});
+
+describe("'Ask guests to review' (2026-12-09)", () => {
+    // A show four days ago, by an artist, with ANN confirmed: the hourly prompt missed it.
+    const seedPastShow = () => {
+        seed({
+            ...confirmedAnn(),
+            startAt: new Date(Date.now() - 98 * HOUR),
+            endAt: new Date(Date.now() - 96 * HOUR),
+        });
+        const host = fakeDb.col("Circles").docs.find((c) => c.handle === "host")!;
+        host.metadata = { peerify: { managedIdentity: true, identityType: "band" } };
+        fakeDb.col("Notifications").docs.length = 0;
+    };
+    const prompts = () =>
+        (fakeDb.col("Notifications").docs as any[])
+            .filter((n) => n.type === "event_review_prompt")
+            .map((n) => n.userId);
+
+    test("the guest list offers it to organisers, and an organiser sends it once", async () => {
+        seedPastShow();
+        expect((await getEventGuestsAction("host", EVENT_ID)).reviewPrompt).toEqual({ recipients: 1 });
+        const res = await sendEventReviewPromptAction("host", EVENT_ID);
+        expect(res).toEqual({ success: true, message: "Asked 1 person to review the show" });
+        expect(prompts()).toEqual([ANN]);
+        expect(!!(await getEventGuestsAction("host", EVENT_ID)).reviewPrompt?.sentAt).toBe(true);
+        expect((await sendEventReviewPromptAction("host", EVENT_ID)).success).toBe(false);
+        expect(prompts()).toEqual([ANN]);
+    });
+
+    test("the creator may send it; nobody else may, a guest included, and they never see it", async () => {
+        for (const did of [ANN, MEMBER, FAN, undefined]) {
+            seedPastShow();
+            sessionDid = did;
+            expect((await sendEventReviewPromptAction("host", EVENT_ID)).success).toBe(false);
+            expect((await getEventGuestsAction("host", EVENT_ID)).reviewPrompt).toBeUndefined();
+            expect(prompts()).toEqual([]);
+        }
+        seedPastShow();
+        sessionDid = CREATOR;
+        expect((await sendEventReviewPromptAction("host", EVENT_ID)).success).toBe(true);
+    });
+
+    test("not offered during the show", async () => {
+        seed({ ...confirmedAnn(), startAt: new Date(Date.now() - HOUR), endAt: new Date(Date.now() + HOUR) });
+        expect((await getEventGuestsAction("host", EVENT_ID)).reviewPrompt).toBeUndefined();
+        expect((await sendEventReviewPromptAction("host", EVENT_ID)).success).toBe(false);
     });
 });

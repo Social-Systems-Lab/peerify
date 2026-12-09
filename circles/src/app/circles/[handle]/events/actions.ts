@@ -105,7 +105,12 @@ import { shouldShowEventCrewPanel, summarizeEventCrew, type EventCrewPanel } fro
 import { isProfileTabEvent } from "@/lib/events/profile-events";
 import { resolveViewerIsAdmin } from "@/lib/data/circle";
 import { canViewFollowerList } from "@/lib/data/follower-list-access";
-import { promptGuestAfterAttendanceTick } from "@/lib/data/event-review-prompts";
+import {
+    getManualReviewPromptState,
+    promptGuestAfterAttendanceTick,
+    sendManualReviewPrompt,
+    type ManualReviewPromptState,
+} from "@/lib/data/event-review-prompts";
 import { listAcceptedConnectionsForUserDid, searchAcceptedConnectionsForUserDid } from "@/lib/data/relationships";
 import { isPeerifyArtistIdentity, isPeerifyVenueIdentity } from "@/lib/peerify/artist-profile";
 import {
@@ -2011,6 +2016,8 @@ export type EventGuestsResult = {
     // event is ticketed (for "tickets left" / "Sold out" rather than places / Full).
     placesTakenOutside?: number;
     ticketed?: boolean;
+    // Organisers only, after the show while reviews are open: "Ask guests to review" (2026-12-09).
+    reviewPrompt?: ManualReviewPromptState;
 };
 
 /**
@@ -2042,6 +2049,7 @@ export async function getEventGuestsAction(circleHandle: string, eventId: string
         if (scope === "all") {
             const event = await getEventById(eventId, userDid);
             const started = !!event && eventHasStarted(event) && !event.recurrence;
+            const reviewPrompt = started ? await getManualReviewPromptState(eventId) : null;
             return {
                 canSeeGuests: true,
                 needsProfileToSeeGuests: false,
@@ -2062,6 +2070,7 @@ export async function getEventGuestsAction(circleHandle: string, eventId: string
                       }
                     : {}),
                 confirmedCount: confirmations.size,
+                ...(reviewPrompt ? { reviewPrompt } : {}),
             };
         }
         return {
@@ -2254,6 +2263,30 @@ export async function markEventGuestAttendanceAction(
     } catch (error) {
         console.error("Error marking event guest attendance:", error);
         return { success: false, message: "Failed to save attendance" };
+    }
+}
+
+/**
+ * "Ask guests to review" (organisers only, 2026-12-09): sends "Review this show" once per event, after
+ * the show while reviews are open, to the people who may review it and haven't been asked or reviewed.
+ */
+export async function sendEventReviewPromptAction(
+    circleHandle: string,
+    eventId: string,
+): Promise<{ success: boolean; message?: string }> {
+    try {
+        const loaded = await loadEventForOrganiser(circleHandle, eventId);
+        if (!loaded.ok) return { success: false, message: loaded.message };
+        const result = await sendManualReviewPrompt(eventId);
+        if (!result.ok) return { success: false, message: result.message };
+        revalidatePath(`/circles/${circleHandle}/events/${eventId}`);
+        return {
+            success: true,
+            message: `Asked ${result.sent} ${result.sent === 1 ? "person" : "people"} to review the show`,
+        };
+    } catch (error) {
+        console.error("Error sending review prompts by hand:", error);
+        return { success: false, message: "Failed to send" };
     }
 }
 
