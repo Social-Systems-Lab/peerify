@@ -1159,6 +1159,11 @@ export async function getReactionsAction(
     contentId: string,
     contentType: "post" | "comment",
 ): Promise<{ success: boolean; reactions?: any[]; message?: string }> {
+    // Checked at run time, not just by the type: this action can be called directly with any value,
+    // and "track" listed the fans who ovated a song, which nobody may see (2026-12-11).
+    if (contentType !== "post" && contentType !== "comment") {
+        return { success: false, message: "Only posts and comments have a likers list" };
+    }
     try {
         const viewerDid = await getAuthenticatedUserDid();
         const reactions = await getReactions(contentId, contentType, viewerDid);

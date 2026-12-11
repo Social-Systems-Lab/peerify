@@ -2600,7 +2600,8 @@ export const getReactions = async (
     contentType: "post" | "comment",
     viewerDid?: string,
 ): Promise<Circle[]> => {
-    const reactions = await Reactions.find({ contentId, contentType }).limit(20).toArray();
+    // Likes only: the list shows who liked, and any other kind of reaction is private (2026-12-11).
+    const reactions = await Reactions.find({ contentId, contentType, reactionType: "like" }).limit(20).toArray();
     const userDids = reactions.map((r) => r.userDid);
     const users = await Circles.find({ did: { $in: userDids } }, { projection: SAFE_CIRCLE_PROJECTION }).toArray();
     const viewerIsAdmin = await resolveViewerIsAdmin(viewerDid);
