@@ -5,6 +5,7 @@ import { LoggedOutSessionError, verifySessionToken } from "@/lib/auth/session-ve
 import { getAuthenticatedUserDid } from "@/lib/auth/auth";
 import { updateCircle } from "@/lib/data/circle";
 import { getUserPrivate } from "@/lib/data/user";
+import { hasAnyTrackFavorite } from "@/lib/data/track-favorites";
 import {
     COMMUNITY_GUIDELINE_RULE_IDS,
     CommunityGuidelineRuleId,
@@ -22,6 +23,8 @@ import { revalidatePath } from "next/cache";
 
 type CheckAuthResponse = {
     user?: UserPrivate;
+    // The signed-in person's own flag for their Playlist tab (item 73); never anyone else's.
+    hasFavoriteTracks?: boolean;
     authenticated: boolean;
     challenge?: Challenge;
 };
@@ -36,8 +39,9 @@ export async function checkAuth(): Promise<CheckAuthResponse> {
             if (payload && typeof payload.userDid === "string" && payload.userDid) {
                 // user is authenticated
                 let user = await getUserPrivate(payload.userDid);
+                const hasFavoriteTracks = await hasAnyTrackFavorite(payload.userDid);
 
-                return { user, authenticated: true };
+                return { user, hasFavoriteTracks, authenticated: true };
             }
         }
     } catch (error) {

@@ -7,6 +7,7 @@ import { isModuleEnabled } from "@/lib/auth/client-auth";
 import { canViewProfileCirclesList } from "@/lib/data/profile-circles-access";
 import { PROFILE_CIRCLES_MODULE } from "@/lib/peerify/profile-circles-list";
 import { canViewFullPersonalProfile } from "@/lib/data/personal-profile-access";
+import { isPlaylistOwner, PLAYLIST_MODULE } from "@/lib/peerify/playlist-access";
 
 export async function POST(req: Request) {
     try {
@@ -36,6 +37,20 @@ export async function POST(req: Request) {
             if (!canViewUnpublished) {
                 return NextResponse.json({ notFound: true, notFoundType: "circle" }, { status: 404 });
             }
+        }
+
+        // The Playlist (item 73, Tim 2026-12-11): a personal profile's owner only, never in
+        // enabledModules and whatever the access rules say. Signed out: sign in (as on every other tab,
+        // so it says nothing). Anyone else, platform admins included, and any circle that isn't a
+        // personal profile: not found.
+        if (moduleHandle === PLAYLIST_MODULE) {
+            if (!userDid && circle.circleType === "user") {
+                return NextResponse.json({ authenticated: false, authorized: false });
+            }
+            if (!isPlaylistOwner(circle, userDid)) {
+                return NextResponse.json({ notFound: true, notFoundType: "module" }, { status: 404 });
+            }
+            return NextResponse.json({ authenticated: true, authorized: true });
         }
 
         // Anyone who gets a personal profile's limited version (everyone but the owner,

@@ -3,13 +3,14 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { checkAuth } from "./actions";
-import { userAtom, authInfoAtom } from "@/lib/data/atoms";
+import { userAtom, authInfoAtom, playlistStatusAtom } from "@/lib/data/atoms";
 import { useAtom } from "jotai";
 import { LOG_LEVEL_TRACE, logLevel } from "@/lib/data/constants";
 
 export const Authenticator = () => {
     const [authInfo, setAuthInfo] = useAtom(authInfoAtom);
     const [, setUser] = useAtom(userAtom);
+    const [, setPlaylistStatus] = useAtom(playlistStatusAtom);
     // Add a state to track initialization status
     const [isInitialized, setIsInitialized] = useState(false);
 
@@ -40,12 +41,18 @@ export const Authenticator = () => {
             console.log("checkAuthentication: checkAuth responded authenticated");
             setAuthInfo({ authStatus: "authenticated" });
             setUser(response.user);
+            setPlaylistStatus(
+                response.user?.did
+                    ? { did: response.user.did, hasFavoriteTracks: response.hasFavoriteTracks === true }
+                    : undefined,
+            );
         } else {
             console.log("checkAuthentication: checkAuth responded unauthenticated");
             setAuthInfo({ authStatus: "unauthenticated" });
             setUser(undefined);
+            setPlaylistStatus(undefined);
         }
-    }, [setAuthInfo, setUser]);
+    }, [setAuthInfo, setUser, setPlaylistStatus]);
 
     useEffect(() => {
         // Run checkAuthentication with a slight delay to ensure components have initialized

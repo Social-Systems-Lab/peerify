@@ -7,7 +7,10 @@
 import React, { useEffect, useState, useTransition } from "react";
 import { Star } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useAtom } from "jotai";
 import { useToast } from "@/components/ui/use-toast";
+import { ToastAction } from "@/components/ui/toast";
+import { playlistStatusAtom, userAtom } from "@/lib/data/atoms";
 import { setTrackFavoriteAction } from "./favorite-actions";
 
 type TrackFavoriteButtonProps = {
@@ -17,6 +20,8 @@ type TrackFavoriteButtonProps = {
     className?: string;
     // Shows "Favorite" / "Favorited" next to the star where there is room (Music tab, About page).
     showLabel?: boolean;
+    // The Playlist: the "Removed" toast offers Undo (an accidental tap is easy on a phone).
+    undoable?: boolean;
     // Called after the server confirmed the change (the Playlist uses it to drop the row).
     onChange?: (isFavorite: boolean, hasFavoriteTracks: boolean) => void;
 };
@@ -27,9 +32,12 @@ export const TrackFavoriteButton: React.FC<TrackFavoriteButtonProps> = ({
     initialIsFavorite,
     className,
     showLabel,
+    undoable,
     onChange,
 }) => {
     const { toast } = useToast();
+    const [user] = useAtom(userAtom);
+    const [, setPlaylistStatus] = useAtom(playlistStatusAtom);
     const [isFavorite, setIsFavorite] = useState(initialIsFavorite);
     const [isPending, startTransition] = useTransition();
 
@@ -47,10 +55,28 @@ export const TrackFavoriteButton: React.FC<TrackFavoriteButtonProps> = ({
                 return;
             }
             setIsFavorite(result.isFavorite);
+            // Switches the Playlist tab on with the first favourite (and off with the last), no reload.
+            if (user?.did) setPlaylistStatus({ did: user.did, hasFavoriteTracks: result.hasFavoriteTracks });
             onChange?.(result.isFavorite, result.hasFavoriteTracks);
+            // Closures only from here: in the Playlist this row is gone by the time Undo is tapped.
+            const undo = async () => {
+                const again = await setTrackFavoriteAction(trackId, true);
+                if (!again.success) {
+                    toast({ title: "Error", description: again.message, variant: "destructive" });
+                    return;
+                }
+                if (user?.did) setPlaylistStatus({ did: user.did, hasFavoriteTracks: true });
+                onChange?.(true, true);
+            };
             toast({
                 title: result.isFavorite ? "Added to your Playlist" : "Removed from your Playlist",
                 description: title,
+                action:
+                    undoable && !result.isFavorite ? (
+                        <ToastAction altText="Undo" onClick={() => void undo()}>
+                            Undo
+                        </ToastAction>
+                    ) : undefined,
             });
         });
     };

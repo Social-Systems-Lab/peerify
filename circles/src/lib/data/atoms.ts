@@ -17,6 +17,11 @@ import { atom } from "jotai";
 import { atomWithStorage } from "jotai/utils";
 
 export const userAtom = atom<UserPrivate | undefined>(undefined);
+// The signed-in person's own "has any song favourite" flag, for their Playlist tab (item 73). Kept
+// apart from userAtom on purpose: many places replace the user wholesale with getUserPrivate, and
+// getUserPrivate is also used for other people, so the flag isn't on the user record. Tagged with
+// the DID it belongs to, so a flag from a previous account is never used.
+export const playlistStatusAtom = atom<{ did: string; hasFavoriteTracks: boolean } | undefined>(undefined);
 
 export const authInfoAtom = atom<AuthInfo>({ authStatus: "loading" });
 export const triggerMapOpenAtom = atom<boolean>(false);

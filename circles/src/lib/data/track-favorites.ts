@@ -13,6 +13,7 @@ import { features } from "@/lib/data/constants";
 import { isAuthorized } from "@/lib/auth/auth";
 import { isModuleEnabled } from "@/lib/auth/client-auth";
 import { isPeerifyArtistIdentity } from "@/lib/peerify/artist-profile";
+import { signAudioToken } from "@/lib/audio/audio-token";
 import { Circles, Members, Reactions, Tracks } from "./db";
 import { isCirclePublished, SAFE_CIRCLE_PROJECTION } from "./circle";
 
@@ -171,4 +172,77 @@ export const getTrackFavoriteState = async (
     if (await isArtistAdminOf(viewerDid, circle)) return none;
     const favoriteIds = await getFavoriteTrackIdSet(viewerDid, trackIds);
     return { canFavorite: true, favoriteIds: trackIds.filter((id) => favoriteIds.has(id)) };
+};
+
+export type PlaylistItem = {
+    trackId: string;
+    title: string;
+    durationSec?: number;
+    artistName: string;
+    artistHandle: string;
+};
+
+/**
+ * The signed-in person's own Playlist: their favourited songs that are still playable for them
+ * (see isArtistMusicOpenTo), newest favourite first, at most PLAYLIST_LIMIT. It takes the session's
+ * DID only, so it can't be pointed at anyone else. Songs that are gone or no longer open are left
+ * out silently, and nothing about them is returned. No stream URL: one is signed when Play is
+ * tapped (getPlaylistStreamUrl).
+ */
+export const getPlaylistForOwner = async (viewerDid: string): Promise<PlaylistItem[]> => {
+    const rows = await Reactions.find(ownFavoritesFilter(viewerDid), { projection: { contentId: 1, createdAt: 1 } })
+        .sort({ createdAt: -1 })
+        .toArray();
+    const trackIds = Array.from(new Set(rows.map((row) => String(row.contentId)))).filter((id) =>
+        ObjectId.isValid(id),
+    );
+    if (trackIds.length === 0) return [];
+
+    const tracks = (await Tracks.find({ _id: { $in: trackIds.map((id) => new ObjectId(id)) } }).toArray()) as Track[];
+    const trackById = new Map(tracks.map((track) => [String(track._id), track]));
+
+    const circleIds = Array.from(new Set(tracks.map((track) => track.artistProfileId))).filter((id) =>
+        ObjectId.isValid(id),
+    );
+    const circles = (await Circles.find(
+        { _id: { $in: circleIds.map((id) => new ObjectId(id)) } },
+        { projection: SAFE_CIRCLE_PROJECTION },
+    ).toArray()) as Circle[];
+    const circleById = new Map(circles.map((circle) => [String(circle._id), { ...circle, _id: String(circle._id) }]));
+
+    const openByCircle = new Map<string, boolean>();
+    const items: PlaylistItem[] = [];
+    for (const trackId of trackIds) {
+        if (items.length >= PLAYLIST_LIMIT) break;
+        const track = trackById.get(trackId);
+        if (!track) continue;
+        const circle = circleById.get(track.artistProfileId);
+        if (!circle) continue;
+        if (!openByCircle.has(circle._id)) {
+            openByCircle.set(circle._id, await isArtistMusicOpenTo(circle, viewerDid));
+        }
+        if (!openByCircle.get(circle._id) || !circle.handle) continue;
+        items.push({
+            trackId,
+            title: track.title,
+            durationSec: track.durationSec,
+            artistName: circle.name ?? circle.handle,
+            artistHandle: circle.handle,
+        });
+    }
+    return items;
+};
+
+/**
+ * A fresh signed stream URL for one song of this person's Playlist, checked when Play is tapped: the
+ * song must be in their own favourites and still playable for them. Same token and route as the
+ * artist pages (/api/peerify/audio, play-only).
+ */
+export const getPlaylistStreamUrl = async (viewerDid: string, trackId: string): Promise<string | null> => {
+    if (typeof trackId !== "string" || !ObjectId.isValid(trackId)) return null;
+    if (!(await isTrackFavorite(viewerDid, trackId))) return null;
+    const playable = await getPlayableTrack(trackId, viewerDid);
+    if (!playable) return null;
+    const token = await signAudioToken({ trackId, previewKey: playable.track.previewKey });
+    return `/api/peerify/audio?t=${encodeURIComponent(token)}`;
 };

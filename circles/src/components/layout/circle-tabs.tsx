@@ -5,7 +5,9 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
-import { userAtom } from "@/lib/data/atoms";
+import { playlistStatusAtom, userAtom } from "@/lib/data/atoms";
+import { canSeePlaylistTab, isPlaylistOwner, PLAYLIST_MODULE } from "@/lib/peerify/playlist-access";
+import { getMyPlaylistStatusAction } from "@/components/modules/music/favorite-actions";
 import { canSeeProfileCirclesTab, PROFILE_CIRCLES_MODULE } from "@/lib/peerify/profile-circles-list";
 import { canSeeFollowersLink } from "@/lib/peerify/follower-list";
 import { useAtom } from "jotai";
@@ -29,6 +31,13 @@ import { Button } from "@/components/ui/button";
 import { ChevronDown } from "lucide-react";
 import { isPeerifyVenueIdentity } from "@/lib/peerify/artist-profile";
 
+const PLAYLIST_TAB: Module = {
+    name: "Playlist",
+    handle: PLAYLIST_MODULE,
+    description: "The songs you favourited. Only you can see it.",
+    component: null,
+};
+
 type CircleTabsProps = {
     circle: Circle;
 };
@@ -36,6 +45,23 @@ type CircleTabsProps = {
 export function CircleTabs({ circle }: CircleTabsProps) {
     const pathname = usePathname();
     const [user] = useAtom(userAtom);
+    const [playlistStatus, setPlaylistStatus] = useAtom(playlistStatusAtom);
+    const isOwnPersonalProfile = isPlaylistOwner(circle, user?.did);
+
+    // The owner's own Playlist flag, when the client doesn't have it for this account yet (e.g. after
+    // signing in without a page load). Only ever asked on the person's own profile.
+    useEffect(() => {
+        if (!isOwnPersonalProfile || !user?.did || playlistStatus?.did === user.did) return;
+        let cancelled = false;
+        getMyPlaylistStatusAction()
+            .then((status) => {
+                if (!cancelled && status) setPlaylistStatus(status);
+            })
+            .catch(() => undefined);
+        return () => {
+            cancelled = true;
+        };
+    }, [isOwnPersonalProfile, user?.did, playlistStatus?.did, setPlaylistStatus]);
 
     useEffect(() => {
         if (logLevel >= LOG_LEVEL_TRACE) {
@@ -109,15 +135,24 @@ export function CircleTabs({ circle }: CircleTabsProps) {
         return moduleList;
     }, [circle, hasAccess]);
 
+    const showPlaylistTab = canSeePlaylistTab(circle, user, playlistStatus);
+
     // Filter modules based on enabledModules and excludeFromMenu
     const visibleModules = useMemo(() => {
-        return enabledModules
+        const list = enabledModules
             .filter((moduleHandle) => {
                 let m = modules.find((x) => x.handle === moduleHandle);
                 return m && !hiddenPublicModuleHandles.includes(moduleHandle) && hasAccess(moduleHandle);
             })
             .map((moduleHandle) => modules.find((x) => x.handle === moduleHandle)!);
-    }, [enabledModules, hasAccess]);
+        // The Playlist (item 73): not a module in the modules list or enabledModules, so it can never be
+        // switched on in settings or seen by anyone else. Second, after Home, for the owner only.
+        if (showPlaylistTab) {
+            const homeIndex = list.findIndex((m) => m.handle === "home");
+            list.splice(homeIndex + 1, 0, PLAYLIST_TAB);
+        }
+        return list;
+    }, [enabledModules, hasAccess, showPlaylistTab]);
 
     const [visibleTabs, setVisibleTabs] = useState<Module[]>([]);
     const [hiddenTabs, setHiddenTabs] = useState<Module[]>([]);
