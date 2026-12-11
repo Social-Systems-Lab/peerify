@@ -51,6 +51,7 @@ import { CommunityParticipationBanner } from "@/components/modules/community/com
 import OffersCard from "./offers-card";
 import TourTeamOfferingsCard from "./tour-team-offerings-card";
 import AudioPlayer from "@/components/modules/music/audio-player";
+import TrackFavoriteButton from "@/components/modules/music/track-favorite-button";
 import VerifiedContributionsPanel, { type VerifiedContributionItem } from "./VerifiedContributionsPanel";
 import { VERIFIED_CONTRIBUTIONS_PANEL_ENABLED } from "./verified-contributions-config";
 import { FundingPanel } from "@/components/modules/funding/funding-panel";
@@ -105,6 +106,9 @@ type FeaturedTrack = {
     title: string;
     durationSec?: number;
     streamUrl: string;
+    // The song star (Playlist, item 73), decided on the server for this viewer.
+    canFavorite?: boolean;
+    isFavorite?: boolean;
 };
 
 type BookingFormState = {
@@ -753,9 +757,19 @@ export default function AboutPage({
                                             key={track.id}
                                             className="flex flex-col gap-2 border-t border-border/60 py-4 first:border-t-0 first:pt-0 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
                                         >
-                                            <span className="truncate text-[15px] font-medium text-foreground">
-                                                {track.title}
-                                            </span>
+                                            <div className="flex min-w-0 items-center gap-1">
+                                                <span className="truncate text-[15px] font-medium text-foreground">
+                                                    {track.title}
+                                                </span>
+                                                {track.canFavorite && (
+                                                    <TrackFavoriteButton
+                                                        trackId={track.id}
+                                                        title={track.title}
+                                                        initialIsFavorite={!!track.isFavorite}
+                                                        showLabel
+                                                    />
+                                                )}
+                                            </div>
                                             <div className="sm:w-64 sm:shrink-0">
                                                 <AudioPlayer src={track.streamUrl} durationSec={track.durationSec} />
                                             </div>

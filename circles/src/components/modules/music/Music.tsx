@@ -5,6 +5,7 @@ import { getAuthenticatedUserDid, isAuthorized } from "@/lib/auth/auth";
 import { features } from "@/lib/data/constants";
 import { getTracksByCircleId, getTrackOvationCount } from "@/lib/data/track";
 import { getUserPrivate } from "@/lib/data/user";
+import { getTrackFavoriteState } from "@/lib/data/track-favorites";
 import { signAudioToken } from "@/lib/audio/audio-token";
 import TrackUploadForm from "@/components/modules/music/track-upload-form";
 import TrackRow from "@/components/modules/music/track-row";
@@ -56,6 +57,12 @@ export default async function MusicModule({ circle }: Props) {
 
     const circleId = circle._id!.toString();
     const tracks = await getTracksByCircleId(circleId);
+    // The viewer's own favourites only, and no star for the artist's admins (Playlist, item 73).
+    const favoriteState = await getTrackFavoriteState(
+        userDid,
+        circleId,
+        tracks.map((track) => track._id!.toString()),
+    );
 
     const tracksWithUrls = await Promise.all(
         tracks.map(async (track) => ({
@@ -105,6 +112,8 @@ export default async function MusicModule({ circle }: Props) {
                                 circle={circle}
                                 user={user}
                                 canManage={canUpload}
+                                canFavorite={favoriteState.canFavorite}
+                                isFavorite={favoriteState.favoriteIds.includes(track.id)}
                             />
                         ))}
                     </ul>

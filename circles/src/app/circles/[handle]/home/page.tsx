@@ -19,6 +19,7 @@ import { getHumanityVerificationSummary } from "@/lib/data/proof-of-humanity";
 import { isPeerifyArtistIdentity, isPeerifyManagedIdentity, isPeerifyVenueIdentity } from "@/lib/peerify/artist-profile";
 import { getEventsByCircleId, getPublicEventsByCircleId, shapeEventsForViewer } from "@/lib/data/event";
 import { getTracksByCircleId } from "@/lib/data/track";
+import { getTrackFavoriteState } from "@/lib/data/track-favorites";
 import { signAudioToken } from "@/lib/audio/audio-token";
 import { toPublicCircle } from "@/lib/utils/public-circle";
 import { canViewFullPersonalProfile } from "@/lib/data/personal-profile-access";
@@ -206,7 +207,14 @@ export default async function CircleHomePage(props: PageProps) {
         }
     }
 
-    let featuredTracks: { id: string; title: string; durationSec?: number; streamUrl: string }[] = [];
+    let featuredTracks: {
+        id: string;
+        title: string;
+        durationSec?: number;
+        streamUrl: string;
+        canFavorite: boolean;
+        isFavorite: boolean;
+    }[] = [];
     if (isPeerifyArtistProfile && circle._id) {
         const isPublicPeerifyManagedMusic = !viewerDid && isPeerifyManagedIdentity(circle);
         const canViewMusic = isPublicPeerifyManagedMusic
@@ -219,11 +227,19 @@ export default async function CircleHomePage(props: PageProps) {
             // Named featuredTracks below, so make it actually respect Circle.featuredTrackId
             // (previously just the 3 most recent uploads, nothing artist-chosen).
             const tracks = (await getTracksByCircleId(circle._id as string, circle.featuredTrackId)).slice(0, 3);
+            // The song star (Playlist, item 73): the viewer's own favourites only, none for the artist's admins.
+            const favoriteState = await getTrackFavoriteState(
+                viewerDid,
+                circle._id as string,
+                tracks.map((track) => track._id!.toString()),
+            );
             featuredTracks = await Promise.all(
                 tracks.map(async (track) => ({
                     id: track._id!.toString(),
                     title: track.title,
                     durationSec: track.durationSec,
+                    canFavorite: favoriteState.canFavorite,
+                    isFavorite: favoriteState.favoriteIds.includes(track._id!.toString()),
                     streamUrl: `/api/peerify/audio?t=${encodeURIComponent(
                         await signAudioToken({ trackId: track._id!.toString(), previewKey: track.previewKey }),
                     )}`,

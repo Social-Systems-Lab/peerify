@@ -9,6 +9,7 @@ import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { SongCommentsPanel } from "./song-comments-panel";
 import { OvateButton } from "./ovate-button";
+import { TrackFavoriteButton } from "./track-favorite-button";
 
 type TrackPreviewRowProps = {
     trackId: string;
@@ -19,6 +20,9 @@ type TrackPreviewRowProps = {
     alwaysShowControl: boolean;
     circle: Circle;
     user: UserPrivate | null;
+    // Server-decided (getTracksForCirclePreviewAction): the viewer may favourite, and whether this one is.
+    canFavorite?: boolean;
+    isFavorite?: boolean;
 };
 
 const formatDuration = (durationSec?: number): string | null => {
@@ -37,6 +41,8 @@ export const TrackPreviewRow: React.FC<TrackPreviewRowProps> = ({
     alwaysShowControl,
     circle,
     user,
+    canFavorite,
+    isFavorite,
 }) => {
     const audioRef = useExclusiveAudio();
     const [isPlaying, setIsPlaying] = useState(false);
@@ -103,6 +109,7 @@ export const TrackPreviewRow: React.FC<TrackPreviewRowProps> = ({
                 <span className="text-xs">{liveCommentCount}</span>
             </Button>
             <OvateButton trackId={trackId} circle={circle} user={user} />
+            {canFavorite && <TrackFavoriteButton trackId={trackId} title={title} initialIsFavorite={!!isFavorite} />}
             <audio
                 ref={audioRef}
                 src={streamUrl}

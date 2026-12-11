@@ -150,3 +150,25 @@ export const setTrackFavorite = async (
     await addTrackFavorite(userDid, trackId);
     return { success: true, isFavorite: true, hasFavoriteTracks: true };
 };
+
+export type TrackFavoriteState = { canFavorite: boolean; favoriteIds: string[] };
+
+/**
+ * For a list of one artist circle's songs: whether this viewer gets the star at all (signed in, the
+ * songs are playable for them, and they aren't an admin of that artist), and which of the songs they
+ * have favourited. Their own favourites only; the circle is read from the database, so a shaped
+ * (public) circle never decides this.
+ */
+export const getTrackFavoriteState = async (
+    viewerDid: string | undefined,
+    circleId: string,
+    trackIds: string[],
+): Promise<TrackFavoriteState> => {
+    const none: TrackFavoriteState = { canFavorite: false, favoriteIds: [] };
+    if (!viewerDid || trackIds.length === 0) return none;
+    const circle = await loadCircle(circleId);
+    if (!circle || !(await isArtistMusicOpenTo(circle, viewerDid))) return none;
+    if (await isArtistAdminOf(viewerDid, circle)) return none;
+    const favoriteIds = await getFavoriteTrackIdSet(viewerDid, trackIds);
+    return { canFavorite: true, favoriteIds: trackIds.filter((id) => favoriteIds.has(id)) };
+};

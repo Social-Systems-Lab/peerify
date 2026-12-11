@@ -9,6 +9,9 @@ import { beforeEach, describe, expect, mock, test } from "bun:test";
 import { ObjectId } from "mongodb";
 import { createFakeDb } from "@/lib/testing/fake-db";
 
+// Song previews sign stream tokens; set before any module reads it.
+process.env.CIRCLES_JWT_SECRET = "test-only-secret-for-track-favorites-0123456789";
+
 const fakeDb = createFakeDb();
 mock.module("@/lib/data/db", () => fakeDb.module);
 
@@ -19,6 +22,8 @@ mock.module("next/cache", () => ({ revalidatePath: () => undefined, revalidateTa
 
 const { setTrackFavoriteAction } = await import("./favorite-actions");
 const { hasUserOvatedTrack } = await import("@/lib/data/track");
+const { getTrackFavoriteState } = await import("@/lib/data/track-favorites");
+const { getTracksForCirclePreviewAction } = await import("@/components/modules/circles/map-explorer-actions");
 
 const FAN = "did:test:fan";
 const UNVERIFIED_FAN = "did:test:unverified-fan";
@@ -240,5 +245,56 @@ describe("unfavouriting", () => {
         sessionDid = undefined;
         expect((await setTrackFavoriteAction(TRACK, false)).success).toBe(false);
         expect(favorites().length).toBe(1);
+    });
+});
+
+describe("who gets the star (getTrackFavoriteState, the song lists)", () => {
+    test("signed out: no star", async () => {
+        expect(await getTrackFavoriteState(undefined, ARTIST_ID, [TRACK])).toEqual({ canFavorite: false, favoriteIds: [] });
+    });
+
+    for (const [who, did] of [
+        ["an admin of the artist", ARTIST_ADMIN],
+        ["the artist circle's creator", ARTIST_CREATOR],
+    ] as const) {
+        test(`${who}: no star on their own songs`, async () => {
+            expect((await getTrackFavoriteState(did, ARTIST_ID, [TRACK])).canFavorite).toBe(false);
+        });
+    }
+
+    for (const [what, circleId, trackId] of [
+        ["a draft artist circle", DRAFT_ID, DRAFT_TRACK],
+        ["Music switched off", NO_MUSIC_ID, NO_MUSIC_TRACK],
+        ["members-only music", MEMBERS_ONLY_ID, MEMBERS_ONLY_TRACK],
+    ] as const) {
+        test(`no star on ${what}`, async () => {
+            expect((await getTrackFavoriteState(FAN, circleId, [trackId])).canFavorite).toBe(false);
+        });
+    }
+
+    test("a fan gets the star, and only their own favourites show as starred", async () => {
+        sessionDid = ARTIST_MOD;
+        await setTrackFavoriteAction(TRACK, true);
+        expect(await getTrackFavoriteState(FAN, ARTIST_ID, [TRACK])).toEqual({ canFavorite: true, favoriteIds: [] });
+        sessionDid = FAN;
+        await setTrackFavoriteAction(TRACK, true);
+        expect(await getTrackFavoriteState(FAN, ARTIST_ID, [TRACK])).toEqual({ canFavorite: true, favoriteIds: [TRACK] });
+    });
+
+    test("song previews: the viewer's own star state, nothing about other fans", async () => {
+        sessionDid = ARTIST_MOD;
+        await setTrackFavoriteAction(TRACK, true);
+        sessionDid = FAN;
+        let [preview] = await getTracksForCirclePreviewAction(ARTIST_ID);
+        expect([preview.canFavorite, preview.isFavorite]).toEqual([true, false]);
+        await setTrackFavoriteAction(TRACK, true);
+        [preview] = await getTracksForCirclePreviewAction(ARTIST_ID);
+        expect([preview.canFavorite, preview.isFavorite]).toEqual([true, true]);
+        sessionDid = ARTIST_ADMIN;
+        [preview] = await getTracksForCirclePreviewAction(ARTIST_ID);
+        expect([preview.canFavorite, preview.isFavorite]).toEqual([false, false]);
+        sessionDid = undefined;
+        [preview] = await getTracksForCirclePreviewAction(ARTIST_ID);
+        expect([preview.canFavorite, preview.isFavorite]).toEqual([false, false]);
     });
 });

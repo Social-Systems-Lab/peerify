@@ -6,6 +6,7 @@ import { getCircleById, getOfferDetailsForMember, getOfferMapPins } from "@/lib/
 import { canViewerOpenCircle } from "@/lib/data/event";
 import { getSpaceDetailsForMember, getSpaceMapPins } from "@/lib/data/space";
 import { getTracksByCircleId } from "@/lib/data/track";
+import { getTrackFavoriteState } from "@/lib/data/track-favorites";
 import { signAudioToken } from "@/lib/audio/audio-token";
 import { isPeerifyArtistIdentity, isPeerifyManagedIdentity } from "@/lib/peerify/artist-profile";
 import { features } from "@/lib/data/constants";
@@ -149,6 +150,10 @@ export type TrackPreview = {
     durationSec?: number;
     streamUrl: string;
     commentCount: number;
+    // The song star (Playlist, item 73): whether this viewer gets it, and whether they starred this
+    // song. Their own favourites only; never anyone else's, and no count.
+    canFavorite: boolean;
+    isFavorite: boolean;
 };
 
 const MAX_PREVIEW_TRACKS = 3;
@@ -177,12 +182,19 @@ export async function getTracksForCirclePreviewAction(circleId: string): Promise
         if (!canViewMusic) return [];
 
         const tracks = (await getTracksByCircleId(circleId, circle.featuredTrackId)).slice(0, MAX_PREVIEW_TRACKS);
+        const favoriteState = await getTrackFavoriteState(
+            userDid || undefined,
+            circleId,
+            tracks.map((track) => track._id!.toString()),
+        );
         return await Promise.all(
             tracks.map(async (track) => ({
                 id: track._id!.toString(),
                 title: track.title,
                 durationSec: track.durationSec,
                 commentCount: track.commentCount ?? 0,
+                canFavorite: favoriteState.canFavorite,
+                isFavorite: favoriteState.favoriteIds.includes(track._id!.toString()),
                 streamUrl: `/api/peerify/audio?t=${encodeURIComponent(
                     await signAudioToken({ trackId: track._id!.toString(), previewKey: track.previewKey }),
                 )}`,

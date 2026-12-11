@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { MessageCircle } from "lucide-react";
 import { SongCommentsPanel } from "./song-comments-panel";
 import { OvateButton } from "./ovate-button";
+import { TrackFavoriteButton } from "./track-favorite-button";
 
 type TrackRowProps = {
     trackId: string;
@@ -24,6 +25,9 @@ type TrackRowProps = {
     circle: Circle;
     user: UserPrivate | null;
     canManage: boolean;
+    // Server-decided (Music.tsx): the viewer may favourite this artist's songs, and whether this one is.
+    canFavorite?: boolean;
+    isFavorite?: boolean;
 };
 
 export const TrackRow: React.FC<TrackRowProps> = ({
@@ -36,6 +40,8 @@ export const TrackRow: React.FC<TrackRowProps> = ({
     circle,
     user,
     canManage,
+    canFavorite,
+    isFavorite,
 }) => {
     const [showComments, setShowComments] = useState(false);
     const [commentCount, setCommentCount] = useState(initialCommentCount);
@@ -55,6 +61,9 @@ export const TrackRow: React.FC<TrackRowProps> = ({
                     <span className="text-xs">{commentCount}</span>
                 </Button>
                 <OvateButton trackId={trackId} circle={circle} user={user} />
+                {canFavorite && (
+                    <TrackFavoriteButton trackId={trackId} title={title} initialIsFavorite={!!isFavorite} showLabel />
+                )}
                 {typeof ovationCount === "number" && (
                     <span className="text-xs text-gray-400" title="Total ovations — visible only to you">
                         {ovationCount} {ovationCount === 1 ? "ovation" : "ovations"}
