@@ -16,7 +16,11 @@ const ToastViewport = React.forwardRef<
     <ToastPrimitives.Viewport
         ref={ref}
         className={cn(
-            "fixed top-0 z-[100] flex max-h-screen w-full flex-col-reverse p-4 sm:bottom-0 sm:right-0 sm:top-auto sm:flex-col md:max-w-[420px]",
+            // Above everything (2026-12-11): the header avatar (z-10000), dialogs (z-9999/10000), menus,
+            // the bottom nav and hover cards (z-20000). It was z-100, so on a phone the close button sat
+            // behind the avatar and error messages sat behind open dialogs (backlog item 45).
+            // On a phone it starts below the status bar of a home-screen install.
+            "fixed top-0 z-[30000] flex max-h-screen w-full flex-col-reverse p-4 pt-[calc(env(safe-area-inset-top,0px)+1rem)] sm:bottom-0 sm:right-0 sm:top-auto sm:flex-col sm:pt-4 md:max-w-[420px]",
             className,
         )}
         {...props}
@@ -25,7 +29,7 @@ const ToastViewport = React.forwardRef<
 ToastViewport.displayName = ToastPrimitives.Viewport.displayName;
 
 const toastVariants = cva(
-    "group pointer-events-auto relative flex w-full items-center justify-between space-x-4 overflow-hidden rounded-md border p-6 pr-10 shadow-lg transition-all data-[swipe=cancel]:translate-x-0 data-[swipe=end]:translate-x-[var(--radix-toast-swipe-end-x)] data-[swipe=move]:translate-x-[var(--radix-toast-swipe-move-x)] data-[swipe=move]:transition-none data-[state=open]:animate-in data-[state=closed]:animate-out data-[swipe=end]:animate-out data-[state=closed]:fade-out-80 data-[state=closed]:slide-out-to-right-full data-[state=open]:slide-in-from-top-full data-[state=open]:sm:slide-in-from-bottom-full",
+    "group pointer-events-auto relative flex w-full items-center justify-between space-x-4 overflow-hidden rounded-md border p-6 pr-12 shadow-lg transition-all data-[swipe=cancel]:translate-x-0 data-[swipe=end]:translate-x-[var(--radix-toast-swipe-end-x)] data-[swipe=move]:translate-x-[var(--radix-toast-swipe-move-x)] data-[swipe=move]:transition-none data-[state=open]:animate-in data-[state=closed]:animate-out data-[swipe=end]:animate-out data-[state=closed]:fade-out-80 data-[state=closed]:slide-out-to-right-full data-[state=open]:slide-in-from-top-full data-[state=open]:sm:slide-in-from-bottom-full",
     {
         variants: {
             variant: {
@@ -73,7 +77,8 @@ const ToastClose = React.forwardRef<
         ref={ref}
         className={cn(
             // Always visible (2026-11-22): it used to appear only on hover, so phones had no ×.
-            "absolute right-1.5 top-1.5 rounded-md p-1.5 text-foreground/70 transition-colors hover:bg-black/5 hover:text-foreground focus:outline-none focus:ring-2 group-[.destructive]:text-red-900 group-[.destructive]:hover:text-red-950 group-[.destructive]:focus:ring-red-700",
+            // A 44px target, fully tappable on a phone (2026-12-11).
+            "absolute right-0.5 top-0.5 flex h-11 w-11 items-center justify-center rounded-md text-foreground/70 transition-colors hover:bg-black/5 hover:text-foreground focus:outline-none focus:ring-2 group-[.destructive]:text-red-900 group-[.destructive]:hover:text-red-950 group-[.destructive]:focus:ring-red-700",
             className,
         )}
         toast-close=""
