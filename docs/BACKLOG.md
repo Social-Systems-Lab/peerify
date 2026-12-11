@@ -1,10 +1,31 @@
 # Peerify backlog
 
-_Last updated: 8 December 2026_
+_Last updated: 9 December 2026_
 
-Each item can become one GitHub issue: the heading is the issue title, and the rest is the issue body. Sizes are rough guesses (S = under a day, M = 1–3 days, L = more than 3 days). Priorities are suggestions: **P1** means before or around the 6 Dec home show, **P2** means soon after, **P3** means later.
+Each item can become one GitHub issue: the heading is the issue title, and the rest is the issue body. Sizes are rough guesses (S = under a day, M = 1–3 days, L = more than 3 days). Priorities are suggestions: **P1** means now (the December–January artist onboarding push), **P2** means soon after, **P3** means later.
 
 > **Security:** never file security weaknesses here. Report them privately to Tim (or as a private GitHub security advisory). Security work is tracked separately and always takes precedence over this backlog.
+
+> **Routine:** Every release round updates this file (shipped items, newly agreed items) and SESSION_LOG.md before the release is approved.
+
+---
+
+## Holiday plan (December 2026 – early January 2027)
+
+- Tim spends about half his time onboarding artists, so the build pace is lower.
+- One staging round and one prod release a week.
+- No prod deploys from about 22 December to 2 January.
+- **Week 1:** mobile check of signup and profile setup (item 46). Thumbnails (item 49) only if pages are slow.
+- **Week 2:** more songs, albums and featured songs (item 72).
+- **Week 3:** Playlist module together with Now listening (items 73 and 74).
+- **Waiting until 2027:** hosts reply as the venue and identity-safe messaging (items 23 and 24), the venue option at signup (item 28), and the Peerify Billboard (item 75).
+
+## Recently shipped
+
+- **Reviews** (item 21), first version: in production 9 December 2026.
+- **"Offers and needs" removed from Settings** (item 29).
+- **Artist profiles:** Facebook and Instagram links, and an email contact for logged-out visitors.
+- **Superadmin:** a Create account form and password features (5 December 2026).
 
 ---
 
@@ -137,6 +158,8 @@ Each item can become one GitHub issue: the heading is the issue title, and the r
 
 ### 21. Reviews (event reviews, member reviews, host feedback)
 - **Area:** Events, Trust · **Type:** Feature · **Priority:** P2 · **Size:** L
+- **Status:** First version shipped to production 9 Dec 2026; small UI edits may follow as separate issues.
+- **Still to come:** flagging (also needed for Now listening "why" texts, item 74), and limiting member reviews to paying members once payments exist (item 47).
 - **Attendance:** organisers tick who attended on the guest list. Confirmed guests count as attended unless unticked; ticking a "going" guest confirms them (no capacity cap once the event has started).
 - **Event reviews:** written by attended guests and by crew with a shift on the event (label "Crew"). One form: written text per artist on the bill (no ratings anywhere), visibility Private / Public anonymous (shown as "Verified guest") / Public with name. Badge "Verified attendee". Private venues are never named ("Home show · Cape Town · Dec 2026"). The window opens at the event's end and closes after 30 days; reviews are editable until then. No reviews of artists you admin or moderate. Crew may review the artist they crew for; those reviews are labelled "Crew".
 - **Host feedback:** optional step after the review: 1–5 stars, fixed "what stood out" tags (Welcoming host, Great atmosphere, Good sound, Comfortable space, Easy to find, Matched the description), a private note and a private comment on the evening. Own collection; only the event's guest-list managers can read it (not platform admins).
@@ -170,17 +193,17 @@ Each item can become one GitHub issue: the heading is the issue title, and the r
 ## Messaging and venues
 
 ### 23. Hosts reply as the venue
-- **Area:** Messaging, Venues · **Type:** Feature · **Priority:** P2 · **Size:** M–L
+- **Area:** Messaging, Venues · **Type:** Feature · **Priority:** P2 (January 2027) · **Size:** M–L
 - **Problem:** A guest pressing "Message the organisers" reaches the one person who confirmed them, not the venue.
 - **Proposal:** Build on the existing booking enquiry: a group conversation between the guest and all the venue's admins, linked to the venue. Showing the venue itself as the sender is a separate, larger step.
 - **Done when:** A guest's message reaches all the venue's admins, and any of them can answer.
 
 ### 24. Message a host without revealing who they are
-- **Area:** Messaging, Privacy · **Type:** Feature · **Priority:** P2 · **Size:** M
+- **Area:** Messaging, Privacy · **Type:** Feature · **Priority:** P2 (January 2027) · **Size:** M
 - **Problem:** Home hosts and people making offers may not want their personal profile revealed to everyone who sends an enquiry.
 - **Proposal:** Conversations go through the venue, home profile or offer, without revealing the host's personal account until they choose to.
 - **Done when:** A guest can message a home venue or an offer, and the host's personal identity stays hidden unless the host shares it.
-- **Note:** Design together with item 23. This is also the foundation for Secret Soirées (item 55).
+- **Note:** Design together with item 23, with a privacy review. Until then, a neutral venue profile is the workaround. This is also the foundation for Secret Soirées (item 55).
 
 ### 25. Contact form on booking details
 - **Area:** Venues, Bookings · **Type:** Feature · **Priority:** P3 · **Size:** S–M
@@ -199,9 +222,10 @@ Each item can become one GitHub issue: the heading is the issue title, and the r
 - **Done when:** A private-home profile can host regular events with followers, like a venue.
 
 ### 28. Venue option at signup
-- **Area:** Accounts, Onboarding · **Type:** Feature · **Priority:** P2 · **Size:** S–M
+- **Area:** Accounts, Onboarding · **Type:** Feature · **Priority:** P3 · **Size:** S–M
 - **Problem:** Signup offers only Artist and Fan.
 - **Done when:** A new user can choose Venue (and possibly Host) at signup and lands in venue setup.
+- **When:** Wait until about 200 artists or a venue organisation partner.
 
 ### 29. Venue settings cleanup
 - **Area:** Venues · **Type:** UX · **Priority:** P2 · **Size:** M
@@ -212,7 +236,7 @@ Each item can become one GitHub issue: the heading is the issue title, and the r
   - Show website and Instagram as social-link icons.
   - Make clear where the contact email is used.
   - Overhaul the venue About page.
-  - Retire the legacy "Opportunities"/"Needs" fields in Presence settings (platform-wide decision).
+  - ✓ Done (Dec 2026): retire the legacy "Opportunities"/"Needs" fields in Presence settings (platform-wide decision).
 - **Done when:** Agreed with Tim in a short design review, then applied.
 
 ---
@@ -326,8 +350,8 @@ Each item can become one GitHub issue: the heading is the issue title, and the r
   - Error messages must appear on top of any open dialog, not behind its dimmed background.
 
 ### 46. Mobile UI review
-- **Area:** UI · **Type:** Review · **Priority:** P2 · **Size:** M
-- **Done when:** Main flows (signup, profile setup, map, events, crew) are checked on a phone, and issues filed.
+- **Area:** UI · **Type:** Review · **Priority:** P1 · **Size:** M
+- **Done when:** Main flows are checked on a phone, and issues filed: signup and profile setup first, then song upload, map, events and crew.
 
 ### 67. Simpler sorting on the followers list
 - **Area:** Circles, Followers · **Type:** UX · **Priority:** P3 · **Size:** S
@@ -351,6 +375,52 @@ Each item can become one GitHub issue: the heading is the issue title, and the r
 
 ---
 
+## Music and listening
+
+### 72. More songs, albums and featured songs
+- **Area:** Music, Profiles · **Type:** Feature · **Priority:** P1 · **Size:** M
+- **Problem:** Artists can upload only 3 songs.
+- **Proposal:**
+  - Raise the limit (for example to 20).
+  - An optional album name per song, as a text field. Songs are grouped by album.
+  - The artist ticks up to three Featured songs and one Main song. The rest show under "More songs".
+  - Existing artists keep their current songs as Featured, with the first as Main.
+- **Done when:** An artist can upload more than 3 songs, group them by album, and choose the Featured and Main songs, and existing profiles look the same as before.
+
+### 73. Playlist module on the fan's page
+- **Area:** Music, Profiles · **Type:** Feature · **Priority:** P1 · **Size:** S–M
+- **Proposal:**
+  - The module switches on when a fan favourites their first song.
+  - It lists the fan's favourited songs, each with its own play button. No play-all and no autoplay.
+  - Uses the existing Favorites and the signed player.
+  - The name "Playlist" is kept on purpose, for the later paid-member playlists (item 62).
+- **Done when:** A fan who favourites a song gets a Playlist module on their page, and each song in it plays on its own.
+
+### 74. Now listening: a current favourite song
+- **Area:** Music, Profiles · **Type:** Feature · **Priority:** P1 (built with the Playlist module, item 73) · **Size:** S–M
+- **Proposal:**
+  - Each user has one current favourite song, with an optional "why" (about 140 characters). Peerify songs only.
+  - A pick lasts two weeks unless picked again. A reminder near the end, which the user can switch off.
+  - One tap to pick, from the player or the Playlist module.
+  - Shown fairly high up on the person's About page.
+  - Visible only to the person's connections and to members of crews they belong to. Not to strangers, and not to logged-out visitors.
+  - Artists see a private count of current picks per song.
+  - "Why" texts can be reported, reusing the review flagging (item 21).
+- **To decide before the build:** whether artists see the "why" texts.
+- **Done when:** A user can pick a current song with an optional "why", the pick shows on their About page only to the right viewers and expires after two weeks, and the artist sees the pick count.
+
+### 75. Peerify Billboard
+- **Area:** Music, Discovery · **Type:** Feature · **Priority:** P3 (2027) · **Size:** M
+- **Proposal:**
+  - A page of what people are listening to now, built from Now listening picks (item 74): the most-picked songs of the past two weeks, and recent picks with their "why".
+  - It stands in for a sales chart until there are proper sales.
+  - Picks are shown without the picker's name unless they choose otherwise.
+  - Later idea: picks on the map, without the person who picked them.
+- **When:** Wait until there are roughly 50+ active picks.
+- **Done when:** The Billboard page shows the most-picked songs and recent picks, and no picker is named without their consent.
+
+---
+
 ## Payments and memberships
 
 ### 47. Payments integration (PayPal first)
@@ -358,10 +428,10 @@ Each item can become one GitHub issue: the heading is the issue title, and the r
 - **Model:** Fans pay artists or organisers directly. Peerify records each payment to unlock downloads and tickets, then invoices its 10% commission afterwards (music, tickets, fan clubs; tips are commission-free). Trial prices in EUR.
 - **Includes:**
   - **Artist membership:** €2.50/month, €6/quarter or €20/year, counted in full as commission credit. Unused credit lapses 12 months after membership ends. Perks: priority visibility in search and a tip jar. Crew stays free for all artists for now; later it becomes a paid perk for new artists only, and existing artists keep it.
-  - **Fan membership:** €5/month with priority tickets and no ads. Routing part of it to artists as tips, with Peerify handling payouts, is to be explored later.
+  - **Fan membership:** €5/month with priority tickets, no ads and full playlists (item 62). Routing part of it to artists as tips, with Peerify handling payouts, is to be explored later.
   - **Fan clubs:** monthly or yearly, price set by the artist (suggested €5).
   - **Tip jar:** for paying artist members.
-  - **On-platform ticketing:** including refund and relisting rules for home shows.
+  - **On-platform ticketing:** including refund and relisting rules for home shows. The 6 Dec show showed that simple ticket purchase before the event matters, because no-shows hurt artists' income.
   - **Commission ledger and invoicing.**
 - **Status:** A developer brief is to be written before any build.
 
@@ -376,7 +446,7 @@ Each item can become one GitHub issue: the heading is the issue title, and the r
 ## Platform
 
 ### 49. Thumbnail sizes and image formats
-- **Area:** Performance · **Type:** Improvement · **Priority:** P2 · **Size:** M
+- **Area:** Performance · **Type:** Improvement · **Priority:** P2 (P1 if the mobile check shows slow pages) · **Size:** M
 - **Problem:** Full-size images are loaded where thumbnails would do (heroes, avatars, event images, offer photos), which makes pages slow, especially on mobile.
 - **Proposal:** Generate a few standard sizes on upload, in WebP or AVIF with a fallback, and use them across cards, lists, avatars and the map. Keep stripping image metadata on every derived image.
 - **Done when:** Lists and cards load thumbnails, not originals, and page weight drops noticeably.
@@ -470,11 +540,14 @@ Each item can become one GitHub issue: the heading is the issue title, and the r
 - **Open questions:** Is there a legal basis for storing an artist's details before they agree? Real pictures or default avatars? Preview link expiry, and who can create links?
 - **Size:** L (about 6–9 days).
 
-### 62. Fan library and listening feedback
-- **Principle:** No playlists: each song is started on its own, to keep listening intentional.
-- **Phases:** a single Favorites list first, then user categories; drag-and-drop only if there's demand.
-- Explore how listening data could give artists useful, privacy-respecting feedback, as an early step towards the Peerify Player.
-- **Size:** M for the Favorites list; the rest needs design.
+### 62. Playlists, owned music and listening feedback
+- **Goal:** Fans buy songs to download and listen to locally, with a limited number of streamed songs mixed in. Artists are paid far better than on streaming platforms.
+- **Phases:**
+  - **Now:** the Playlist module on the fan's page (item 73) and Now listening (item 74).
+  - **With paid fan membership (item 47):** members build playlists and play them through with one command. These plays partly decide how members' monthly dividends and tips are shared between artists.
+  - **Later:** user categories; drag-and-drop only if needed.
+- Explore how listening data, including Now listening picks (item 74), could give artists useful, privacy-respecting feedback, as an early step towards the Peerify Player.
+- **Size:** the first phase is items 73 and 74; the rest needs design.
 
 ### 63. Social features (later)
 - A follower map with generic icons.
