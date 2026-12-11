@@ -7,7 +7,7 @@
 // (useExclusiveAudio). The stream URL is asked for when Play is tapped, after the server checked the
 // song is still in this person's favourites and still playable. Nothing starts another song.
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Loader2, Pause, Play } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -30,6 +30,13 @@ export const formatTime = (seconds?: number): string | null => {
     return `${mins}:${secs.toString().padStart(2, "0")}`;
 };
 
+// play() was cut short by a pause or a new source (e.g. another song was tapped): not an error.
+export const isInterrupted = (error: unknown): boolean => error instanceof Error && error.name === "AbortError";
+
+// The browser couldn't load the audio at all (missing file, refused or expired link).
+export const isUnplayableSource = (error: unknown, el?: HTMLAudioElement | null): boolean =>
+    (error instanceof Error && error.name === "NotSupportedError") || !!el?.error;
+
 export const PlaylistRow: React.FC<PlaylistRowProps> = ({ item, onRemoved, onRestored }) => {
     const audioRef = useExclusiveAudio();
     const { toast } = useToast();
@@ -39,6 +46,8 @@ export const PlaylistRow: React.FC<PlaylistRowProps> = ({ item, onRemoved, onRes
     const [isUnavailable, setIsUnavailable] = useState(false);
     const [currentTime, setCurrentTime] = useState(0);
     const [duration, setDuration] = useState<number | undefined>(item.durationSec);
+    // Set when the current link failed (expired or refused): the next tap asks the server again.
+    const linkFailedRef = useRef(false);
 
     useEffect(() => {
         const el = audioRef.current;
@@ -58,9 +67,9 @@ export const PlaylistRow: React.FC<PlaylistRowProps> = ({ item, onRemoved, onRes
         const onMeta = () => {
             if (Number.isFinite(el.duration) && el.duration > 0) setDuration(el.duration);
         };
-        // An expired or refused stream: forget it, so the next tap asks the server again.
+        // An expired or refused stream: the next tap asks the server again (from the same place).
         const onError = () => {
-            el.removeAttribute("src");
+            linkFailedRef.current = true;
             setIsPlaying(false);
             setIsLoading(false);
         };
@@ -82,6 +91,21 @@ export const PlaylistRow: React.FC<PlaylistRowProps> = ({ item, onRemoved, onRes
         };
     }, [audioRef]);
 
+    // Ask the server for a fresh, checked stream URL and start it. `resumeAt` keeps the place when a
+    // paused song's old link has expired.
+    const startFresh = async (el: HTMLAudioElement, resumeAt?: number) => {
+        const result = await getPlaylistStreamUrlAction(item.trackId);
+        if (!result.success) {
+            setIsUnavailable(true);
+            toast({ title: "Can't play this song", description: result.message, variant: "destructive" });
+            return;
+        }
+        linkFailedRef.current = false;
+        el.src = result.streamUrl;
+        if (resumeAt) el.currentTime = resumeAt;
+        await el.play();
+    };
+
     const onPlayTap = async (e: React.MouseEvent) => {
         e.stopPropagation();
         const el = audioRef.current;
@@ -90,23 +114,40 @@ export const PlaylistRow: React.FC<PlaylistRowProps> = ({ item, onRemoved, onRes
             el.pause();
             return;
         }
-        // Resume a song that is part-way through; otherwise ask for a fresh, checked stream URL.
-        if (isActive && el.getAttribute("src")) {
-            void el.play();
-            return;
-        }
         setIsLoading(true);
         try {
-            const result = await getPlaylistStreamUrlAction(item.trackId);
-            if (!result.success) {
+            // Resume a song that is part-way through. If its link has expired (paused over an hour),
+            // fetch a fresh one and carry on from the same place.
+            if (isActive && el.getAttribute("src")) {
+                const resumeAt = el.currentTime;
+                if (linkFailedRef.current) {
+                    await startFresh(el, resumeAt);
+                    return;
+                }
+                try {
+                    await el.play();
+                    return;
+                } catch (error) {
+                    if (isInterrupted(error)) return;
+                    await startFresh(el, resumeAt);
+                    return;
+                }
+            }
+            await startFresh(el);
+        } catch (error) {
+            // Another song started (or this one was paused) before this one got going: nothing wrong.
+            if (isInterrupted(error)) return;
+            console.error("Playlist play failed", error);
+            if (isUnplayableSource(error, el)) {
+                // The server said yes but the file wouldn't load: don't offer "try again" for it.
                 setIsUnavailable(true);
-                toast({ title: "Can't play this song", description: result.message, variant: "destructive" });
+                toast({
+                    title: "Can't play this song",
+                    description: "This song isn't available right now.",
+                    variant: "destructive",
+                });
                 return;
             }
-            el.src = result.streamUrl;
-            await el.play();
-        } catch (error) {
-            console.error("Playlist play failed", error);
             toast({ title: "Can't play this song", description: "Please try again.", variant: "destructive" });
         } finally {
             setIsLoading(false);

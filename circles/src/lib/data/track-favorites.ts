@@ -14,6 +14,7 @@ import { isAuthorized } from "@/lib/auth/auth";
 import { isModuleEnabled } from "@/lib/auth/client-auth";
 import { isPeerifyArtistIdentity } from "@/lib/peerify/artist-profile";
 import { signAudioToken } from "@/lib/audio/audio-token";
+import { statPrivateObject } from "@/lib/data/storage";
 import { Circles, Members, Reactions, Tracks } from "./db";
 import { isCirclePublished, SAFE_CIRCLE_PROJECTION } from "./circle";
 
@@ -235,7 +236,7 @@ export const getPlaylistForOwner = async (viewerDid: string): Promise<PlaylistIt
 
 /**
  * A fresh signed stream URL for one song of this person's Playlist, checked when Play is tapped: the
- * song must be in their own favourites and still playable for them. Same token and route as the
+ * song must be in their own favourites, still playable for them, and its audio file must exist. Same token and route as the
  * artist pages (/api/peerify/audio, play-only).
  */
 export const getPlaylistStreamUrl = async (viewerDid: string, trackId: string): Promise<string | null> => {
@@ -243,6 +244,15 @@ export const getPlaylistStreamUrl = async (viewerDid: string, trackId: string): 
     if (!(await isTrackFavorite(viewerDid, trackId))) return null;
     const playable = await getPlayableTrack(trackId, viewerDid);
     if (!playable) return null;
-    const token = await signAudioToken({ trackId, previewKey: playable.track.previewKey });
+    // The song's audio file must be there: a missing one (e.g. on a restored staging) would only fail
+    // inside the browser's player, with nothing telling the person why (Tim, 2026-12-11).
+    const previewKey = playable.track.previewKey;
+    if (!previewKey) return null;
+    try {
+        await statPrivateObject(previewKey);
+    } catch {
+        return null;
+    }
+    const token = await signAudioToken({ trackId, previewKey });
     return `/api/peerify/audio?t=${encodeURIComponent(token)}`;
 };

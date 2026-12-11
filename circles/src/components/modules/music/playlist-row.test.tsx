@@ -10,7 +10,7 @@ import { readFileSync } from "fs";
 import { join } from "path";
 import { renderToStaticMarkup } from "react-dom/server";
 
-const { PlaylistRow } = await import("./playlist-row");
+const { PlaylistRow, isInterrupted, isUnplayableSource } = await import("./playlist-row");
 const { Playlist } = await import("./playlist");
 const { TrackRow } = await import("./track-row");
 
@@ -51,10 +51,31 @@ describe("a Playlist row", () => {
         const source = readFileSync(join(process.cwd(), "src/components/modules/music/playlist-row.tsx"), "utf8");
         const onEnded = source.slice(source.indexOf("const onEnded"), source.indexOf("const onTime"));
         expect(onEnded).not.toContain("play(");
-        const tap = source.slice(source.indexOf("const onPlayTap"), source.indexOf("const onSeek"));
+        // The tap path: startFresh (only called from onPlayTap) and onPlayTap itself.
+        const tap = source.slice(source.indexOf("const startFresh"), source.indexOf("const onSeek"));
+        const freshCalls = source.split("startFresh(").length - 1;
+        const tapOnly = source.slice(source.indexOf("const onPlayTap"), source.indexOf("const onSeek"));
+        expect(tapOnly.split("startFresh(").length - 1).toBe(freshCalls);
         const playCalls = source.split(".play()").length - 1;
         expect(tap.split(".play()").length - 1).toBe(playCalls);
         expect(/autoPlay/.test(source)).toBe(false);
+    });
+});
+
+describe("why a song didn't start (Tim's phone, 2026-12-11)", () => {
+    const named = (name: string) => Object.assign(new Error(name), { name });
+
+    test("cut short by another song or a pause: not an error, no toast", () => {
+        expect(isInterrupted(named("AbortError"))).toBe(true);
+        expect(isInterrupted(named("NotSupportedError"))).toBe(false);
+        expect(isInterrupted("AbortError")).toBe(false);
+    });
+
+    test("the audio wouldn't load (e.g. its file is missing): the song is shown as not available", () => {
+        expect(isUnplayableSource(named("NotSupportedError"))).toBe(true);
+        expect(isUnplayableSource(named("NotAllowedError"))).toBe(false);
+        expect(isUnplayableSource(named("TypeError"), { error: { code: 4 } } as any)).toBe(true);
+        expect(isUnplayableSource(named("TypeError"), { error: null } as any)).toBe(false);
     });
 });
 

@@ -21,6 +21,16 @@ let sessionDid: string | undefined;
 const realAuth = await import("@/lib/auth/auth");
 mock.module("@/lib/auth/auth", () => ({ ...realAuth, getAuthenticatedUserDid: async () => sessionDid }));
 mock.module("next/cache", () => ({ revalidatePath: () => undefined, revalidateTag: () => undefined }));
+// Audio files in the private bucket: every key exists unless listed here.
+const missingAudioKeys = new Set<string>();
+const realStorage = await import("@/lib/data/storage");
+mock.module("@/lib/data/storage", () => ({
+    ...realStorage,
+    statPrivateObject: async (key: string) => {
+        if (missingAudioKeys.has(key)) throw new Error("NotFound");
+        return { size: 1024, contentType: "audio/mpeg" };
+    },
+}));
 const realNavigation = await import("next/navigation");
 mock.module("next/navigation", () => ({
     ...realNavigation,
@@ -334,6 +344,19 @@ describe("playing from the Playlist uses the session only", () => {
     test("wrong value types (a direct call): refused", async () => {
         sessionDid = OWNER;
         expect((await getPlaylistStreamUrlAction({ $ne: null } as any)).success).toBe(false);
+    });
+
+    test("the song's audio file is missing from the bucket: no stream URL, a clear message", async () => {
+        sessionDid = OWNER;
+        const key = `audio/${ARTIST_ID}/${SONG}/preview.mp3`;
+        missingAudioKeys.add(key);
+        try {
+            const result = await getPlaylistStreamUrlAction(SONG);
+            expect(result).toEqual({ success: false, message: "This song isn't available right now." });
+        } finally {
+            missingAudioKeys.delete(key);
+        }
+        expect((await getPlaylistStreamUrlAction(SONG)).success).toBe(true);
     });
 });
 
