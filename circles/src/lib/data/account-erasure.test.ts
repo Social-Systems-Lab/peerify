@@ -218,6 +218,11 @@ function seed() {
         { _id: oid(), contentType: "comment", contentId: s(id("bComment")), userDid: A, reactionType: "like" },
         { _id: oid(), contentType: "comment", contentId: s(id("aComment")), userDid: B, reactionType: "like" },
         { _id: oid(), contentType: "track", contentId: s(id("coTrack")), userDid: A, reactionType: "ovation", count: 5 },
+        // Song favourites (the Playlist, 2026-12-11): Alice's own go; Carol's on Alice's deleted song go;
+        // Carol's on the kept co-run song stays.
+        { _id: id("aFavorite"), contentType: "track", contentId: s(id("coTrack")), userDid: A, reactionType: "favorite", count: 1 },
+        { _id: id("cFavoriteArt"), contentType: "track", contentId: s(id("artTrack")), userDid: C, reactionType: "favorite", count: 1 },
+        { _id: id("cFavoriteCo"), contentType: "track", contentId: s(id("coTrack")), userDid: C, reactionType: "favorite", count: 1 },
         { _id: oid(), contentType: "proposal", contentId: s(id("bProposal")), userDid: A, reactionType: "like" },
         { _id: id("cReaction"), contentType: "proposal", contentId: s(id("bProposal")), userDid: C, reactionType: "like" },
     );
@@ -488,6 +493,10 @@ describe("eraseAccount", () => {
         expect(coTrack.createdBy).toBe(DELETED_USER_DID);
         expect(coTrack.commentCount).toBe(1);
         expect(find("tracks", id("artTrack"))).toBeUndefined();
+        // Song favourites: Alice's own and every favourite on her deleted song are gone.
+        expect(find("reactions", id("aFavorite"))).toBeUndefined();
+        expect(find("reactions", id("cFavoriteArt"))).toBeUndefined();
+        expect(find("reactions", id("cFavoriteCo"))).not.toBeUndefined();
         expect(find("circles", CO_ID)!.featuredTrackId).toBe(s(id("coTrack")));
 
         // Chat: the DM with other messages stays without her; her reaction and grant go.
