@@ -2,7 +2,6 @@
 
 import React, { useEffect, useState } from "react";
 import { getTracksForCirclePreviewAction, TrackPreview } from "@/components/modules/circles/map-explorer-actions";
-import { useIsMobile } from "@/components/utils/use-is-mobile";
 import { TrackPreviewRow } from "./track-preview-row";
 import { Circle, UserPrivate } from "@/models/models";
 
@@ -13,7 +12,6 @@ type TrackPreviewListProps = {
 
 export const TrackPreviewList: React.FC<TrackPreviewListProps> = ({ circle, user }) => {
     const [tracks, setTracks] = useState<TrackPreview[] | null>(null);
-    const isMobile = useIsMobile();
     const circleId = circle._id!.toString();
 
     useEffect(() => {
@@ -43,7 +41,6 @@ export const TrackPreviewList: React.FC<TrackPreviewListProps> = ({ circle, user
                         commentCount={track.commentCount}
                         canFavorite={track.canFavorite}
                         isFavorite={track.isFavorite}
-                        alwaysShowControl={!!isMobile}
                         circle={circle}
                         user={user}
                     />

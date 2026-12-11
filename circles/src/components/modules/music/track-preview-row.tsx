@@ -17,7 +17,6 @@ type TrackPreviewRowProps = {
     durationSec?: number;
     streamUrl: string;
     commentCount: number;
-    alwaysShowControl: boolean;
     circle: Circle;
     user: UserPrivate | null;
     // Server-decided (getTracksForCirclePreviewAction): the viewer may favourite, and whether this one is.
@@ -38,7 +37,6 @@ export const TrackPreviewRow: React.FC<TrackPreviewRowProps> = ({
     durationSec,
     streamUrl,
     commentCount,
-    alwaysShowControl,
     circle,
     user,
     canFavorite,
@@ -46,6 +44,8 @@ export const TrackPreviewRow: React.FC<TrackPreviewRowProps> = ({
 }) => {
     const audioRef = useExclusiveAudio();
     const [isPlaying, setIsPlaying] = useState(false);
+    // The audio wouldn't load (missing file, refused or expired link): the only time the button is grey.
+    const [isUnavailable, setIsUnavailable] = useState(false);
     const [showComments, setShowComments] = useState(false);
     const [liveCommentCount, setLiveCommentCount] = useState(commentCount);
     const duration = formatDuration(durationSec);
@@ -55,22 +55,29 @@ export const TrackPreviewRow: React.FC<TrackPreviewRowProps> = ({
         if (!el) return;
         const onPlay = () => setIsPlaying(true);
         const onPauseOrEnd = () => setIsPlaying(false);
+        const onError = () => {
+            setIsPlaying(false);
+            setIsUnavailable(true);
+        };
         el.addEventListener("play", onPlay);
         el.addEventListener("pause", onPauseOrEnd);
         el.addEventListener("ended", onPauseOrEnd);
+        el.addEventListener("error", onError);
         return () => {
             el.removeEventListener("play", onPlay);
             el.removeEventListener("pause", onPauseOrEnd);
             el.removeEventListener("ended", onPauseOrEnd);
+            el.removeEventListener("error", onError);
         };
     }, [audioRef]);
 
     const togglePlay = (e: React.MouseEvent) => {
         e.stopPropagation();
         const el = audioRef.current;
-        if (!el) return;
+        if (!el || isUnavailable) return;
         if (el.paused) {
-            el.play();
+            // Cut short by another song (AbortError) is fine; a load failure fires "error" above.
+            el.play().catch(() => undefined);
         } else {
             el.pause();
         }
@@ -81,14 +88,17 @@ export const TrackPreviewRow: React.FC<TrackPreviewRowProps> = ({
             <button
                 type="button"
                 onClick={togglePlay}
-                aria-label={isPlaying ? `Pause ${title}` : `Play ${title}`}
+                disabled={isUnavailable}
+                aria-label={isUnavailable ? `${title} isn't available` : isPlaying ? `Pause ${title}` : `Play ${title}`}
+                // Pale orange with an orange icon; solid orange on hover and while playing. Grey only
+                // when the song can't be played (Tim, 2026-12-11: grey read as "not available").
                 className={cn(
-                    "flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full text-white transition-colors",
-                    alwaysShowControl
-                        ? "bg-orange-500 hover:bg-orange-600"
+                    "flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full transition-colors",
+                    isUnavailable
+                        ? "cursor-not-allowed bg-gray-300 text-gray-500"
                         : isPlaying
-                          ? "bg-[#FE801B]"
-                          : "bg-gray-400 group-hover:bg-[#FE801B] group-focus-within:bg-[#FE801B]",
+                          ? "bg-[#FE801B] text-white"
+                          : "bg-orange-100 text-orange-700 hover:bg-[#FE801B] hover:text-white group-hover:bg-[#FE801B] group-hover:text-white",
                 )}
             >
                 {isPlaying ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4 pl-0.5" />}
