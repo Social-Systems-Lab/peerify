@@ -32,6 +32,7 @@ export function CreateChatModal({ isOpen, onClose }: CreateChatModalProps) {
     const [searchTerm, setSearchTerm] = useState("");
     const [allUsers, setAllUsers] = useState<Circle[]>([]);
     const [isLoadingUsers, setIsLoadingUsers] = useState(false);
+    const [hasLoadedUsers, setHasLoadedUsers] = useState(false);
     const [selectedMembers, setSelectedMembers] = useState<Circle[]>([]);
     const [groupName, setGroupName] = useState("");
     const [groupAvatar, setGroupAvatar] = useState<File | null>(null);
@@ -51,6 +52,9 @@ export function CreateChatModal({ isOpen, onClose }: CreateChatModalProps) {
             setGroupName("");
             setGroupAvatar(null);
             setGroupAvatarPreview(null);
+            // With no connections the list is fetched again on the next open: don't show the
+            // "no connections" note from last time before that fetch has answered.
+            if (allUsers.length === 0) setHasLoadedUsers(false);
         }
     }, [isOpen, allUsers.length]);
 
@@ -63,8 +67,13 @@ export function CreateChatModal({ isOpen, onClose }: CreateChatModalProps) {
             console.error("Error fetching users:", err);
         } finally {
             setIsLoadingUsers(false);
+            setHasLoadedUsers(true);
         }
     };
+
+    // New DMs (and groups) need an accepted connection, and the picker only lists connections. With
+    // none, explain that instead of showing an empty picker (Tim, 2026-12-12).
+    const hasNoConnections = hasLoadedUsers && !isLoadingUsers && allUsers.length === 0;
 
     const filteredUsers = useMemo(() => {
         const term = searchTerm.trim().toLowerCase();
@@ -192,7 +201,16 @@ export function CreateChatModal({ isOpen, onClose }: CreateChatModalProps) {
                     </div>
                 </DialogHeader>
 
-                {step === "group-details" ? (
+                {hasNoConnections ? (
+                    <div data-no-connections className="flex flex-col items-center gap-4 p-6 text-center">
+                        <p className="text-sm text-muted-foreground">
+                            You can message people you&apos;re connected with. Connect from someone&apos;s profile.
+                        </p>
+                        <Button variant="outline" onClick={onClose}>
+                            OK
+                        </Button>
+                    </div>
+                ) : step === "group-details" ? (
                     <div className="p-6 flex flex-col gap-6">
                         <div className="flex justify-center">
                             <div className="relative">
@@ -289,15 +307,13 @@ export function CreateChatModal({ isOpen, onClose }: CreateChatModalProps) {
                                 )}
 
                                 <div className="space-y-1 mt-2">
-                                    {isLoadingUsers ? (
+                                    {isLoadingUsers || !hasLoadedUsers ? (
                                         <div className="flex justify-center p-4">
                                             <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
                                         </div>
                                     ) : filteredUsers.length === 0 ? (
                                         <div className="p-4 text-center text-sm text-muted-foreground">
-                                            {allUsers.length === 0
-                                                ? "No connections yet. Use Connect on someone's profile, and you can message them once they accept."
-                                                : "No connections match your search."}
+                                            No connections match your search.
                                         </div>
                                     ) : (
                                         filteredUsers.map((u) => {

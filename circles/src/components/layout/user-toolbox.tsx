@@ -48,6 +48,7 @@ import { getGoalsAction } from "@/app/circles/[handle]/goals/actions";
 import { getTasksAction } from "@/app/circles/[handle]/tasks/actions";
 import { getIssuesAction } from "@/app/circles/[handle]/issues/actions";
 import { listChatRoomsAction } from "@/components/modules/chat/actions";
+import { NewMessageButton } from "@/components/modules/chat/new-message-button";
 import {
     acceptConnectRequestAction,
     declineConnectRequestAction,
@@ -865,6 +866,9 @@ export const UserToolbox = () => {
                         {/* ... other tabs */}
                     </TabsList>
                     <TabsContent value="chat" className="m-0 flex-grow overflow-auto pt-1">
+                        <div className="px-2 pb-2 pt-1">
+                            <NewMessageButton />
+                        </div>
                         {chatRoomsStatus === "error" && chatRooms.length === 0 ? (
                             <div
                                 data-chat-load-error

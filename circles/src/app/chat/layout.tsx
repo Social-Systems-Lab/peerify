@@ -9,10 +9,8 @@ import { ChatList } from "@/components/modules/chat/chat-list";
 import { usePathname } from "next/navigation";
 import { ChatSearch } from "@/components/modules/chat/chat-search";
 import { LOG_LEVEL_TRACE, logLevel } from "@/lib/data/constants";
-import { CreateChatModal } from "@/components/modules/chat/create-chat-modal";
+import { NewMessageButton } from "@/components/modules/chat/new-message-button";
 import { GroupSettingsModal } from "@/components/modules/chat/group-settings-modal";
-import { SquarePen } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { chatSettingsModalAtom, unreadCountsAtom } from "@/lib/data/atoms";
 import { ChatRoomDisplay } from "@/models/models";
 import { listChatRoomsAction, markConversationReadAction } from "@/components/modules/chat/actions";
@@ -21,7 +19,6 @@ export default function ChatLayout({ children }: PropsWithChildren) {
     const [user] = useAtom(userAtom);
     const isMobile = useIsMobile();
     const pathname = usePathname();
-    const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
     const [chatSearchTerm, setChatSearchTerm] = useState("");
     const [chatSettingsModal, setChatSettingsModal] = useAtom(chatSettingsModalAtom);
     const [, setUnreadCounts] = useAtom(unreadCountsAtom);
@@ -143,12 +140,12 @@ export default function ChatLayout({ children }: PropsWithChildren) {
                         isMobile ? "w-full" : "fixed left-0 top-0 h-screen w-80 border-r border-gray-200 md:left-[72px]"
                     } flex flex-col bg-white p-2`}
                 >
-                    <div className="mb-4 mt-2 flex items-center justify-between pl-2 pt-0">
+                    {/* Title on its own line: on phones the fixed profile avatar sits in the top-right
+                        corner, where the old pencil button was hidden behind it. */}
+                    <div className="mb-3 mt-2 pl-2 pt-0">
                         <h2 className="text-xl font-semibold">Messages</h2>
-                        <Button variant="ghost" size="icon" onClick={() => setIsCreateModalOpen(true)}>
-                            <SquarePen className="h-5 w-5" />
-                        </Button>
                     </div>
+                    <NewMessageButton className="mb-3" />
                     <ChatSearch value={chatSearchTerm} onChange={setChatSearchTerm} />
                     <div className="flex-grow overflow-y-auto">
                         <ChatList
@@ -173,8 +170,6 @@ export default function ChatLayout({ children }: PropsWithChildren) {
 
             {/* main content: either the 'no chat selected' or the chosen chat */}
             <main className={`${!isMobile ? "ml-[372px]" : ""}`}>{children}</main>
-
-            <CreateChatModal isOpen={isCreateModalOpen} onClose={() => setIsCreateModalOpen(false)} />
 
             {/* Group Settings Modal - rendered at layout level */}
             {selectedChat && (
