@@ -9,9 +9,8 @@ import { latestMessagesAtom, unreadCountsAtom, chatSettingsModalAtom } from "@/l
 import { useRouter, useParams } from "next/navigation";
 import { Settings } from "lucide-react";
 import { useIsMobile } from "@/components/utils/use-is-mobile";
-import Image from "next/image";
 import clsx from "clsx";
-import { Button } from "@/components/ui/button";
+import { ChatEmptyState } from "./chat-empty-state";
 import { LOG_LEVEL_TRACE, logLevel } from "@/lib/data/constants";
 
 interface ChatListProps {
@@ -152,21 +151,7 @@ export const ChatList: React.FC<ChatListProps> = ({ chats, isLoading = false, se
                             <LoadingEllipsis />
                         </p>
                     ) : isMobile ? (
-                        <div className="flex flex-col items-center justify-center gap-4 p-4">
-                            <Image
-                                src="/images/illustrations/mailbox.png"
-                                alt="No messages yet"
-                                width={230}
-                                height={230}
-                            />
-                            <h4 className="text-lg font-semibold">No Messages Yet</h4>
-                            <p className="max-w-md text-center text-sm text-gray-500">
-                                You haven&apos;t joined any message groups yet. Try exploring artists, hosts, and music communities to message.
-                            </p>
-                            <Button variant="outline" onClick={() => router.push("/circles?tab=discover")}>
-                                Explore Peerify
-                            </Button>
-                        </div>
+                        <ChatEmptyState />
                     ) : searchTerm?.trim() && totalChatsCount > 0 ? (
                         "No messages found"
                     ) : (

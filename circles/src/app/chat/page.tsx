@@ -1,11 +1,10 @@
 // chat/page.tsx - chat page placeholder when no chat room is selected
 "use client";
 
-import { Button } from "@/components/ui/button";
+import { ChatEmptyState } from "@/components/modules/chat/chat-empty-state";
 import { useIsMobile } from "@/components/utils/use-is-mobile";
 import { userAtom } from "@/lib/data/atoms";
 import { useAtom } from "jotai";
-import Image from "next/image";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { LOG_LEVEL_TRACE, logLevel } from "@/lib/data/constants";
@@ -88,15 +87,8 @@ export default function ChatPage() {
     // If no messages => Show full screen empty-state message
     if (hasLoadedRooms && chatRooms.length <= 0) {
         return (
-            <div className="flex h-screen flex-col items-center justify-center gap-4 p-4">
-                <Image src="/images/illustrations/mailbox.png" alt="No messages yet" width={300} height={300} />
-                <h4 className="text-lg font-semibold">No Messages Yet</h4>
-                <p className="max-w-md text-center text-sm text-gray-500">
-                    You haven&apos;t joined any message groups yet. Try exploring artists, hosts, and music communities to message.
-                </p>
-                <Button variant="outline" onClick={() => router.push("/circles?tab=discover")}>
-                    Explore Peerify
-                </Button>
+            <div className="flex h-screen items-center justify-center">
+                <ChatEmptyState size={280} />
             </div>
         );
     }
