@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { fetchMongoMessagesAction, markConversationReadAction } from "./actions";
 import { ChatMessage } from "@/models/models";
+import { mergeIncomingMessages } from "./optimistic-messages";
 
 type UseMongoChatOptions = {
     roomId?: string;
@@ -45,14 +46,10 @@ export const useMongoChat = ({ roomId, enabled, setRoomMessages }: UseMongoChatO
                             lastMarkedIdRef.current = latestId;
                         }
                     }
-                    setRoomMessages((prev) => {
-                        const existingIds = new Set((prev[roomId] || []).map((msg) => msg.id));
-                        const newMessages = result.messages!.filter((msg) => !existingIds.has(msg.id));
-                        return {
-                            ...prev,
-                            [roomId]: [...(prev[roomId] || []), ...newMessages],
-                        };
-                    });
+                    setRoomMessages((prev) => ({
+                        ...prev,
+                        [roomId]: mergeIncomingMessages(prev[roomId] || [], result.messages!),
+                    }));
                 }
             } catch (error) {
                 console.error("Failed to load recent messages:", error);
@@ -75,15 +72,12 @@ export const useMongoChat = ({ roomId, enabled, setRoomMessages }: UseMongoChatO
                         await markConversationReadAction(roomId, latestId);
                         lastMarkedIdRef.current = latestId;
                     }
-                    setRoomMessages((prev) => {
-                        const current = prev[roomId] || [];
-                        const existingIds = new Set(current.map((msg) => msg.id));
-                        const merged = [...current, ...result.messages!.filter((msg) => !existingIds.has(msg.id))];
-                        return {
-                            ...prev,
-                            [roomId]: merged,
-                        };
-                    });
+                    // A real message of mine replaces my "sending" or "failed" copy of it, so a send
+                    // that was saved but came back as an error doesn't show twice.
+                    setRoomMessages((prev) => ({
+                        ...prev,
+                        [roomId]: mergeIncomingMessages(prev[roomId] || [], result.messages!),
+                    }));
                 }
             } catch (error) {
                 console.error("Failed to poll mongo messages:", error);

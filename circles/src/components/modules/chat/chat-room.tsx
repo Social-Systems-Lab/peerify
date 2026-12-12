@@ -29,6 +29,7 @@ import {
     toggleMongoReactionAction,
 } from "./actions";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { createSendLock, isDictationEcho, retrySend, sendChatText } from "./optimistic-messages";
 import {
     IoArrowBack,
     IoArrowDown,
@@ -839,6 +840,26 @@ const ChatMessages: React.FC<ChatMessagesProps> = ({
                                             </div>
                                         )}
                                     </div>
+                                    {isOwnMessage && message.status === "failed" && conversationId && user && (
+                                        <button
+                                            type="button"
+                                            data-retry-send
+                                            className="mt-1 self-end px-1 py-1 text-xs text-red-600 underline-offset-2 hover:underline"
+                                            title={message.errorMessage}
+                                            onClick={(e) => {
+                                                e.stopPropagation();
+                                                void retrySend(message, {
+                                                    roomId: conversationId,
+                                                    author: user,
+                                                    createdBy: user.did || user.handle || user.name || "You",
+                                                    setRoomMessages,
+                                                    send: sendMessageAction,
+                                                });
+                                            }}
+                                        >
+                                            Not sent · Tap to retry
+                                        </button>
+                                    )}
                                     {message.reactions && Object.keys(message.reactions).length > 0 && (
                                         <div
                                             className={`relative z-10 -mt-3 flex flex-wrap gap-1 px-1 ${isOwnMessage ? "justify-end" : "justify-start"}`}
@@ -995,6 +1016,9 @@ const ChatInput = ({
     const [newMessage, setNewMessage] = useState("");
     const [replyToMessage, setReplyToMessage] = useAtom(replyToMessageAtom);
     const [, setRoomMessages] = useAtom(roomMessagesAtom);
+    const sendLockRef = useRef(createSendLock());
+    const lastSentRef = useRef<{ text: string; at: number } | null>(null);
+    const composerInputRef = useRef<HTMLTextAreaElement | null>(null);
     const isMobile = useIsMobile();
     const [isComposerFocused, setIsComposerFocused] = useState(false);
     const [isMobileActionMenuOpen, setIsMobileActionMenuOpen] = useState(false);
@@ -1127,112 +1151,39 @@ const ChatInput = ({
             return;
         }
 
-        const replyTarget = replyToMessage;
-        const tempId =
-            typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
-                ? `temp-${crypto.randomUUID()}`
-                : `temp-${Date.now()}`;
-        const optimisticMessage: ChatMessage = {
-            id: tempId,
-            roomId,
-            type: "m.room.message",
-            content: {
-                msgtype: "m.text",
-                body: trimmedMessage,
-            },
-            createdBy: user.did || user.handle || user.name || "You",
-            createdAt: new Date(),
-            author: user,
-            reactions: {},
-            replyTo: replyTarget
-                ? {
-                      id: replyTarget.id,
-                      author: replyTarget.author,
-                      content: replyTarget.content,
-                  }
-                : undefined,
-            status: "pending",
-        };
+        // One send at a time: a fast double tap on Send used to save the message twice. A tap while a
+        // send is running does nothing (not even clearing the box).
+        await sendLockRef.current(async () => {
+            const replyTarget = replyToMessage;
+            // Ends dictation / predictive text before the box is cleared, so iOS doesn't put the last
+            // word (or the whole text) back afterwards; anything it still puts back is ignored
+            // (isDictationEcho in the box's onChange).
+            // Focus goes straight back, so the keyboard stays up for the next message.
+            const composer = composerInputRef.current;
+            const composerHadFocus = !!composer && document.activeElement === composer;
+            composer?.blur();
+            if (composerHadFocus) composer?.focus();
+            lastSentRef.current = { text: trimmedMessage, at: Date.now() };
+            setNewMessage("");
+            setReplyToMessage(null);
+            onMessageSent?.();
 
-        const applyToTempMessage = (transform: (message: ChatMessage) => ChatMessage | null) => {
-            setRoomMessages((prev) => {
-                const current = prev[roomId] || [];
-                const next = current.flatMap((msg) => {
-                    if (msg.id !== tempId) {
-                        return [msg];
-                    }
-                    const updated = transform(msg);
-                    return updated ? [updated] : [];
-                });
-
-                return {
-                    ...prev,
-                    [roomId]: next,
-                };
+            console.log("📤 [Send] Sending new message...");
+            // The text is never put back in the box: if the send comes back with an error, the message
+            // stays in the chat as "Not sent · Tap to retry", and if it was saved after all, the real
+            // message replaces that copy when it arrives (Tim's phone test, 2026-12-12).
+            await sendChatText({
+                roomId,
+                text: trimmedMessage,
+                author: user,
+                createdBy: user.did || user.handle || user.name || "You",
+                replyTo: replyTarget
+                    ? { id: replyTarget.id, author: replyTarget.author, content: replyTarget.content }
+                    : undefined,
+                setRoomMessages,
+                send: sendMessageAction,
             });
-        };
-
-        setRoomMessages((prev) => {
-            const current = prev[roomId] || [];
-            const withoutRetriedFailures = current.filter((msg) => {
-                if (msg.status !== "failed") return true;
-                const body = typeof (msg.content as any)?.body === "string" ? (msg.content as any).body : "";
-                return !(body === trimmedMessage && msg.createdBy === optimisticMessage.createdBy);
-            });
-            return {
-                ...prev,
-                [roomId]: [...withoutRetriedFailures, optimisticMessage],
-            };
         });
-
-        setNewMessage("");
-        setReplyToMessage(null);
-        onMessageSent?.();
-
-        const rollbackOptimisticMessage = (reason?: string) => {
-            console.error("Failed to send message:", reason);
-            applyToTempMessage((msg) => ({
-                ...msg,
-                status: "failed",
-                errorMessage: reason || "Failed to send",
-            }));
-            setNewMessage(trimmedMessage);
-            if (replyTarget) {
-                setReplyToMessage(replyTarget);
-            }
-        };
-
-        console.log("📤 [Send] Sending new message...");
-        try {
-            const result = await sendMessageAction(roomId, trimmedMessage, replyTarget?.id);
-
-            if (result.success) {
-                const eventId = (result as any).eventId || (result as any).messageId;
-
-                if (!eventId) {
-                    applyToTempMessage((msg) => ({ ...msg, status: undefined }));
-                } else {
-                    setRoomMessages((prev) => {
-                        const current = prev[roomId] || [];
-                        const alreadyExists = current.some((msg) => msg.id === eventId);
-                        const nextMessages = alreadyExists
-                            ? current.filter((msg) => msg.id !== tempId)
-                            : current.map((msg) =>
-                                  msg.id === tempId ? { ...msg, id: eventId, status: undefined } : msg,
-                              );
-
-                        return {
-                            ...prev,
-                            [roomId]: nextMessages,
-                        };
-                    });
-                }
-            } else {
-                rollbackOptimisticMessage(result.message);
-            }
-        } catch (error) {
-            rollbackOptimisticMessage(error instanceof Error ? error.message : String(error));
-        }
     };
 
     const handleEditSubmit = async () => {
@@ -1445,7 +1396,12 @@ const ChatInput = ({
                     )}
                     <MentionsInput
                         value={newMessage}
-                        onChange={(e) => setNewMessage(e.target.value)}
+                        inputRef={composerInputRef}
+                        onChange={(e) => {
+                            if (isDictationEcho(e.target.value, lastSentRef.current, Date.now())) return;
+                            lastSentRef.current = null;
+                            setNewMessage(e.target.value);
+                        }}
                         onKeyDown={handleCommentKeyDown}
                         onFocus={() => setIsComposerFocused(true)}
                         onBlur={() => setIsComposerFocused(false)}
