@@ -2445,7 +2445,6 @@ export const ChatRoomComponent: React.FC<{
     const [lastReadTimestamps, setLastReadTimestamps] = useAtom(lastReadTimestampsAtom);
     const [editingMessage, setEditingMessage] = useState<ChatMessage | null>(null);
     const [isLoadingOlder, setIsLoadingOlder] = useState(false);
-    const [hasOlderMessages, setHasOlderMessages] = useState(true);
     const [showNewThreadModal, setShowNewThreadModal] = useState(false);
     const [isMobileComposerExpanded, setIsMobileComposerExpanded] = useState(false);
     const [mentionCandidates, setMentionCandidates] = useState<Circle[]>([]);
@@ -2551,7 +2550,11 @@ export const ChatRoomComponent: React.FC<{
         console.log("CHAT DEBUG roomMessages keys:", Object.keys(roomMessages));
     }, [provider, routeHandle, roomId, roomMessages]);
 
-    const { isLoading: isLoadingMongo } = useMongoChat({
+    const {
+        isLoading: isLoadingMongo,
+        hasOlderMessages,
+        setHasOlderMessages,
+    } = useMongoChat({
         roomId,
         enabled: provider === "mongo" && !!roomId,
         setRoomMessages,
@@ -2615,17 +2618,13 @@ export const ChatRoomComponent: React.FC<{
         if (!oldestId) return;
         setIsLoadingOlder(true);
         try {
-            const { fetchMongoMessagesAction } = await import("./actions");
-            // Fetch messages before the oldest currently loaded one
-            // We use a custom approach: fetch 50 messages with _id < oldestId
-            const result = await fetchMongoMessagesAction(roomId, undefined, 50);
+            // The batch just before the oldest message on screen. (Was the conversation's first 50
+            // messages, which skipped anything between those and the newest 50.)
+            const { fetchRecentMessagesAction } = await import("./mongo-actions");
+            const result = await fetchRecentMessagesAction(roomId, 50, oldestId);
             if (result.success && result.messages) {
-                const olderMessages = result.messages.filter(
-                    (msg) => msg.id < oldestId && !currentMessages.some((m) => m.id === msg.id),
-                );
-                if (olderMessages.length === 0) {
-                    setHasOlderMessages(false);
-                } else {
+                const olderMessages = result.messages.filter((msg) => !currentMessages.some((m) => m.id === msg.id));
+                if (olderMessages.length > 0) {
                     setRoomMessages((prev) => {
                         const current = prev[roomId] || [];
                         const existingIds = new Set(current.map((m) => m.id));
@@ -2635,10 +2634,8 @@ export const ChatRoomComponent: React.FC<{
                             [roomId]: [...newOld, ...current],
                         };
                     });
-                    if (olderMessages.length < 50) {
-                        setHasOlderMessages(false);
-                    }
                 }
+                setHasOlderMessages(result.hasOlder === true);
             }
         } catch (e) {
             console.error("Failed to load older messages:", e);

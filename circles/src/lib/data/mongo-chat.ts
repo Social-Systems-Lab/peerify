@@ -619,9 +619,17 @@ export const listConversationsForUser = async (userDid: string, circleIds: strin
 export const fetchRecentMessages = async (
     conversationId: string,
     limit: number = 50,
+    beforeId?: string,
 ): Promise<ChatMessageDoc[]> => {
-    // Fetch the most recent messages by sorting descending, then reverse for display order
-    const messages = (await ChatMessageDocs.find({ conversationId, threadId: { $exists: false } })
+    // Fetch the most recent messages by sorting descending, then reverse for display order. With
+    // beforeId: the most recent ones older than that message ("Load older messages").
+    const query: any = { conversationId, threadId: { $exists: false } };
+    if (beforeId !== undefined) {
+        const beforeObjectId = toObjectId(beforeId);
+        if (!beforeObjectId) return [];
+        query._id = { $lt: beforeObjectId };
+    }
+    const messages = (await ChatMessageDocs.find(query)
         .sort({ _id: -1 })
         .limit(limit)
         .toArray()) as ChatMessageDoc[];
@@ -635,6 +643,17 @@ export const fetchRecentMessages = async (
         }
         return message;
     });
+};
+
+// Whether the conversation has a (non-thread) message older than this one, so the chat shows
+// "Load older messages" only when there is something to load (2026-12-12).
+export const hasMessagesBefore = async (conversationId: string, messageId?: string): Promise<boolean> => {
+    const objectId = toObjectId(messageId);
+    if (!objectId) return false;
+    const older = await ChatMessageDocs.find({ conversationId, threadId: { $exists: false }, _id: { $lt: objectId } })
+        .limit(1)
+        .toArray();
+    return older.length > 0;
 };
 
 export const fetchTopicStarters = async (conversationId: string): Promise<ChatMessageDoc[]> => {

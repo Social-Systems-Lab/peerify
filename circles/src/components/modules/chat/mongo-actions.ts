@@ -10,6 +10,7 @@ import {
     deleteMessage,
     fetchMessagesSince,
     fetchRecentMessages,
+    hasMessagesBefore,
     fetchTopicStarters,
     findThreadStarter,
     findOrCreateDmConversation,
@@ -429,10 +430,19 @@ export const listChatRoomsAction = async (): Promise<{
     }
 };
 
+// beforeId: the batch just older than that message ("Load older messages"). hasOlder says whether
+// anything older than the returned batch exists, so the button only shows when it would load something.
 export const fetchRecentMessagesAction = async (
     conversationId: string,
     limit: number = 50,
-): Promise<{ success: boolean; messages?: ChatMessage[]; oldestId?: string; message?: string }> => {
+    beforeId?: string,
+): Promise<{
+    success: boolean;
+    messages?: ChatMessage[];
+    oldestId?: string;
+    hasOlder?: boolean;
+    message?: string;
+}> => {
     const userDid = await getAuthenticatedUserDid();
     if (!userDid) {
         return { success: false, message: "You need to be logged in to fetch messages" };
@@ -444,9 +454,9 @@ export const fetchRecentMessagesAction = async (
     }
 
     try {
-        const docs = await fetchRecentMessages(conversationId, limit);
+        const docs = await fetchRecentMessages(conversationId, limit, beforeId);
         if (!docs.length) {
-            return { success: true, messages: [], oldestId: undefined };
+            return { success: true, messages: [], oldestId: undefined, hasOlder: false };
         }
 
         const conversationMetadata = (access.conversation as any)?.metadata as Record<string, unknown> | undefined;
@@ -566,7 +576,8 @@ export const fetchRecentMessagesAction = async (
         });
 
         const oldestId = docs[0]?._id?.toString();
-        return { success: true, messages, oldestId };
+        const hasOlder = docs.length >= limit ? await hasMessagesBefore(conversationId, oldestId) : false;
+        return { success: true, messages, oldestId, hasOlder };
     } catch (error) {
         console.error("fetchRecentMessagesAction error:", error);
         return { success: false, message: "Failed to fetch messages" };

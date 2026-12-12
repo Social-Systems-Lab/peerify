@@ -12,6 +12,9 @@ type UseMongoChatOptions = {
 
 export const useMongoChat = ({ roomId, enabled, setRoomMessages }: UseMongoChatOptions) => {
     const [isLoading, setIsLoading] = useState(false);
+    // Whether older messages than the first batch exist: "Load older messages" shows only then
+    // (it used to start as true everywhere, e.g. on a new account's Peerify Announcements).
+    const [hasOlderMessages, setHasOlderMessages] = useState(false);
     const sinceIdRef = useRef<string | null>(null);
     const hasLoadedRef = useRef(false);
     const lastMarkedIdRef = useRef<string | null>(null);
@@ -23,6 +26,7 @@ export const useMongoChat = ({ roomId, enabled, setRoomMessages }: UseMongoChatO
         sinceIdRef.current = null;
         hasLoadedRef.current = false;
         lastMarkedIdRef.current = null;
+        setHasOlderMessages(false);
 
         const initialLoad = async () => {
             setIsLoading(true);
@@ -30,6 +34,7 @@ export const useMongoChat = ({ roomId, enabled, setRoomMessages }: UseMongoChatO
                 // Dynamically import to avoid circular dependency issues
                 const { fetchRecentMessagesAction } = await import("./mongo-actions");
                 const result = await fetchRecentMessagesAction(roomId, 50);
+                if (result.success) setHasOlderMessages(result.hasOlder === true);
                 if (result.success && result.messages && result.messages.length > 0) {
                     // Set sinceId to the latest message so polling only picks up new ones
                     const latestId = result.messages[result.messages.length - 1]?.id;
@@ -94,5 +99,5 @@ export const useMongoChat = ({ roomId, enabled, setRoomMessages }: UseMongoChatO
         };
     }, [enabled, roomId, setRoomMessages]);
 
-    return { isLoading };
+    return { isLoading, hasOlderMessages, setHasOlderMessages };
 };
