@@ -16,7 +16,8 @@ import {
     WithMetric,
 } from "@/models/models";
 import { getServerSettings } from "./server-settings";
-import { Circles, Members, MembershipRequests, Feeds, Posts, ChatRooms } from "./db";
+import { Circles, Members, MembershipRequests, Feeds, Posts, ChatRooms, Tracks, Comments, Reactions } from "./db";
+import { listObjectKeysByPrefix, removeObjectKeys } from "./storage";
 import { ObjectId } from "mongodb";
 import { randomInt } from "crypto";
 import { getDefaultAccessRules, defaultUserGroups, getDefaultModules } from "./constants";
@@ -1303,6 +1304,11 @@ export const deleteCircle = async (circleId: string): Promise<void> => {
     // Delete all chat rooms associated with the circle
     await ChatRooms.deleteMany({ circleId: circleId });
 
+    // An artist circle's songs: the track rows, their comments, ovations and favourites, and the
+    // audio files. Deleting an artist circle used to leave all of these behind (3 songs of deleted
+    // artist circles found on prod, 2026-12-11).
+    await deleteCircleTracksAndAudio(circleId);
+
     // Delete circle from vector database
     try {
         await deleteVbdCircle(circleId);
@@ -1334,6 +1340,47 @@ export const deleteCircle = async (circleId: string): Promise<void> => {
     }
 
     console.log("🗑️ [DB] Circle deleted successfully:", circleId);
+};
+
+/**
+ * Deletes every song of a circle (tracks.artistProfileId), with its comments and reactions
+ * (ovations, favourites), and the circle's audio files in the private bucket: the "audio/<id>/"
+ * folder music uploads go to, plus each track's own keys in case one sits elsewhere. Files go
+ * first and best-effort (logged), so a storage hiccup never leaves a half-deleted circle.
+ */
+export const deleteCircleTracksAndAudio = async (circleId: string): Promise<{ tracks: number; files: number }> => {
+    const idVariants: (string | ObjectId)[] = [circleId];
+    if (ObjectId.isValid(circleId)) idVariants.push(new ObjectId(circleId));
+    const tracks = (await Tracks.find({ artistProfileId: { $in: idVariants } } as any).toArray()) as any[];
+    const trackIds = tracks.map((t) => t._id.toString());
+    const trackIdVariants = [...trackIds, ...tracks.map((t) => t._id)];
+
+    let files = 0;
+    const keys = new Set<string>(
+        tracks.flatMap((t) => [t.originalKey, t.previewKey]).filter((k): k is string => typeof k === "string" && !!k),
+    );
+    try {
+        if (circleId) {
+            for (const key of await listObjectKeysByPrefix("private", `audio/${circleId}/`)) keys.add(key);
+        }
+    } catch (error) {
+        console.error("Error listing the circle's audio folder:", error);
+    }
+    try {
+        files = await removeObjectKeys("private", [...keys]);
+    } catch (error) {
+        console.error("Error deleting the circle's audio files:", error);
+    }
+
+    if (trackIds.length > 0) {
+        await Comments.deleteMany({ trackId: { $in: trackIdVariants } } as any);
+        await Reactions.deleteMany({ contentType: "track", contentId: { $in: trackIdVariants } } as any);
+        await Tracks.deleteMany({ _id: { $in: tracks.map((t) => t._id) } } as any);
+    }
+    if (trackIds.length > 0 || files > 0) {
+        console.log(`🗑️ [DB] Circle ${circleId}: deleted ${trackIds.length} song(s) and ${files} audio file(s)`);
+    }
+    return { tracks: trackIds.length, files };
 };
 
 /**
