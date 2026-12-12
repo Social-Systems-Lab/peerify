@@ -274,6 +274,23 @@ export const previewPlatformBroadcastForUser = async (
     return { conversationId, inserted: true };
 };
 
+// New accounts don't get the whole announcement history (they were getting e.g. the 1 Nov
+// server-move notice): only announcements from the 7 days before the account was created, and
+// everything after. The account's creation time is read from its Mongo id (user circles have no
+// createdAt). Existing accounts already hold every older copy, and copies are never removed, so
+// for them nothing changes. Decided with Tim, 2026-12-12.
+export const ANNOUNCEMENT_LOOKBACK_DAYS = 7;
+
+export const getAnnouncementCutoffForUserId = (userId: unknown): Date | null => {
+    const id = userId ? String(userId) : "";
+    if (!ObjectId.isValid(id)) return null;
+    const joinedAt = new ObjectId(id).getTimestamp();
+    return new Date(joinedAt.getTime() - ANNOUNCEMENT_LOOKBACK_DAYS * 24 * 60 * 60 * 1000);
+};
+
+const getBroadcastDate = (broadcast: PlatformBroadcastMessageDisplay): Date =>
+    new Date(broadcast.updatedAt || broadcast.createdAt);
+
 export const syncPlatformBroadcastsForUser = async (
     userDid: string,
 ): Promise<{ conversationId?: string; inserted: number; updated: number }> => {
@@ -283,7 +300,11 @@ export const syncPlatformBroadcastsForUser = async (
     }
 
     const conversationId = String(conversation._id);
-    const broadcasts = await listPlatformBroadcastMessages({ activeOnly: true });
+    const user = await Circles.findOne({ did: userDid, circleType: "user" }, { projection: { _id: 1 } });
+    const cutoff = getAnnouncementCutoffForUserId(user?._id);
+    const broadcasts = (await listPlatformBroadcastMessages({ activeOnly: true })).filter(
+        (broadcast) => !cutoff || getBroadcastDate(broadcast) >= cutoff,
+    );
     if (broadcasts.length === 0) {
         return { conversationId, inserted: 0, updated: 0 };
     }
