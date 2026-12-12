@@ -5,7 +5,8 @@ import { ChatConversations, ChatMessageDocs, ChatReadStates, ChatRoomMembers } f
 import { getCircleByHandle, getCircleById, getCirclesByDids } from "./circle";
 import { toIdentityCircle } from "@/lib/utils/public-circle";
 import { getKamooniSystemSender, SystemSenderIdentity } from "@/config/system-sender";
-import { WelcomeMessageConfig, WELCOME_MESSAGE } from "@/config/welcome-message";
+import { isSystemMessageSource, WelcomeMessageConfig, WELCOME_MESSAGE } from "@/config/welcome-message";
+import { DELETED_ACCOUNT_NAME, deletedAccountAuthor } from "@/lib/chat/deleted-account";
 import { buildSystemMessageMetadata } from "@/lib/chat/system-messages";
 import { syncPlatformBroadcastsForUser } from "@/lib/data/platform-broadcasts";
 
@@ -406,6 +407,13 @@ const mapConversationsToChatRoomDisplays = async (
             ? conversation.participants.find((participant) => participant !== userDid)
             : undefined;
         const otherCircle = otherDid ? circleByDid.get(otherDid) : undefined;
+        // A DM whose other person has no account any more (erased, which removes them from the chat,
+        // or deleted another way). It used to show the internal "dm-<id>-<id>" name (backlog item 26).
+        // The Welcome conversation is a DM with only the user in it, and isn't one of these.
+        const otherAccountDeleted =
+            isDirect &&
+            !isSystemMessageSource(conversation.metadata?.source as string | undefined) &&
+            (!otherDid || (!otherDid.startsWith("system:") && !otherCircle));
         const dmParticipants = isDirect
             ? conversation.participants
                   .map((did) => circleByDid.get(did)?._id)
@@ -421,7 +429,9 @@ const mapConversationsToChatRoomDisplays = async (
             matrixRoomId: conversation._id.toString(),
             name: isPeerifyBooking
                 ? conversation.name || circle?.name || "Booking enquiry"
-                : circle?.name || otherCircle?.name || conversation.name || "Chat",
+                : otherAccountDeleted
+                  ? DELETED_ACCOUNT_NAME
+                  : circle?.name || otherCircle?.name || conversation.name || "Chat",
             description: conversation.description || circle?.description,
             handle: isPeerifyBooking
                 ? conversation.handle || circle?.handle || "chat"
@@ -429,7 +439,10 @@ const mapConversationsToChatRoomDisplays = async (
             circleId: conversation.circleId,
             createdAt: conversation.createdAt,
             userGroups: [],
-            picture: conversation.picture || circle?.picture || otherCircle?.picture,
+            picture: otherAccountDeleted
+                ? deletedAccountAuthor().picture
+                : conversation.picture || circle?.picture || otherCircle?.picture,
+            ...(otherAccountDeleted ? { otherAccountDeleted: true } : {}),
             isDirect,
             dmParticipants,
             dmParticipantDids: isDirect ? participantDids : undefined,

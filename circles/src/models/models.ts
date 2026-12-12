@@ -475,6 +475,8 @@ export type ChatRoom = z.infer<typeof chatRoomSchema>;
 export type ChatRoomDisplay = ChatRoom & {
     circle?: Circle;
     unreadCount?: number;
+    // The other person in this one-to-one chat has no account any more ("Deleted account").
+    otherAccountDeleted?: boolean;
 };
 
 export type MatrixMessageContent =

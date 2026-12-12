@@ -30,6 +30,7 @@ import {
 } from "./actions";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { createSendLock, isDictationEcho, retrySend, sendChatText } from "./optimistic-messages";
+import { DELETED_ACCOUNT_CHAT_NOTICE } from "@/lib/chat/deleted-account";
 import {
     IoArrowBack,
     IoArrowDown,
@@ -2993,6 +2994,13 @@ export const ChatRoomComponent: React.FC<{
                             {isAnnouncementConversation ? (
                                 <div className="w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-600">
                                     Replies are disabled for this system conversation.
+                                </div>
+                            ) : chatRoom.otherAccountDeleted ? (
+                                <div
+                                    data-deleted-account-notice
+                                    className="w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-600"
+                                >
+                                    {DELETED_ACCOUNT_CHAT_NOTICE}
                                 </div>
                             ) : isDmSendBlocked ? (
                                 <div className="w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-600">

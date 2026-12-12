@@ -31,6 +31,7 @@ import { getUserPrivate } from "@/lib/data/user";
 import { sendNotifications } from "@/lib/data/notifications";
 import { saveFile } from "@/lib/data/storage";
 import { getAuthenticatedUserDid } from "@/lib/auth/auth";
+import { DELETED_ACCOUNT_CHAT_NOTICE, DELETED_ACCOUNT_NAME, deletedAccountAuthor } from "@/lib/chat/deleted-account";
 import { WELCOME_MESSAGE, isSystemMessageSource } from "@/config/welcome-message";
 import { normalizeSystemMessageMetadata } from "@/lib/chat/system-messages";
 import { getSkillLabelByHandle } from "@/lib/data/skills";
@@ -531,17 +532,13 @@ export const fetchRecentMessagesAction = async (
                 (shouldUseSystemTemplateAuthor ? fallbackSystemAuthor : senderByDid.get(doc.senderDid)) ||
                 (isTemplateSystemMessage
                     ? fallbackSystemAuthor
-                    : ({
-                          _id: doc.senderDid,
-                          name: doc.senderDid,
-                          picture: { url: "/placeholder.svg" },
-                      } as Circle));
+                    : deletedAccountAuthor());
             const author = getPeerifyBookingDisplayAuthor(doc.senderDid, fallbackAuthor, peerifyBookingDisplayContext);
 
             const replyDoc = doc.replyToMessageId ? replyById.get(doc.replyToMessageId) : undefined;
             const replyFallbackAuthor = replyDoc
                 ? senderByDid.get(replyDoc.senderDid) ||
-                  ({ _id: replyDoc.senderDid, name: replyDoc.senderDid } as Circle)
+                  deletedAccountAuthor()
                 : undefined;
             const replyAuthor =
                 replyDoc && replyFallbackAuthor
@@ -676,11 +673,7 @@ export const fetchMongoMessagesAction = async (
                 (shouldUseSystemTemplateAuthor ? fallbackSystemAuthor : senderByDid.get(doc.senderDid)) ||
                 (isTemplateSystemMessage
                     ? fallbackSystemAuthor
-                    : ({
-                          _id: doc.senderDid,
-                          name: doc.senderDid,
-                          picture: { url: "/placeholder.svg" },
-                      } as Circle));
+                    : deletedAccountAuthor());
             const author = getPeerifyBookingDisplayAuthor(doc.senderDid, fallbackAuthor, peerifyBookingDisplayContext);
 
             const replyDoc = doc.replyToMessageId ? replyById.get(doc.replyToMessageId) : undefined;
@@ -688,11 +681,7 @@ export const fetchMongoMessagesAction = async (
                 ? senderByDid.get(replyDoc.senderDid) ||
                   (isSystemMessageSource(replyDoc.source)
                       ? fallbackSystemAuthor
-                      : ({
-                            _id: replyDoc.senderDid,
-                            name: replyDoc.senderDid,
-                            picture: { url: "/placeholder.svg" },
-                        } as Circle))
+                      : deletedAccountAuthor())
                 : undefined;
             const replyAuthor =
                 replyDoc && replyFallbackAuthor
@@ -775,13 +764,25 @@ export const fetchMongoMessagesAction = async (
 // (no connection, legacy history or grant), e.g. an empty conversation the old profile Message
 // button created. Returns the refusal message, or null when sending is allowed.
 const getDmSendBlock = async (
-    conversation: { type?: string; participants?: string[] } | null | undefined,
+    conversation: { type?: string; participants?: string[]; metadata?: Record<string, unknown> } | null | undefined,
     userDid: string,
 ): Promise<string | null> => {
     if (conversation?.type !== "dm") {
         return null;
     }
+    // The Welcome conversation is a DM with only the user in it; it isn't a chat with a deleted account.
+    if (isSystemMessageSource(conversation.metadata?.source as string | undefined)) {
+        return null;
+    }
     const otherDids = Array.from(new Set((conversation.participants || []).filter((did) => did && did !== userDid)));
+    // The other person's account is gone (erased, which removes them from the chat, or deleted
+    // another way): nobody would receive the message (backlog item 26).
+    if (
+        otherDids.length === 0 ||
+        (otherDids.length === 1 && !otherDids[0].startsWith("system:") && !(await getCircleByDid(otherDids[0])))
+    ) {
+        return DELETED_ACCOUNT_CHAT_NOTICE;
+    }
     if (otherDids.length !== 1) {
         return null;
     }
@@ -1783,11 +1784,7 @@ export const fetchThreadRepliesAction = async (
             const circle = senderByDid.get(doc.senderDid);
             const fallbackAuthor =
                 circle ||
-                ({
-                    _id: doc.senderDid,
-                    name: doc.senderDid,
-                    picture: { url: "/placeholder.svg" },
-                } as Circle);
+                deletedAccountAuthor();
             const displayAuthor = getPeerifyBookingDisplayAuthor(
                 doc.senderDid,
                 fallbackAuthor,
@@ -1796,20 +1793,18 @@ export const fetchThreadRepliesAction = async (
             const fullName = displayAuthor?.name || "";
             const isArtistSideReply =
                 !!peerifyBookingDisplayContext && doc.senderDid !== peerifyBookingDisplayContext.bookerDid;
-            const authorName = isArtistSideReply
-                ? fullName || displayAuthor?.handle || doc.senderDid
-                : fullName.trim().split(" ")[0] || displayAuthor?.handle || doc.senderDid;
+            const authorName = !circle && !isArtistSideReply
+                ? DELETED_ACCOUNT_NAME
+                : isArtistSideReply
+                  ? fullName || displayAuthor?.handle || DELETED_ACCOUNT_NAME
+                  : fullName.trim().split(" ")[0] || displayAuthor?.handle || DELETED_ACCOUNT_NAME;
             const replyDoc = doc.replyToMessageId ? replyById.get(doc.replyToMessageId) : undefined;
             const replyAuthorCircle = replyDoc ? senderByDid.get(replyDoc.senderDid) : undefined;
             const replyFallbackAuthor =
                 replyDoc && replyAuthorCircle
                     ? replyAuthorCircle
                     : replyDoc
-                      ? ({
-                            _id: replyDoc.senderDid,
-                            name: replyDoc.senderDid,
-                            picture: { url: "/placeholder.svg" },
-                        } as Circle)
+                      ? deletedAccountAuthor()
                       : undefined;
             const replyAuthor =
                 replyDoc && replyFallbackAuthor
@@ -1917,11 +1912,7 @@ export const fetchTopicStartersAction = async (
                 (shouldUseSystemTemplateAuthor ? fallbackSystemAuthor : senderByDid.get(doc.senderDid)) ||
                 (isTemplateSystemMessage
                     ? fallbackSystemAuthor
-                    : ({
-                          _id: doc.senderDid,
-                          name: doc.senderDid,
-                          picture: { url: "/placeholder.svg" },
-                      } as Circle));
+                    : deletedAccountAuthor());
             const author = getPeerifyBookingDisplayAuthor(doc.senderDid, fallbackAuthor, peerifyBookingDisplayContext);
 
             const reactions = (doc.reactions || []).reduce((acc: Record<string, any[]>, reaction) => {
