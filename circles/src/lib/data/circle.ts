@@ -18,6 +18,7 @@ import {
 import { getServerSettings } from "./server-settings";
 import { Circles, Members, MembershipRequests, Feeds, Posts, ChatRooms, Tracks, Comments, Reactions } from "./db";
 import { listObjectKeysByPrefix, removeObjectKeys } from "./storage";
+import { applyCircleSongs, planCircleSongs, type Col, type FileStore, type Store } from "./leftover-cleanup";
 import { ObjectId } from "mongodb";
 import { randomInt } from "crypto";
 import { getDefaultAccessRules, defaultUserGroups, getDefaultModules } from "./constants";
@@ -1343,44 +1344,31 @@ export const deleteCircle = async (circleId: string): Promise<void> => {
 };
 
 /**
- * Deletes every song of a circle (tracks.artistProfileId), with its comments and reactions
+ * Deletes every song of a circle (tracks.artistProfileId), with its comments, replies and reactions
  * (ovations, favourites), and the circle's audio files in the private bucket: the "audio/<id>/"
  * folder music uploads go to, plus each track's own keys in case one sits elsewhere. Files go
- * first and best-effort (logged), so a storage hiccup never leaves a half-deleted circle.
+ * first and best-effort (logged), so a storage hiccup never leaves a half-deleted circle. The same
+ * code (leftover-cleanup.ts) removes the songs deleted circles left behind before this existed.
  */
 export const deleteCircleTracksAndAudio = async (circleId: string): Promise<{ tracks: number; files: number }> => {
-    const idVariants: (string | ObjectId)[] = [circleId];
-    if (ObjectId.isValid(circleId)) idVariants.push(new ObjectId(circleId));
-    const tracks = (await Tracks.find({ artistProfileId: { $in: idVariants } } as any).toArray()) as any[];
-    const trackIds = tracks.map((t) => t._id.toString());
-    const trackIdVariants = [...trackIds, ...tracks.map((t) => t._id)];
-
-    let files = 0;
-    const keys = new Set<string>(
-        tracks.flatMap((t) => [t.originalKey, t.previewKey]).filter((k): k is string => typeof k === "string" && !!k),
-    );
-    try {
-        if (circleId) {
-            for (const key of await listObjectKeysByPrefix("private", `audio/${circleId}/`)) keys.add(key);
-        }
-    } catch (error) {
-        console.error("Error listing the circle's audio folder:", error);
+    const collections: Record<string, unknown> = { tracks: Tracks, comments: Comments, reactions: Reactions };
+    const store: Store = (name) => {
+        if (!collections[name]) throw new Error(`deleteCircleTracksAndAudio: no collection ${name}`);
+        return collections[name] as Col;
+    };
+    const files: FileStore = {
+        listPrivate: async (prefix) => (await listObjectKeysByPrefix("private", prefix)).map((key) => ({ key, size: 0 })),
+        removePrivate: (keys) => removeObjectKeys("private", keys),
+        removePublic: async () => 0,
+    };
+    const plan = await planCircleSongs(store, files, [circleId]);
+    for (const error of plan.listErrors) console.error("Error listing the circle's audio folder:", error);
+    const result = await applyCircleSongs(store, files, plan);
+    if (result.fileError) console.error("Error deleting the circle's audio files:", result.fileError);
+    if (result.tracks > 0 || result.files > 0) {
+        console.log(`🗑️ [DB] Circle ${circleId}: deleted ${result.tracks} song(s) and ${result.files} audio file(s)`);
     }
-    try {
-        files = await removeObjectKeys("private", [...keys]);
-    } catch (error) {
-        console.error("Error deleting the circle's audio files:", error);
-    }
-
-    if (trackIds.length > 0) {
-        await Comments.deleteMany({ trackId: { $in: trackIdVariants } } as any);
-        await Reactions.deleteMany({ contentType: "track", contentId: { $in: trackIdVariants } } as any);
-        await Tracks.deleteMany({ _id: { $in: tracks.map((t) => t._id) } } as any);
-    }
-    if (trackIds.length > 0 || files > 0) {
-        console.log(`🗑️ [DB] Circle ${circleId}: deleted ${trackIds.length} song(s) and ${files} audio file(s)`);
-    }
-    return { tracks: trackIds.length, files };
+    return { tracks: result.tracks, files: result.files };
 };
 
 /**
