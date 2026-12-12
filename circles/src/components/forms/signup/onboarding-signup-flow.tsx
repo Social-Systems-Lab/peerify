@@ -21,6 +21,7 @@ import { ImageItem, MultiImageUploader } from "@/components/forms/controls/multi
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/password-input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/components/ui/use-toast";
@@ -708,9 +709,8 @@ export function OnboardingSignupFlow() {
 
                                         <div className="space-y-2">
                                             <Label htmlFor="signup-password">Password</Label>
-                                            <Input
+                                            <PasswordInput
                                                 id="signup-password"
-                                                type="password"
                                                 value={state.password}
                                                 onChange={(event) =>
                                                     updateField("password", event.target.value)
@@ -726,9 +726,8 @@ export function OnboardingSignupFlow() {
 
                                         <div className="space-y-2">
                                             <Label htmlFor="signup-confirm-password">Repeat password</Label>
-                                            <Input
+                                            <PasswordInput
                                                 id="signup-confirm-password"
-                                                type="password"
                                                 value={state.confirmPassword}
                                                 onChange={(event) =>
                                                     updateField("confirmPassword", event.target.value)

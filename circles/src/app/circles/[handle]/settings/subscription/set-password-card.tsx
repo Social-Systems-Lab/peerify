@@ -12,6 +12,7 @@ import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/password-input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/components/ui/use-toast";
 import { setPasswordAction } from "@/lib/auth/actions";
@@ -98,9 +99,8 @@ export function SetPasswordCard({
                     {askCurrentPassword ? (
                         <div className="space-y-2">
                             <Label htmlFor="current-password">Current password</Label>
-                            <Input
+                            <PasswordInput
                                 id="current-password"
-                                type="password"
                                 autoComplete="current-password"
                                 value={currentPassword}
                                 onChange={(event) => setCurrentPassword(event.target.value)}
@@ -116,9 +116,8 @@ export function SetPasswordCard({
                     ) : null}
                     <div className="space-y-2">
                         <Label htmlFor="new-password">New password</Label>
-                        <Input
+                        <PasswordInput
                             id="new-password"
-                            type="password"
                             autoComplete="new-password"
                             value={newPassword}
                             onChange={(event) => setNewPassword(event.target.value)}
@@ -127,9 +126,8 @@ export function SetPasswordCard({
                     </div>
                     <div className="space-y-2">
                         <Label htmlFor="confirm-password">New password again</Label>
-                        <Input
+                        <PasswordInput
                             id="confirm-password"
-                            type="password"
                             autoComplete="new-password"
                             value={confirmPassword}
                             onChange={(event) => setConfirmPassword(event.target.value)}

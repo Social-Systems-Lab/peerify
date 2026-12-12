@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/password-input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
     Control,
@@ -33,7 +34,6 @@ import { sdgs } from "@/lib/data/sdgs";
 import { getSkillDefinitionsByHandles, groupSkillDefinitions, skills } from "@/lib/data/skills";
 import { CheckCircle2, ChevronDown, ChevronUp, Loader2, Search, XCircle } from "lucide-react";
 import { getMemberAccessLevel, isAuthorized } from "@/lib/auth/client-auth";
-import { FaEye, FaEyeSlash } from "react-icons/fa";
 import { Switch } from "../ui/switch";
 import { WithContext as ReactTags } from "react-tag-input";
 import { getUserOrCircleInfo } from "@/lib/utils/form";
@@ -129,37 +129,17 @@ export const DynamicSelectField: React.FC<RenderFieldProps> = ({ field, formFiel
 );
 
 export const DynamicPasswordField: React.FC<RenderFieldProps> = ({ field, formField, readOnly, isUser }) => {
-    const [showPassword, setShowPassword] = useState(false);
-
-    const togglePasswordVisibility = () => {
-        setShowPassword(!showPassword);
-    };
-
     return (
         <FormItem>
             <FormLabel>{getUserOrCircleInfo(field.label, isUser)}</FormLabel>
             <FormControl>
-                <div className="relative">
-                    <Input
-                        type={showPassword ? "text" : "password"}
-                        placeholder={field.placeholder}
-                        autoComplete={field.autoComplete}
-                        readOnly={readOnly}
-                        {...formField}
-                        value={formField.value || ""}
-                    />
-                    <div className="absolute right-[2px] top-0 flex h-[40px] flex-row items-center justify-center">
-                        <Button
-                            className="h-[38px] w-[38px] bg-[#ffffffdd]"
-                            type="button"
-                            size="icon"
-                            variant="ghost"
-                            onClick={togglePasswordVisibility}
-                        >
-                            {showPassword ? <FaEyeSlash size="14px" /> : <FaEye size="14px" />}
-                        </Button>
-                    </div>
-                </div>
+                <PasswordInput
+                    placeholder={field.placeholder}
+                    autoComplete={field.autoComplete}
+                    readOnly={readOnly}
+                    {...formField}
+                    value={formField.value || ""}
+                />
             </FormControl>
             {field.description && <FormDescription>{getUserOrCircleInfo(field.description, isUser)}</FormDescription>}
             <FormMessage />

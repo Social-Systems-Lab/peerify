@@ -8,6 +8,7 @@ import * as z from "zod";
 import { Button } from "@/components/ui/button";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/password-input";
 import { useToast } from "@/components/ui/use-toast";
 import Link from "next/link";
 import { resetPassword } from "@/lib/auth/actions"; // This is the existing action
@@ -147,7 +148,7 @@ function ResetPasswordContent() {
                         <FormItem>
                             <FormLabel>New Password</FormLabel>
                             <FormControl>
-                                <Input type="password" placeholder="Enter new password" {...field} />
+                                <PasswordInput placeholder="Enter new password" {...field} />
                             </FormControl>
                             <FormMessage />
                         </FormItem>
@@ -160,7 +161,7 @@ function ResetPasswordContent() {
                         <FormItem>
                             <FormLabel>Confirm New Password</FormLabel>
                             <FormControl>
-                                <Input type="password" placeholder="Confirm new password" {...field} />
+                                <PasswordInput placeholder="Confirm new password" {...field} />
                             </FormControl>
                             <FormMessage />
                         </FormItem>
