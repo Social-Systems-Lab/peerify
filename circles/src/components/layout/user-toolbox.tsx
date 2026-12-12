@@ -146,6 +146,10 @@ export const UserToolbox = () => {
     const [isLoading, setIsLoading] = useState(true);
     const [milestones, setMilestones] = useState<Milestone[]>([]);
     const [chatRooms, setChatRooms] = useState<ChatRoomDisplay[]>([]);
+    // The Messages tab said "No Messages Yet" while the list was still loading, and kept saying it
+    // if loading failed (Tim's phone test, 2026-12-12). Now it says loading, or offers a retry.
+    const [chatRoomsStatus, setChatRoomsStatus] = useState<"loading" | "loaded" | "error">("loading");
+    const [chatRoomsReloadKey, setChatRoomsReloadKey] = useState(0);
     const [bookmarkedItems, setBookmarkedItems] = useState<BookmarkedItem[]>([]);
     const [isLoadingBookmarks, setIsLoadingBookmarks] = useState(true);
     const [bookmarkActionCircleId, setBookmarkActionCircleId] = useState<string | null>(null);
@@ -261,16 +265,25 @@ export const UserToolbox = () => {
         let isMounted = true;
         const loadRooms = async () => {
             if (!user) {
-                if (isMounted) setChatRooms([]);
+                if (isMounted) {
+                    setChatRooms([]);
+                    setChatRoomsStatus("loaded");
+                }
                 return;
             }
+            if (isMounted) setChatRoomsStatus("loading");
             try {
                 const result = await listChatRoomsAction();
-                if (isMounted && result.success && result.rooms) {
+                if (!isMounted) return;
+                if (result.success && result.rooms) {
                     setChatRooms(result.rooms);
+                    setChatRoomsStatus("loaded");
+                } else {
+                    setChatRoomsStatus("error");
                 }
             } catch (error) {
                 console.error("Failed to load chat rooms:", error);
+                if (isMounted) setChatRoomsStatus("error");
             }
         };
 
@@ -278,7 +291,7 @@ export const UserToolbox = () => {
         return () => {
             isMounted = false;
         };
-    }, [user]);
+    }, [user, chatRoomsReloadKey]);
 
     useEffect(() => {
         let isMounted = true;
@@ -852,10 +865,24 @@ export const UserToolbox = () => {
                         {/* ... other tabs */}
                     </TabsList>
                     <TabsContent value="chat" className="m-0 flex-grow overflow-auto pt-1">
-                        <ChatList
-                            chats={chatRooms}
-                            onChatClick={closeToolbox}
-                        />
+                        {chatRoomsStatus === "error" && chatRooms.length === 0 ? (
+                            <div
+                                data-chat-load-error
+                                className="flex flex-col items-center gap-3 px-4 pt-8 text-center text-sm text-gray-600"
+                                role="alert"
+                            >
+                                <p>Couldn&apos;t load your messages.</p>
+                                <Button variant="outline" onClick={() => setChatRoomsReloadKey((key) => key + 1)}>
+                                    Try again
+                                </Button>
+                            </div>
+                        ) : (
+                            <ChatList
+                                chats={chatRooms}
+                                isLoading={chatRoomsStatus === "loading"}
+                                onChatClick={closeToolbox}
+                            />
+                        )}
                     </TabsContent>
                     <TabsContent value="notifications" className="m-0 flex-grow overflow-auto pt-1">
                         <Notifications onNavigate={closeToolbox} onOpenConnections={() => setTab("connections")} />

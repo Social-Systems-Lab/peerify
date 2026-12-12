@@ -150,10 +150,11 @@ export const ChatList: React.FC<ChatListProps> = ({ chats, isLoading = false, se
                             <span>Messages loading</span>
                             <LoadingEllipsis />
                         </p>
+                    ) : searchTerm?.trim() && totalChatsCount > 0 ? (
+                        // Before the phone case: a search that matches nothing isn't an empty inbox.
+                        "No messages found"
                     ) : isMobile ? (
                         <ChatEmptyState />
-                    ) : searchTerm?.trim() && totalChatsCount > 0 ? (
-                        "No messages found"
                     ) : (
                         "Messages loading..."
                     )}
