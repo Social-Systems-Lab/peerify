@@ -3,7 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { Circles, Notifications } from "@/lib/data/db";
 import { deleteCircle } from "@/lib/data/circle";
-import { getSoleAdminCircles } from "@/lib/data/member";
+import { getBlockingSoleAdminCircles } from "@/lib/data/account-deletion-guard";
+import { eraseAccount } from "@/lib/data/account-erasure";
 import { Circle, UserPrivate } from "@/models/models";
 import { ObjectId } from "mongodb";
 import { getAuthenticatedUserDid, getServerPublicKey } from "@/lib/auth/auth";
@@ -152,8 +153,13 @@ export async function deleteEntity(id: string) {
         // ever starts, using the same countAdmins-based rule via the shared getSoleAdminCircles
         // helper (excludeCircleId skips the entity being deleted itself).
         const targetCircle = await getCircleById(id);
+        const isPersonalAccount = targetCircle?.circleType === "user" && !!targetCircle.did;
+        if (isPersonalAccount && targetCircle!.did === userDid) {
+            return { success: false, message: "To delete your own account, use Delete account on your profile." };
+        }
         if (targetCircle?.did) {
-            const soleAdminCircles = await getSoleAdminCircles(targetCircle.did, id);
+            // A personal account's own artist circles are erased with it, so they don't block.
+            const soleAdminCircles = await getBlockingSoleAdminCircles(targetCircle);
             if (soleAdminCircles.length > 0) {
                 const circleNames = soleAdminCircles.map((c) => c.name || c.handle || "an unnamed circle").join(", ");
                 return {
@@ -165,7 +171,15 @@ export async function deleteEntity(id: string) {
             }
         }
 
-        await deleteCircle(id);
+        // A person is erased in full, exactly as when they delete their own account: their messages,
+        // their place in other chats, their Welcome and Announcements chats, read markers, files and
+        // everything else (account-erasure.ts). deleteCircle used to remove only the account row and
+        // its circle memberships, and left all of that behind (chat-bugs-1212, 2026-12-12).
+        if (isPersonalAccount) {
+            await eraseAccount(targetCircle!.did!);
+        } else {
+            await deleteCircle(id);
+        }
         revalidatePath("/admin");
         return { success: true, message: "Entity deleted successfully" };
     } catch (error) {

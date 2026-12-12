@@ -6,21 +6,11 @@ import { FormSubmitResponse } from "@/models/models";
 import { revalidatePath } from "next/cache";
 import { getAuthenticatedUserDid, isAuthorized } from "@/lib/auth/auth";
 import { Feeds, Members, Posts } from "@/lib/data/db";
-import { getSoleAdminCircles } from "@/lib/data/member";
+import { getBlockingSoleAdminCircles } from "@/lib/data/account-deletion-guard";
 import { features } from "@/lib/data/constants";
-import { eraseAccount, planAccountErasure } from "@/lib/data/account-erasure";
+import { eraseAccount } from "@/lib/data/account-erasure";
 import { getAuthCookieNamesForClearing } from "@/lib/auth/cookie";
 import { cookies } from "next/headers";
-
-// A personal profile's own artist circles (auto-created at signup, no other members) are erased
-// with the account (account-erasure.ts), so being their only admin doesn't block deleting it.
-const getBlockingSoleAdminCircles = async (circle: { _id?: unknown; did?: string; circleType?: string }) => {
-    if (!circle.did) return [];
-    const soleAdminCircles = await getSoleAdminCircles(circle.did, String(circle._id));
-    if (circle.circleType !== "user" || soleAdminCircles.length === 0) return soleAdminCircles;
-    const { ownCircleIds } = await planAccountErasure(circle.did);
-    return soleAdminCircles.filter((c) => !ownCircleIds.includes(String(c._id)));
-};
 
 /**
  * Get statistics about what will be deleted when a circle is deleted
