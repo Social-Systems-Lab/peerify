@@ -156,7 +156,9 @@ export const ChatList: React.FC<ChatListProps> = ({ chats, isLoading = false, se
                     ) : isMobile ? (
                         <ChatEmptyState />
                     ) : (
-                        "Messages loading..."
+                        // Desktop, loaded, nothing there. Was "Messages loading..." forever (2026-12-12).
+                        // A short line only: on /chat the main area already shows the big empty state.
+                        <p data-chat-list-empty>No messages yet.</p>
                     )}
                 </div>
             )}

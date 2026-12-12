@@ -1,8 +1,9 @@
 // Run: IS_BUILD=true bun test src/components/modules/chat/chat-list-empty-states.test.tsx
 // Signup polish (2026-12-12), item 8: on a phone the chat list said "No Messages Yet" while
 // still loading (side-panel Messages tab passed no loading flag) and when a search matched
-// nothing (/chat). Phone-sized screen here (useIsMobile mocked to true).
-import { describe, expect, mock, test } from "bun:test";
+// nothing (/chat). On desktop, a loaded empty list said "Messages loading..." forever.
+// useIsMobile is mocked; each describe block sets phone or desktop.
+import { beforeEach, describe, expect, mock, test } from "bun:test";
 // @ts-ignore jsdom ships no type declarations (it comes in with isomorphic-dompurify)
 import { JSDOM } from "jsdom";
 import React from "react";
@@ -26,7 +27,8 @@ mock.module("next/navigation", () => ({
     useRouter: () => ({ push: () => {}, replace: () => {} }),
     useParams: () => ({}),
 }));
-mock.module("@/components/utils/use-is-mobile", () => ({ useIsMobile: () => true }));
+let isMobile = true;
+mock.module("@/components/utils/use-is-mobile", () => ({ useIsMobile: () => isMobile }));
 
 const { createRoot } = await import("react-dom/client");
 const { act } = await import("react");
@@ -45,6 +47,10 @@ const renderText = async (element: React.ReactElement) => {
 };
 
 describe("chat list on a phone", () => {
+    beforeEach(() => {
+        isMobile = true;
+    });
+
     test("while loading it says so, not No Messages Yet", async () => {
         const { text, hasEmptyState } = await renderText(<ChatList chats={[]} isLoading />);
         expect(text).toContain("Messages loading");
@@ -63,5 +69,28 @@ describe("chat list on a phone", () => {
         const { text, hasEmptyState } = await renderText(<ChatList chats={[]} />);
         expect(text).toContain("No Messages Yet");
         expect(hasEmptyState).toBe(true);
+    });
+});
+
+describe("chat list on desktop", () => {
+    beforeEach(() => {
+        isMobile = false;
+    });
+
+    test("an empty inbox, loaded, says No messages yet, not Messages loading", async () => {
+        const { text, hasEmptyState } = await renderText(<ChatList chats={[]} />);
+        expect(text).toContain("No messages yet.");
+        expect(text).not.toContain("Messages loading");
+        expect(hasEmptyState).toBe(false); // the big card is the /chat main area's job on desktop
+    });
+
+    test("while loading it still says Messages loading", async () => {
+        const { text } = await renderText(<ChatList chats={[]} isLoading />);
+        expect(text).toContain("Messages loading");
+    });
+
+    test("a search that matches nothing says No messages found", async () => {
+        const { text } = await renderText(<ChatList chats={[]} searchTerm="zzz" totalChatsCount={2} />);
+        expect(text).toContain("No messages found");
     });
 });
