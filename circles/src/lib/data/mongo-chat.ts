@@ -7,6 +7,7 @@ import { toIdentityCircle } from "@/lib/utils/public-circle";
 import { getKamooniSystemSender, SystemSenderIdentity } from "@/config/system-sender";
 import { isSystemMessageSource, WelcomeMessageConfig, WELCOME_MESSAGE } from "@/config/welcome-message";
 import { DELETED_ACCOUNT_NAME, deletedAccountAuthor } from "@/lib/chat/deleted-account";
+import { CIRCLE_CONTACT_SOURCE, getContactThreadRequesterDid, isContactOrBookingThread } from "@/lib/chat/chat-kinds";
 import { buildSystemMessageMetadata } from "@/lib/chat/system-messages";
 import { syncPlatformBroadcastsForUser } from "@/lib/data/platform-broadcasts";
 
@@ -414,6 +415,21 @@ const mapConversationsToChatRoomDisplays = async (
             isDirect &&
             !isSystemMessageSource(conversation.metadata?.source as string | undefined) &&
             (!otherDid || (!otherDid.startsWith("system:") && !otherCircle));
+        // Contact threads: the profile's admins see who wrote in, "<person> · about <profile>"; the
+        // person who wrote in keeps seeing the profile's name. They used to be named after the profile
+        // for everyone, so an admin saw several "Tim Solo" chats (Tim, 2026-12-12).
+        const isContactThread = conversation.metadata?.source === CIRCLE_CONTACT_SOURCE;
+        const contactRequesterDid = isContactThread ? getContactThreadRequesterDid(conversation) : undefined;
+        const contactThreadName =
+            isContactThread && contactRequesterDid && contactRequesterDid !== userDid
+                ? `${circleByDid.get(contactRequesterDid)?.name || DELETED_ACCOUNT_NAME} · about ${circle?.name || "a deleted profile"}`
+                : undefined;
+        // A contact thread or booking enquiry where nobody else has an account any more: no one would
+        // receive a message.
+        const othersInThread = participantDids.filter((did) => did !== userDid && !did.startsWith("system:"));
+        const threadPartnersGone =
+            isContactOrBookingThread(conversation) &&
+            (othersInThread.length === 0 || othersInThread.every((did) => !circleByDid.get(did)));
         const dmParticipants = isDirect
             ? conversation.participants
                   .map((did) => circleByDid.get(did)?._id)
@@ -431,7 +447,7 @@ const mapConversationsToChatRoomDisplays = async (
                 ? conversation.name || circle?.name || "Booking enquiry"
                 : otherAccountDeleted
                   ? DELETED_ACCOUNT_NAME
-                  : circle?.name || otherCircle?.name || conversation.name || "Chat",
+                  : contactThreadName || circle?.name || otherCircle?.name || conversation.name || "Chat",
             description: conversation.description || circle?.description,
             handle: isPeerifyBooking
                 ? conversation.handle || circle?.handle || "chat"
@@ -442,7 +458,7 @@ const mapConversationsToChatRoomDisplays = async (
             picture: otherAccountDeleted
                 ? deletedAccountAuthor().picture
                 : conversation.picture || circle?.picture || otherCircle?.picture,
-            ...(otherAccountDeleted ? { otherAccountDeleted: true } : {}),
+            ...(otherAccountDeleted || threadPartnersGone ? { otherAccountDeleted: true } : {}),
             isDirect,
             dmParticipants,
             dmParticipantDids: isDirect ? participantDids : undefined,

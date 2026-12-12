@@ -32,6 +32,7 @@ import { sendNotifications } from "@/lib/data/notifications";
 import { saveFile } from "@/lib/data/storage";
 import { getAuthenticatedUserDid } from "@/lib/auth/auth";
 import { DELETED_ACCOUNT_CHAT_NOTICE, DELETED_ACCOUNT_NAME, deletedAccountAuthor } from "@/lib/chat/deleted-account";
+import { isContactOrBookingThread, shouldShowMemberCount } from "@/lib/chat/chat-kinds";
 import { WELCOME_MESSAGE, isSystemMessageSource } from "@/config/welcome-message";
 import { normalizeSystemMessageMetadata } from "@/lib/chat/system-messages";
 import { getSkillLabelByHandle } from "@/lib/data/skills";
@@ -446,10 +447,13 @@ export const listChatRoomsAction = async (): Promise<{
                 (!room.isDirect && typeof room._id === "string"
                     ? (groupRoomById.get(room._id)?.picture as any)
                     : undefined),
-            // No count on the Peerify Announcements conversation: it has no real members (it showed
-            // "0 members", 2026-12-12).
+            // "· N members" only on real group chats: not on Announcements (it showed "0 members"), contact
+            // threads, booking enquiries or chats with 2 people or fewer, which read as one-to-one chats
+            // (they showed "· 2 members", 2026-12-12).
             memberCount:
-                !room.isDirect && (room as any).conversationType !== "announcement" && typeof room._id === "string"
+                !room.isDirect &&
+                typeof room._id === "string" &&
+                shouldShowMemberCount(room as any, groupMemberCounts.get(room._id) || 0)
                     ? groupMemberCounts.get(room._id) || 0
                     : undefined,
             unreadCount: room._id || room.handle ? unreadCounts[(room._id || room.handle) as string] || 0 : 0,
@@ -767,6 +771,14 @@ const getDmSendBlock = async (
     conversation: { type?: string; participants?: string[]; metadata?: Record<string, unknown> } | null | undefined,
     userDid: string,
 ): Promise<string | null> => {
+    // A contact thread or booking enquiry where nobody else has an account any more.
+    if (conversation && isContactOrBookingThread(conversation)) {
+        const others = Array.from(
+            new Set((conversation.participants || []).filter((did) => did && did !== userDid && !did.startsWith("system:"))),
+        );
+        const anyoneLeft = (await Promise.all(others.map((did) => getCircleByDid(did)))).some(Boolean);
+        return anyoneLeft ? null : DELETED_ACCOUNT_CHAT_NOTICE;
+    }
     if (conversation?.type !== "dm") {
         return null;
     }

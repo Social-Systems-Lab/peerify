@@ -6,6 +6,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { contentPreviewAtom, sidePanelContentVisibleAtom, userAtom } from "@/lib/data/atoms";
 import { ChatRoomDisplay, Circle, ContentPreviewData } from "@/models/models";
+import { shouldShowMemberCount } from "@/lib/chat/chat-kinds";
 import { CirclePicture } from "../circles/circle-picture";
 import { useAtom, useAtomValue } from "jotai";
 import { useRouter } from "next/navigation";
@@ -347,7 +348,7 @@ function InfoTab({
                     {/* Group Info */}
                     <div className="space-y-2 text-sm text-gray-600">
                         <p>Created {new Date(chatRoom.createdAt).toLocaleDateString()}</p>
-                        {(chatRoom as any).conversationType !== "announcement" && (
+                        {shouldShowMemberCount(chatRoom as any, memberCount) && (
                             <p>Group · {memberCount} {memberCount === 1 ? "member" : "members"}</p>
                         )}
                     </div>
