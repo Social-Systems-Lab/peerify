@@ -154,7 +154,7 @@ describe("saveArtistActOffersAction (onboarding A2b, What you do)", () => {
         const result = await saveArtistActOffersAction(ARTIST_ID, ["spoken_word", "bogus", "original_music", "dj_sets"]);
         expect(result.success).toBe(true);
         const circle = await stored();
-        expect(circle.metadata.peerify.artistProfile.actOffers).toEqual(["dj_sets", "spoken_word"]);
+        expect(circle.metadata.peerify.artistProfile.actOffers).toEqual(["original_music", "dj_sets", "spoken_word"]);
         expect(circle.metadata.peerify.artistProfile.actFormat).toBe("ensemble");
         expect(circle.metadata.peerify.artistProfile.primaryGenres).toEqual(["Folk"]);
         expect(circle.metadata.peerify.identityType).toBe("band");

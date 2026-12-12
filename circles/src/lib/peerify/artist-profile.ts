@@ -190,9 +190,11 @@ export const PEERIFY_ACT_FORMATS = PEERIFY_ACT_FORMAT_OPTIONS.map((option) => op
 // their slugs when their labels were shortened, 2026-10-22). Not "offers": that name already means
 // tourTeamOfferings (map Offers category, offer pins). A slug removed from this list
 // (songwriting, production_engineering, comedy_spoken_word: split into comedy + spoken_word;
-// original_music, removed after the prod launch, 2026-10-22) is
+// original_music was removed after the prod launch, 2026-10-22, and brought back first in the
+// list, 2026-12-12, under the same slug, so artists who had picked it see it again) is
 // dropped on read by normalizeActOffers, so it never shows as a badge or matches a filter.
 export const PEERIFY_ACT_OFFER_OPTIONS = [
+    { value: "original_music", label: "Original music" },
     { value: "covers_tributes", label: "Covers and tributes" },
     { value: "dj_sets", label: "DJ sets" },
     { value: "session_musician", label: "Session musician" },
@@ -202,6 +204,8 @@ export const PEERIFY_ACT_OFFER_OPTIONS = [
     { value: "sound_healing_meditation", label: "Sound healing" },
     { value: "comedy", label: "Comedy" },
     { value: "spoken_word", label: "Spoken word" },
+    { value: "storytelling", label: "Storytelling" },
+    { value: "sing_along", label: "Sing-along" },
     { value: "weddings_private_events", label: "Weddings and private events" },
 ] as const;
 export type PeerifyActOffer = (typeof PEERIFY_ACT_OFFER_OPTIONS)[number]["value"];

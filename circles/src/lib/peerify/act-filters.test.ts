@@ -113,7 +113,6 @@ describe("normalizePeerifyArtistProfile", () => {
                 "songwriting",
                 "production_engineering",
                 "comedy_spoken_word",
-                "original_music",
                 "comedy",
                 "lessons_workshops",
             ],
@@ -123,6 +122,16 @@ describe("normalizePeerifyArtistProfile", () => {
         expect(getPeerifyArtistTypeBadges(c)).toEqual(["Spoken word"]);
         expect(matchesActFilters(c, { actOffers: ["songwriting"] })).toBe(true); // unknown filter value = no filter
         expect(matchesActFilters(c, { actOffers: ["comedy"] })).toBe(false);
+    });
+
+    test("original_music (back 2026-12-12), storytelling and sing_along are kept, in list order", () => {
+        const profile = normalizePeerifyArtistProfile({
+            actOffers: ["sing_along", "dj_sets", "storytelling", "original_music"],
+        });
+        expect(profile.actOffers).toEqual(["original_music", "dj_sets", "storytelling", "sing_along"]);
+        const c = circle("story", managed("artist", { actOffers: ["original_music", "storytelling", "sing_along"] }));
+        expect(getPeerifyArtistTypeBadges(c)).toEqual(["Original music", "Storytelling", "Sing-along"]);
+        expect(matchesActFilters(c, { actOffers: ["sing_along"] })).toBe(true);
     });
 
     test("an invalid or missing format is left unset, so the fallback applies", () => {
