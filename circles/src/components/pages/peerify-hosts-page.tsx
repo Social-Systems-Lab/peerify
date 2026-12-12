@@ -1,6 +1,7 @@
 import Image from "next/image"
 import Link from "next/link"
 import PeerifyFooter from "@/components/pages/peerify-footer"
+import PeerifyHomeShell from "@/components/pages/peerify-home-shell"
 import { NOT_VETTED_TEXT } from "@/lib/spaces/space-labels"
 
 // Public /hosts page: the host pilot, in the landing page's dark style. Uses the landing page's
@@ -110,7 +111,7 @@ const STEPS: { art: HostsArt; text: string }[] = [
 
 export default function PeerifyHostsPage() {
     return (
-        <div className="peerify-home page">
+        <PeerifyHomeShell>
             <header className={"hostsTopBar"}>
                 <Link href="/" className={"logoLockup"} aria-label="Peerify home">
                     <Image src="/peerify/logo-mark.png" alt="" width={34} height={34} priority />
@@ -206,6 +207,6 @@ export default function PeerifyHostsPage() {
             </section>
 
             <PeerifyFooter />
-        </div>
+        </PeerifyHomeShell>
     )
 }

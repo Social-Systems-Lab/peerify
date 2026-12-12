@@ -9,6 +9,7 @@ import { userAtom } from "@/lib/data/atoms"
 import { getCircleDefaultPath } from "@/lib/utils/circle-routes"
 import PeerifyContactDialog from "@/components/pages/contact/peerify-contact-dialog"
 import PeerifyFooter from "@/components/pages/peerify-footer"
+import PeerifyHomeShell from "@/components/pages/peerify-home-shell"
 import PeerifyReveal from "@/components/pages/peerify-reveal"
 import { CreatePeerifyArtistDialog } from "@/components/global-create/create-peerify-artist-dialog"
 
@@ -99,7 +100,7 @@ export default function PeerifyLandingPage() {
     }
 
     return (
-        <div className="peerify-home page">
+        <PeerifyHomeShell>
             <PeerifyReveal />
 
             {/* ── HERO ── */}
@@ -395,6 +396,6 @@ export default function PeerifyLandingPage() {
                 onSuccess={handleArtistIdentityCreated}
             />
 
-        </div>
+        </PeerifyHomeShell>
     )
 }
