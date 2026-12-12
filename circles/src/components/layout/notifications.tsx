@@ -540,6 +540,11 @@ export const Notifications = ({
 
     const getNotificationHref = useCallback(
         (notification: Notification): string | null => {
+            // "Your profile is complete" notifications sent before 2026-12-12 carry url "/" (the
+            // landing page): open the person's own profile instead, like the new ones do.
+            if (notification.notificationType === "user_verified" && notification.url === "/" && user?.handle) {
+                return getCircleDefaultPath(user);
+            }
             if (notification.url) {
                 return notification.url;
             }

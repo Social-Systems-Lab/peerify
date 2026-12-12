@@ -35,6 +35,7 @@ import {
     UserNotificationSettings,
 } from "./db";
 import { sanitizeObjectForJSON } from "../utils/sanitize";
+import { getCircleDefaultPath } from "../utils/circle-routes";
 import { getUser, getUserPrivate } from "./user";
 import { canUserViewPost, getFeed, getPost } from "./feed";
 import { getCircleById, findProjectByShadowPostId, getCirclesByDids } from "./circle";
@@ -681,7 +682,8 @@ export async function sendUserVerifiedNotification(
             sanitizeObjectForJSON({
                 user,
                 messageBody,
-                url: `/`,
+                // Opens the person's own profile (was "/", the landing page; Tim's phone test, 2026-12-12).
+                url: user.handle ? getCircleDefaultPath(user) : `/`,
             }),
         );
     } catch (error) {
