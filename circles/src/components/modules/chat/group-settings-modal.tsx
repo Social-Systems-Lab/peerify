@@ -347,7 +347,9 @@ function InfoTab({
                     {/* Group Info */}
                     <div className="space-y-2 text-sm text-gray-600">
                         <p>Created {new Date(chatRoom.createdAt).toLocaleDateString()}</p>
-                        <p>Group · {memberCount} {memberCount === 1 ? "member" : "members"}</p>
+                        {(chatRoom as any).conversationType !== "announcement" && (
+                            <p>Group · {memberCount} {memberCount === 1 ? "member" : "members"}</p>
+                        )}
                     </div>
                 </>
             )}

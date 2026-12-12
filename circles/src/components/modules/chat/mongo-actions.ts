@@ -414,8 +414,12 @@ export const listChatRoomsAction = async (): Promise<{
                 (!room.isDirect && typeof room._id === "string"
                     ? (groupRoomById.get(room._id)?.picture as any)
                     : undefined),
+            // No count on the Peerify Announcements conversation: it has no real members (it showed
+            // "0 members", 2026-12-12).
             memberCount:
-                !room.isDirect && typeof room._id === "string" ? groupMemberCounts.get(room._id) || 0 : undefined,
+                !room.isDirect && (room as any).conversationType !== "announcement" && typeof room._id === "string"
+                    ? groupMemberCounts.get(room._id) || 0
+                    : undefined,
             unreadCount: room._id || room.handle ? unreadCounts[(room._id || room.handle) as string] || 0 : 0,
         }));
         return { success: true, rooms: roomsWithUnread };
