@@ -1,6 +1,6 @@
 # Peerify backlog
 
-_Last updated: 9 December 2026_
+_Last updated: 12 December 2026_
 
 Each item can become one GitHub issue: the heading is the issue title, and the rest is the issue body. Sizes are rough guesses (S = under a day, M = 1–3 days, L = more than 3 days). Priorities are suggestions: **P1** means now (the December–January artist onboarding push), **P2** means soon after, **P3** means later.
 
@@ -15,13 +15,35 @@ Each item can become one GitHub issue: the heading is the issue title, and the r
 - Tim spends about half his time onboarding artists, so the build pace is lower.
 - One staging round and one prod release a week.
 - No prod deploys from about 22 December to 2 January.
-- **Week 1:** mobile check of signup and profile setup (item 46). Thumbnails (item 49) only if pages are slow.
-- **Week 2:** more songs, albums and featured songs (item 72).
-- **Week 3:** Playlist module together with Now listening (items 73 and 74).
+- **Week 1: done.** Mobile check of signup and profile setup (item 46); its fixes shipped 12 December (see below). Thumbnails (item 49) only if pages are slow.
+- **Week 3's Playlist module (item 73): done early,** shipped 11 December. **Now listening (item 74) is still to come.**
+- **Next up:** more songs, albums and featured songs (item 72), then the audio fade between songs (item 76).
 - **Waiting until 2027:** hosts reply as the venue and identity-safe messaging (items 23 and 24), the venue option at signup (item 28), and the Peerify Billboard (item 75).
 
 ## Recently shipped
 
+- **Messaging** (12 December 2026):
+  - A visible "New message" button on the Messages page and in the side panel.
+  - "Load older messages" shows only when there are older messages, and no messages are skipped.
+  - No double messages on phones (lost answer, double tap or dictation).
+  - "Deleted account" with a neutral avatar instead of raw ids, and no sending to a deleted account (item 26).
+  - Contact threads are named `<person> · about <profile>` for the profile's admins.
+  - The member count shows only on groups of 3 or more people.
+- **Landing page:** messages, tasks and notifications panels open on top of it, not behind it (12 December 2026).
+- **Signup polish** (12 December 2026):
+  - "What you do" adds Original music (first), Storytelling and Sing-along.
+  - Show/hide eye buttons on every password field.
+  - The "profile complete" notice opens your own profile.
+  - A Peerify line drawing for "No Messages Yet".
+  - The "Replies are disabled" bar uses the full width on phones.
+  - No member count on Peerify Announcements.
+  - New users get only recent announcements (the last 7 days).
+  - Messages loading states: no false "No Messages Yet" while loading or searching, and no endless loading on desktop.
+- **Playlist module** (item 73, 11 December 2026): a Favorite star on songs, and a Playlist tab on the fan's own profile. Fixes the same day:
+  - A missing audio file says so.
+  - No false error when you tap another song quickly.
+  - Toasts show on top of everything, with a close button you can tap on phones.
+  - Pale orange play buttons in compact song lists, grey only when a song can't play.
 - **Reviews** (item 21), first version: in production 9 December 2026.
 - **"Offers and needs" removed from Settings** (item 29).
 - **Artist profiles:** Facebook and Instagram links, and an email contact for logged-out visitors.
@@ -214,6 +236,7 @@ Each item can become one GitHub issue: the heading is the issue title, and the r
 - **Area:** Messaging · **Type:** Bug · **Priority:** P3 · **Size:** S
 - **Problem:** A conversation with a deleted account shows a raw internal ID as its name ("dm-644b5…").
 - **Done when:** Such conversations show "Deleted account" with a neutral avatar, and no raw IDs appear in the Messages list.
+- **Status:** ✓ Done, 12 December 2026. Sending to a deleted account is also blocked, and the chat says "This account has been deleted."
 
 ### 27. Venue-like setup for pop-up and private-home profiles
 - **Area:** Profiles, Venues · **Type:** Feature · **Priority:** P2 · **Size:** M
@@ -238,6 +261,12 @@ Each item can become one GitHub issue: the heading is the issue title, and the r
   - Overhaul the venue About page.
   - ✓ Done (Dec 2026): retire the legacy "Opportunities"/"Needs" fields in Presence settings (platform-wide decision).
 - **Done when:** Agreed with Tim in a short design review, then applied.
+
+### 79. Announcements admin: edit the latest, or post a new one on purpose
+- **Area:** Messaging, Admin · **Type:** UX · **Priority:** P3 · **Size:** S
+- **Problem:** Save or Broadcast in the announcements admin edits the latest announcement instead of adding a new one, which is easy to get wrong.
+- **Proposal:** Make "New announcement" an explicit choice, separate from editing the latest one.
+- **Done when:** An admin can tell, before saving, whether they are editing the latest announcement or posting a new one.
 
 ---
 
@@ -347,7 +376,7 @@ Each item can become one GitHub issue: the heading is the issue title, and the r
   - Hide the Community comment box from people who aren't allowed to comment (the server already blocks them).
   - "Show 1 reply" counts only direct replies: show a depth-aware count or "Show replies".
   - Update the membership/subscription page (after item 47 is decided).
-  - Error messages must appear on top of any open dialog, not behind its dimmed background.
+  - ✓ Done (11 December 2026): Error messages must appear on top of any open dialog, not behind its dimmed background.
 
 ### 46. Mobile UI review
 - **Area:** UI · **Type:** Review · **Priority:** P1 · **Size:** M
@@ -373,6 +402,12 @@ Each item can become one GitHub issue: the heading is the issue title, and the r
 - **Done when:** The badge and the button are separate, the button shows only to the right viewers, and the two kinds of "verified" read differently.
 - **When:** Not built yet (Tim, 7 December 2026).
 
+### 77. Similar-name warning when creating an artist profile
+- **Area:** Profiles, Trust · **Type:** UX · **Priority:** P3 · **Size:** S
+- **Problem:** Band members may create a second profile for a band that is already on Peerify.
+- **Proposal:** When the name is close to an existing artist profile, show it with "Is this you? Ask to join instead."
+- **Done when:** Creating an artist profile with a name like an existing one shows that profile and a way to ask to join it.
+
 ---
 
 ## Music and listening
@@ -395,6 +430,7 @@ Each item can become one GitHub issue: the heading is the issue title, and the r
   - Uses the existing Favorites and the signed player.
   - The name "Playlist" is kept on purpose, for the later paid-member playlists (item 62).
 - **Done when:** A fan who favourites a song gets a Playlist module on their page, and each song in it plays on its own.
+- **Status:** ✓ Shipped 11 December 2026, with its fixes (see Recently shipped).
 
 ### 74. Now listening: a current favourite song
 - **Area:** Music, Profiles · **Type:** Feature · **Priority:** P1 (built with the Playlist module, item 73) · **Size:** S–M
@@ -418,6 +454,24 @@ Each item can become one GitHub issue: the heading is the issue title, and the r
   - Later idea: picks on the map, without the person who picked them.
 - **When:** Wait until there are roughly 50+ active picks.
 - **Done when:** The Billboard page shows the most-picked songs and recent picks, and no picker is named without their consent.
+
+### 76. Audio fade between songs
+- **Area:** Music, Player · **Type:** Feature · **Priority:** P2 · **Size:** S–M
+- **Plan:** Parked in `docs/AUDIO_FADE_PLAN.md`, with Tim's decisions (11 December 2026). Nothing is built.
+- **When:** After item 72.
+- **Done when:** As described in the plan.
+
+### 81. Review two unused audio files in The Marsmallow Valentines' folder
+- **Area:** Music, Storage · **Type:** Chore · **Priority:** P3 · **Size:** S
+- **Background:** Two audio files in the band's folder are used by no song. They date from the 1 November move.
+- **Proposal:** Tim reviews them (listen, compare with the band's songs) before anything is deleted.
+- **Done when:** Each file is either kept (and linked to a song) or deleted on purpose.
+
+### 82. Compact song lists: play links expire after an hour
+- **Area:** Music, Player · **Type:** Bug · **Priority:** P3 · **Size:** S
+- **Problem:** Compact song lists (Discover, map popups) hold signed play links that expire after an hour, so a page left open stops playing.
+- **Proposal:** Fetch a fresh play link when play is pressed, as the Playlist does.
+- **Done when:** A song in a compact list plays after the page has been open for more than an hour.
 
 ---
 
@@ -458,11 +512,25 @@ Each item can become one GitHub issue: the heading is the issue title, and the r
   - Branded email templates.
   - Landing page stats wired to real database counts, if still hardcoded.
 
+### 80. Replace the remaining Kamooni-era illustrations
+- **Area:** Branding · **Type:** Chore · **Priority:** P3 · **Size:** S
+- **Problem:** Some empty states still use Kamooni-era pictures, such as `empty-feed.png` on the Following tab.
+- **Proposal:** Use Peerify line drawings, like the one now on "No Messages Yet". Tim may draw his own empty-state illustrations.
+- **Done when:** No Kamooni-era illustrations are left in the app.
+
 ### 69. Reporting and account pausing
 - **Area:** Trust, Moderation · **Type:** Feature · **Priority:** P3 · **Size:** L
 - **Background:** Item 21 ships a first reports collection and superadmin queue, for reviews only.
 - **Proposal:** Extend reporting to posts, comments, users and circles. Pause an account automatically after 3 independent flags from verified accounts, or 1 superadmin flag. Pausing hides the account's content; it doesn't delete anything. The owner unpauses by proving control of the account (for example a login link to the account's email).
 - **Done when:** To be defined: report reasons per content type, what counts as "independent", what a paused account can still do, and how a superadmin overrides a pause.
+
+### 78. Name and identity claims
+- **Area:** Trust, Moderation · **Type:** Feature · **Priority:** P3 · **Size:** M
+- **Proposal:**
+  - A "This profile is impersonating me" report.
+  - A policy on names and impersonation in the terms.
+- **Note:** Plan together with items 59 and 69.
+- **Done when:** A person can report impersonation, and the terms say how such claims are handled.
 
 ---
 
@@ -548,6 +616,10 @@ Each item can become one GitHub issue: the heading is the issue title, and the r
   - **Later:** user categories; drag-and-drop only if needed.
 - Explore how listening data, including Now listening picks (item 74), could give artists useful, privacy-respecting feedback, as an early step towards the Peerify Player.
 - **Size:** the first phase is items 73 and 74; the rest needs design.
+- **Notes (December 2026):**
+  - **Playlist sharing with comments,** built together with Now listening (item 74). The owner chooses who sees it: their connections and crews, or anyone with the link.
+  - Public "on N playlists" counts, hidden below 5.
+  - Trending songs, worked out from the dates songs were favourited.
 
 ### 63. Social features (later)
 - A follower map with generic icons.
@@ -575,5 +647,3 @@ Each item can become one GitHub issue: the heading is the issue title, and the r
 - Tour-routing optimisation.
 - Merch logistics and complex fan-club billing.
 - Royalty and licensing engine, and collecting-society integration.
-
-- 
