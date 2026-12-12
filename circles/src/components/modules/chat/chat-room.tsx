@@ -2858,7 +2858,15 @@ export const ChatRoomComponent: React.FC<{
         setHideInput(false);
         updateInputWidth();
         window.addEventListener("resize", updateInputWidth);
-        return () => window.removeEventListener("resize", updateInputWidth);
+        // Also follow the column itself: measured once on open, the bar kept the width the column had
+        // before it filled out, and on a phone the announcements notice wrapped one word per line
+        // (Tim's phone test, 2026-12-12).
+        const observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(updateInputWidth) : null;
+        if (observer && inputRef.current) observer.observe(inputRef.current);
+        return () => {
+            window.removeEventListener("resize", updateInputWidth);
+            observer?.disconnect();
+        };
     }, [mapOpen]);
 
     useEffect(() => {
@@ -3022,7 +3030,8 @@ export const ChatRoomComponent: React.FC<{
                         ref={inputBarRef}
                         className="fixed z-10"
                         style={{
-                            width: `${inputWidth}px`,
+                            // On a phone the conversation is full screen: span it edge to edge.
+                            ...(isMobile && !inToolbox ? { left: 0, right: 0 } : { width: `${inputWidth}px` }),
                             bottom: isMobile ? "72px" : "0px",
                             opacity: hideInput ? 0 : 1,
                         }}
