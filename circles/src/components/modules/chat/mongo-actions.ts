@@ -241,19 +241,35 @@ const getPeerifyBookingDisplayAuthor = (
     return toIdentityCircle(context.artist);
 };
 
-const sendConversationMessageNotifications = async ({
-    conversationId,
-    conversation,
-    senderDid,
-    messageBody,
-    messageId,
-}: {
+type ConversationMessageNotificationInput = {
     conversationId: string;
     conversation: any;
     senderDid: string;
     messageBody: string;
     messageId?: string;
-}) => {
+};
+
+// Runs after the message is saved, so it never throws: a failure here used to turn a saved message
+// into "failed" in the sender's chat, shown twice with the text put back in the box (staging log
+// "User not found", Tim's phone test 2026-12-12). Errors are logged, the send still succeeds.
+const sendConversationMessageNotifications = async (input: ConversationMessageNotificationInput) => {
+    try {
+        await notifyConversationMessage(input);
+    } catch (error) {
+        console.error(
+            `❌ Message notifications failed (the message itself was saved) for conversation ${input.conversationId}:`,
+            error,
+        );
+    }
+};
+
+const notifyConversationMessage = async ({
+    conversationId,
+    conversation,
+    senderDid,
+    messageBody,
+    messageId,
+}: ConversationMessageNotificationInput) => {
     const isDirectMessage = conversation?.type === "dm";
     const isCircleContact =
         conversation?.metadata?.source === CIRCLE_CONTACT_SOURCE ||
@@ -278,9 +294,23 @@ const sendConversationMessageNotifications = async ({
         return;
     }
 
-    const recipients = (await Promise.all(recipientDids.map((recipientDid) => getUserPrivate(recipientDid)))).filter(
-        (recipient): recipient is any => !!recipient?.did,
-    );
+    // One lookup per person: getUserPrivate throws "User not found" for a participant whose account is
+    // gone, and that must not stop the others from being notified.
+    const recipients = (
+        await Promise.all(
+            recipientDids.map(async (recipientDid) => {
+                try {
+                    return await getUserPrivate(recipientDid);
+                } catch (error) {
+                    console.error(
+                        `⚠️ Message notification skipped: no account for participant ${recipientDid.slice(0, 12)}… in conversation ${conversationId}:`,
+                        error instanceof Error ? error.message : error,
+                    );
+                    return undefined;
+                }
+            }),
+        )
+    ).filter((recipient): recipient is any => !!recipient?.did);
     if (!recipients.length) {
         return;
     }
