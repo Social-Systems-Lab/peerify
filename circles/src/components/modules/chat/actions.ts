@@ -713,6 +713,8 @@ export const getChatRoomMembersAction = async (
                     role: member.role || "member",
                     user: user
                         ? {
+                              // The id, for @mentions: they link by id, not by handle (2026-12-13).
+                              _id: user._id ? String(user._id) : undefined,
                               did: user.did,
                               name: user.name,
                               handle: user.handle,

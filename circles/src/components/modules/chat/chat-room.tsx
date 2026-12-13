@@ -64,6 +64,7 @@ import {
 } from "@/components/modules/home/actions";
 import { useToast } from "@/components/ui/use-toast";
 import { useConfirmDialog } from "@/components/ui/confirm-dialog";
+import { chatMentionHref, chatMentionTarget } from "@/lib/utils/chat-mention-link";
 
 export const renderCircleSuggestion = (
     suggestion: any,
@@ -138,7 +139,7 @@ const renderFormattedChatBody = (
                 components={{
                     a: ({ href, className, ...props }) => (
                         <a
-                            href={href}
+                            href={isChatMentionLinkHref(href) ? chatMentionHref(href) : href}
                             className={
                                 isChatMentionLinkHref(href)
                                     ? `inline-flex items-center rounded-md bg-[hsl(var(--founding-member-bg))] px-1.5 py-0.5 font-semibold text-[hsl(var(--task-link))] no-underline hover:underline ${className ?? ""}`.trim()
@@ -1064,7 +1065,8 @@ const ChatInput = ({
         const suggestions: MentionSuggestion[] = [];
 
         for (const candidate of mentionCandidates || []) {
-            const idValue = candidate?.handle || candidate?.did || candidate?._id;
+            // By id, not handle: a deleted person's handle can be reused (chat-mention-link.ts).
+            const idValue = chatMentionTarget(candidate);
             const display = candidate?.name;
             if (!idValue || !display) {
                 continue;
@@ -1104,8 +1106,8 @@ const ChatInput = ({
                 mentionSuggestions.filter((suggestion) => {
                     const displayMatch = suggestion.display.toLowerCase().includes(term);
                     const handleMatch = suggestion.handle?.toLowerCase().includes(term);
-                    const idMatch = suggestion.id.toLowerCase().includes(term);
-                    return displayMatch || !!handleMatch || idMatch;
+                    // Not the id: it is a hex string now, so typing "a" would match almost everyone.
+                    return displayMatch || !!handleMatch;
                 }),
             );
         },
