@@ -24,10 +24,12 @@ mock.module("@/lib/auth/auth", () => ({
     getAuthenticatedUserDid: async () => sessionDid,
 }));
 mock.module("next/cache", () => ({ revalidatePath: () => undefined, revalidateTag: () => undefined }));
+// Who may @mention whom (connections) is tested with chat; here every mention is allowed.
+const realChat = await import("@/lib/data/chat");
+mock.module("@/lib/data/chat", () => ({ ...realChat, validateMentionPermissions: async () => undefined }));
 
-const { createTrackCommentAction, deleteTrackCommentAction, markSongCommentsSeenAction } = await import(
-    "./comment-actions"
-);
+const { createTrackCommentAction, deleteTrackCommentAction, editTrackCommentAction, markSongCommentsSeenAction } =
+    await import("./comment-actions");
 const { getUnreadSongCommentCounts } = await import("@/lib/data/notifications");
 const { getSongCommentPath, readSongCommentTarget } = await import("@/lib/utils/song-comment-link");
 
@@ -217,5 +219,55 @@ describe("unread counts on the Music tab", () => {
         expect(music).toContain(
             "unreadCommentCount: canManageMusic ? (unreadCommentCounts[track._id!.toString()] ?? 0) : undefined,",
         );
+    });
+});
+
+// @mention in a song comment (2026-12-13): the bell opens the song with the comment in view, like the
+// "commented on your song" bell. The artist is stored reduced, as every identity in a notification.
+describe("the @mention bell on a song comment", () => {
+    const mentionOf = (did: string) => {
+        const circle = fakeDb.col("Circles").docs.find((c) => c.did === did)!;
+        return `[${circle.name}](/circles/${String(circle._id)})`;
+    };
+    const mentionBells = (userDid: string) =>
+        fakeDb.col("Notifications").docs.filter((n) => n.userId === userDid && n.type === "comment_mention");
+
+    test("carries the song, the comment and the song's artist", async () => {
+        const id = await comment(FAN, TRACK_ID, `hey ${mentionOf(OTHER_FAN)} listen`);
+        const [bell] = mentionBells(OTHER_FAN);
+        expect(bell.content.trackId).toBe(TRACK_ID);
+        expect(bell.content.commentId).toBe(id);
+        expect(bell.content.artistCircle.handle).toBe("the-artist");
+        expect(getSongCommentPath(bell.content.artistCircle.handle, bell.content.trackId, bell.content.commentId)).toBe(
+            `/circles/the-artist/music?track=${TRACK_ID}&comment=${id}`,
+        );
+    });
+
+    test("the artist is only name, handle and picture: nothing else of the circle", async () => {
+        Object.assign(fakeDb.col("Circles").docs[0], {
+            email: "artist@example.test",
+            accessRules: { music: { manage: ["admins"] } },
+            location: { lngLat: { lng: 18.4, lat: -33.9 } },
+        });
+        await comment(FAN, TRACK_ID, `hey ${mentionOf(OTHER_FAN)}`);
+        const stored = JSON.stringify(mentionBells(OTHER_FAN)[0].content.artistCircle);
+        for (const text of ["artist@example.test", "accessRules", "lngLat"]) expect(stored).not.toContain(text);
+    });
+
+    test("a mention added by editing gets the same link", async () => {
+        const id = await comment(FAN, TRACK_ID, "plain");
+        sessionDid = FAN;
+        expect((await editTrackCommentAction(id, `now with ${mentionOf(OTHER_FAN)}`)).success).toBe(true);
+        const [bell] = mentionBells(OTHER_FAN);
+        expect(bell.content.artistCircle.handle).toBe("the-artist");
+        expect(bell.content.commentId).toBe(id);
+    });
+
+    test("the bell opens it", () => {
+        const bellSource = readFileSync(join(process.cwd(), "src/components/layout/notifications.tsx"), "utf8");
+        const mentionCase =
+            /notification\.notificationType === "comment_mention" &&\s*notification\.trackId &&\s*notification\.artistCircle\?\.handle\s*\)\s*\{\s*return getSongCommentPath\(\s*notification\.artistCircle\.handle,\s*notification\.trackId,\s*notification\.commentId,?\s*\)/;
+        expect(mentionCase.test(bellSource)).toBe(true);
+        expect(bellSource).toContain("artistCircle: content.artistCircle,");
     });
 });

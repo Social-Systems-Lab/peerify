@@ -97,6 +97,8 @@ type Notification = {
     // Track (song) fields
     trackId?: string;
     trackTitle?: string;
+    // The song's artist (name, handle, picture), on @mention bells for song comments since 2026-12-13.
+    artistCircle?: Circle;
     // Admin invitation fields
     invitationId?: string;
     // Connection request fields (top level on the stored record, not in content)
@@ -319,6 +321,7 @@ export const Notifications = ({
                     reviewId: typeof content.reviewId === "string" ? content.reviewId : undefined,
                     trackId: content.trackId,
                     trackTitle: content.trackTitle,
+                    artistCircle: content.artistCircle,
                     invitationId: typeof content.invitationId === "string" ? content.invitationId : undefined,
                     actorDid: record.actorDid ?? content.user?.did,
                     resolution: record.resolution,
@@ -601,6 +604,19 @@ export const Notifications = ({
                 case "comment_like":
                 case "post_mention":
                 case "comment_mention":
+                    // @mention in a song comment: the song's comments open with the comment in view
+                    // (2026-12-13). Older ones carry no artist and still open the post or Music page.
+                    if (
+                        notification.notificationType === "comment_mention" &&
+                        notification.trackId &&
+                        notification.artistCircle?.handle
+                    ) {
+                        return getSongCommentPath(
+                            notification.artistCircle.handle,
+                            notification.trackId,
+                            notification.commentId,
+                        );
+                    }
                     return (
                         getParentItemUrl(notification) ||
                         (notification.postId

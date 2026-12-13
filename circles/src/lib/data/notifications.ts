@@ -1542,6 +1542,10 @@ export async function notifyTrackCommentMentions(
 
     if (mentionedUserPrivates.length === 0) return;
 
+    // The song's artist, so the bell can open the song with the comment in view (2026-12-13). Kept as
+    // `artistCircle`, reduced to name, handle and picture like every identity in a notification.
+    const artistCircle = track.artistProfileId ? await getCircleById(track.artistProfileId) : null;
+
     await sendNotifications(
         "comment_mention",
         mentionedUserPrivates,
@@ -1551,6 +1555,7 @@ export async function notifyTrackCommentMentions(
             commentId: comment._id?.toString(),
             trackId: track._id?.toString(),
             trackTitle: track.title,
+            ...(artistCircle ? { artistCircle } : {}),
         }),
     );
 }
