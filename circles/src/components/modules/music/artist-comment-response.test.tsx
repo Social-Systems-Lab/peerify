@@ -71,7 +71,11 @@ describe("what the artist's admins see", () => {
         const html = render(base, true);
         const reply = /<button[^>]*>Reply as An Artist<\/button>/.exec(html)?.[0] ?? "";
         const reaction = /<button[^>]*aria-label="Love as An Artist"[^>]*>/.exec(html)?.[0] ?? "";
-        expect(reply).toContain("border border-gray-300");
+        // Brand green (the Post button's), at full strength: not grey, not the faded disabled look.
+        expect(reply).toContain("border-[hsl(var(--button-primary))]");
+        expect(reply).toContain("text-[hsl(var(--button-primary))]");
+        expect(reply).not.toContain("gray");
+        expect(reply).not.toContain("opacity");
         expect(reply).toContain("rounded-full");
         expect(reply).not.toContain("hover:underline");
         expect(reply.includes(" h-9 ") && reaction.includes(" h-9 ")).toBe(true);
