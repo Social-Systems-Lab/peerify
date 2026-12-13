@@ -126,16 +126,43 @@ const SongCommentItem: React.FC<SongCommentItemProps> = ({ comment, user, circle
                         </div>
                     )}
                 </div>
-                <div className="mt-1 flex items-center gap-4 text-xs text-gray-500">
-                    <div>{getPublishTime(comment.createdAt)}</div>
-                </div>
+                {isEditing ? (
+                    // Phones have no Escape key, and Enter may not submit: explicit buttons.
+                    <div className="mt-1 flex items-center gap-2">
+                        <Button size="sm" className="h-8" onClick={handleEditSubmit} disabled={!editContent.trim()}>
+                            Save
+                        </Button>
+                        <Button
+                            size="sm"
+                            variant="ghost"
+                            className="h-8"
+                            onClick={() => {
+                                setEditContent(comment.content);
+                                setIsEditing(false);
+                            }}
+                        >
+                            Cancel
+                        </Button>
+                    </div>
+                ) : (
+                    <div className="mt-1 flex items-center gap-4 text-xs text-gray-500">
+                        <div>{getPublishTime(comment.createdAt)}</div>
+                    </div>
+                )}
             </div>
 
             {(isAuthor || canModerate) && !isEditing && (
-                <div className="relative ml-auto self-start opacity-0 transition-opacity group-hover:opacity-100">
+                // Always shown on touch screens (no hover there); on devices with a mouse it appears on
+                // hover or keyboard focus, as before (2026-12-13).
+                <div className="relative ml-auto self-start transition-opacity [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:focus-within:opacity-100 [@media(hover:hover)]:group-hover:opacity-100">
                     <DropdownMenu>
                         <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" size="icon" className="h-6 w-6 rounded-full">
+                            <Button
+                                variant="ghost"
+                                size="icon"
+                                className="h-9 w-9 rounded-full text-gray-500 [@media(hover:hover)]:h-6 [@media(hover:hover)]:w-6"
+                                aria-label="Comment options"
+                            >
                                 <MoreHorizontal className="h-4 w-4" />
                             </Button>
                         </DropdownMenuTrigger>
