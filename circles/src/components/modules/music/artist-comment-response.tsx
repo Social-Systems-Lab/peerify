@@ -262,9 +262,10 @@ export const ArtistCommentResponse: React.FC<ArtistCommentResponseProps> = ({
                         );
                     })}
                     {!reply && (
+                        // A clear button, outlined and as tall as the reaction buttons (Tim, 2026-12-13).
                         <button
                             type="button"
-                            className="ml-1 h-9 px-1 text-xs font-medium text-gray-600 hover:underline"
+                            className="ml-1 flex h-9 items-center rounded-full border border-gray-300 bg-white px-3 text-xs font-medium text-gray-800 transition-colors hover:bg-gray-100"
                             onClick={() => setMode("replying")}
                         >
                             Reply as {artist.name}

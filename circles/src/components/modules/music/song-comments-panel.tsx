@@ -436,6 +436,12 @@ export const SongCommentsPanel: React.FC<SongCommentsPanelProps> = ({
                                 size="32px"
                             />
                             <div className="flex-grow">
+                                {/* Whose voice the comment goes out in: the profile selected in the
+                                    header (the server checks it again). Tim, 2026-12-13. */}
+                                <div className="mb-1 text-xs text-gray-600" data-testid="comment-as">
+                                    Comment as{" "}
+                                    <span className="font-medium text-gray-800">{(postingAsCircle || user).name}</span>
+                                </div>
                                 <MentionsInput
                                     value={newContent}
                                     onChange={(e) => setNewContent(e.target.value)}

@@ -67,6 +67,16 @@ describe("what the artist's admins see", () => {
         expect(html).toContain(">Reply as An Artist</button>");
     });
 
+    test("Reply as <Artist> is an outlined button, as tall as the reaction buttons", () => {
+        const html = render(base, true);
+        const reply = /<button[^>]*>Reply as An Artist<\/button>/.exec(html)?.[0] ?? "";
+        const reaction = /<button[^>]*aria-label="Love as An Artist"[^>]*>/.exec(html)?.[0] ?? "";
+        expect(reply).toContain("border border-gray-300");
+        expect(reply).toContain("rounded-full");
+        expect(reply).not.toContain("hover:underline");
+        expect(reply.includes(" h-9 ") && reaction.includes(" h-9 ")).toBe(true);
+    });
+
     test("with a reply: Edit and Delete, no second Reply", () => {
         const html = render(answered, true);
         expect(html).toContain(">Edit<");

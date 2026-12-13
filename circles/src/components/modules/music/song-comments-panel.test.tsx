@@ -68,3 +68,13 @@ describe("the menu on your own comment", () => {
         expect(source).toContain(">\n                            Cancel\n");
     });
 });
+
+describe("the composer says whose voice a new comment goes out in", () => {
+    test('"Comment as <selected profile>", the same profile the comment is posted as', () => {
+        const composer = source.slice(source.indexOf('data-testid="comment-as"'));
+        expect(composer).toContain("Comment as");
+        expect(composer.slice(0, 300)).toContain("{(postingAsCircle || user).name}");
+        // and that is the profile sent to the server (which checks it again)
+        expect(source).toContain("createTrackCommentAction(trackId, content, postingAsCircle?._id)");
+    });
+});
