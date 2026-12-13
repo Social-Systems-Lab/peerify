@@ -28,6 +28,7 @@ import {
     editTrackCommentAction,
     deleteTrackCommentAction,
 } from "./comment-actions";
+import { ArtistCommentResponse, ArtistResponsePatch } from "./artist-comment-response";
 
 type SongCommentItemProps = {
     comment: CommentDisplay;
@@ -35,9 +36,19 @@ type SongCommentItemProps = {
     circle: Circle;
     onDelete: (commentId: string) => void;
     onEdited: (commentId: string, content: string) => void;
+    canRespondAsArtist: boolean;
+    onArtistResponse: (commentId: string, patch: ArtistResponsePatch) => void;
 };
 
-const SongCommentItem: React.FC<SongCommentItemProps> = ({ comment, user, circle, onDelete, onEdited }) => {
+const SongCommentItem: React.FC<SongCommentItemProps> = ({
+    comment,
+    user,
+    circle,
+    onDelete,
+    onEdited,
+    canRespondAsArtist,
+    onArtistResponse,
+}) => {
     const [isEditing, setIsEditing] = useState(false);
     const [editContent, setEditContent] = useState(comment.content);
     const [isPending, startTransition] = useTransition();
@@ -46,6 +57,9 @@ const SongCommentItem: React.FC<SongCommentItemProps> = ({ comment, user, circle
     // Your own comment, or one posted as an artist you administer (the server checks again).
     const isAuthor = canActAsAuthorDid(user ?? undefined, comment.createdBy);
     const canModerate = isAuthorized(user ?? undefined, circle, features.music.manage);
+    // The artist answers fans' comments, not its own.
+    const isArtistsOwnComment =
+        (!!circle.did && comment.createdBy === circle.did) || (!!circle.handle && comment.author.handle === circle.handle);
 
     const handleEditSubmit = () => {
         if (isPending || editContent === comment.content) {
@@ -149,6 +163,12 @@ const SongCommentItem: React.FC<SongCommentItemProps> = ({ comment, user, circle
                         <div>{getPublishTime(comment.createdAt)}</div>
                     </div>
                 )}
+                <ArtistCommentResponse
+                    comment={comment}
+                    artist={circle}
+                    canRespond={canRespondAsArtist && !isArtistsOwnComment}
+                    onChange={onArtistResponse}
+                />
             </div>
 
             {(isAuthor || canModerate) && !isEditing && (
@@ -198,6 +218,7 @@ export const SongCommentsPanel: React.FC<SongCommentsPanelProps> = ({ trackId, c
     const [error, setError] = useState<string | null>(null);
     const [newContent, setNewContent] = useState("");
     const [isSubmitting, setIsSubmitting] = useState(false);
+    const [canRespondAsArtist, setCanRespondAsArtist] = useState(false);
     const { toast } = useToast();
     const postingAsCircle = useActingIdentity();
 
@@ -210,6 +231,7 @@ export const SongCommentsPanel: React.FC<SongCommentsPanelProps> = ({ trackId, c
             if (cancelled) return;
             if (result.success && result.comments) {
                 setComments(result.comments);
+                setCanRespondAsArtist(result.canRespondAsArtist === true);
             } else {
                 setError(result.message || "Failed to load comments.");
             }
@@ -306,6 +328,10 @@ export const SongCommentsPanel: React.FC<SongCommentsPanelProps> = ({ trackId, c
                                         updateComments((prev) =>
                                             prev.map((c) => (c._id === id ? { ...c, content } : c)),
                                         )
+                                    }
+                                    canRespondAsArtist={canRespondAsArtist}
+                                    onArtistResponse={(id, patch) =>
+                                        setComments((prev) => prev.map((c) => (c._id === id ? { ...c, ...patch } : c)))
                                     }
                                 />
                             ))
