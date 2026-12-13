@@ -44,7 +44,9 @@ mock.module("@/lib/data/notifications", () => ({
     },
 }));
 
-const { createTrackCommentAction, editTrackCommentAction, deleteTrackCommentAction } = await import("./comment-actions");
+const { createTrackCommentAction, editTrackCommentAction, deleteTrackCommentAction } = await import(
+    "./comment-actions"
+);
 
 const SONG_ARTIST_ID = "64c300000000000000000001"; // the artist whose song it is
 const ACTING_ARTIST_ID = "64c300000000000000000002"; // an artist the commenter administers
@@ -83,9 +85,7 @@ beforeEach(() => {
             person(FAN, "Fan", new ObjectId(FAN_CIRCLE_ID)),
         ],
         Members: [{ userDid: ADMIN, circleId: ACTING_ARTIST_ID, userGroups: ["admins", "members"] }],
-        Tracks: [
-            { _id: new ObjectId(TRACK_ID), artistProfileId: SONG_ARTIST_ID, createdBy: "did:test:uploader" },
-        ],
+        Tracks: [{ _id: new ObjectId(TRACK_ID), artistProfileId: SONG_ARTIST_ID, createdBy: "did:test:uploader" }],
         Comments: [
             {
                 _id: new ObjectId(FAN_COMMENT_ID),

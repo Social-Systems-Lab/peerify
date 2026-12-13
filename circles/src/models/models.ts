@@ -410,6 +410,23 @@ export interface PostDisplay extends WithMetric<Omit<Post, "sdgs">> {
     sdgs?: Cause[];
 }
 
+// Peerify: the artist's answer to a comment on one of its songs (2026-12-13). Only admins of the
+// song's artist circle give them, always as the artist; nothing stores which admin did. A small fixed
+// set of reactions, kept on the comment itself: never rows in `reactions`, so they can't reach the
+// ovation, like, favourite or likers code.
+export const ARTIST_COMMENT_REACTIONS = ["heart", "pray", "fire", "laugh"] as const;
+export const artistCommentReactionSchema = z.enum(ARTIST_COMMENT_REACTIONS);
+export type ArtistCommentReaction = z.infer<typeof artistCommentReactionSchema>;
+export const ARTIST_REPLY_MAX_LENGTH = 1000;
+
+// One plain-text reply per comment, shown with the artist's name and picture.
+export const artistReplySchema = z.object({
+    content: z.string(),
+    createdAt: z.date(),
+    editedAt: z.date().optional(),
+});
+export type ArtistReply = z.infer<typeof artistReplySchema>;
+
 export const commentSchema = z.object({
     _id: z.any().optional(),
     postId: z.string().optional(), // Present for post comments; mutually exclusive with trackId
@@ -425,6 +442,9 @@ export const commentSchema = z.object({
     replies: z.number().default(0),
     isDeleted: z.boolean().optional(),
     mentions: z.array(mentionSchema).optional(),
+    // Song comments only (see ARTIST_COMMENT_REACTIONS above).
+    artistReply: artistReplySchema.optional(),
+    artistReactions: z.array(artistCommentReactionSchema).optional(),
 });
 
 export type Comment = z.infer<typeof commentSchema>;

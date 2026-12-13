@@ -2,7 +2,7 @@
 // playback URLs are derived at request time (see src/lib/audio/audio-token.ts).
 
 import { ObjectId } from "mongodb";
-import { Comment, CommentDisplay, Track } from "@/models/models";
+import { ArtistCommentReaction, ArtistReply, Comment, CommentDisplay, Track } from "@/models/models";
 import { Circles, Comments, Reactions, Tracks } from "./db";
 import { removePrivateObject } from "./storage";
 
@@ -175,6 +175,8 @@ export const getTrackComments = async (trackId: string): Promise<CommentDisplay[
                 replies: 1,
                 isDeleted: 1,
                 mentions: 1,
+                artistReply: 1,
+                artistReactions: 1,
                 mentionsDisplay: {
                     $map: {
                         input: { $ifNull: ["$mentions", []] },
@@ -215,4 +217,62 @@ export const getTrackComments = async (trackId: string): Promise<CommentDisplay[
 export const deleteTrackComment = async (commentId: string, trackId: string): Promise<void> => {
     await Comments.deleteOne({ _id: new ObjectId(commentId) });
     await Tracks.updateOne({ _id: new ObjectId(trackId) }, { $inc: { commentCount: -1 } });
+};
+
+// --- The artist's reply and reactions on a song comment (2026-12-13) ----------------------------
+// Kept on the comment itself, so there is at most one reply, it goes when the comment goes (deleting
+// it, or erasing the commenter's account), and nothing records which admin wrote or reacted.
+// Callers check that the person is an admin of the song's artist; these only write. Every write is
+// scoped to the comment's track, and none touches a deleted comment.
+
+const liveTrackComment = (commentId: string, trackId: string) => ({
+    _id: new ObjectId(commentId),
+    trackId,
+    isDeleted: { $ne: true },
+});
+
+/** Adds the artist's reply; null if the comment already has one (or is gone). */
+export const addArtistReply = async (
+    commentId: string,
+    trackId: string,
+    content: string,
+): Promise<ArtistReply | null> => {
+    if (!ObjectId.isValid(commentId)) return null;
+    const reply: ArtistReply = { content, createdAt: new Date() };
+    const result = await Comments.updateOne(
+        { ...liveTrackComment(commentId, trackId), artistReply: { $exists: false } },
+        { $set: { artistReply: reply } },
+    );
+    return result.matchedCount > 0 ? reply : null;
+};
+
+/** Changes the text of an existing reply; false if there is none. */
+export const editArtistReply = async (commentId: string, trackId: string, content: string): Promise<boolean> => {
+    if (!ObjectId.isValid(commentId)) return false;
+    const result = await Comments.updateOne(
+        { ...liveTrackComment(commentId, trackId), artistReply: { $exists: true } },
+        { $set: { "artistReply.content": content, "artistReply.editedAt": new Date() } },
+    );
+    return result.matchedCount > 0;
+};
+
+export const deleteArtistReply = async (commentId: string, trackId: string): Promise<boolean> => {
+    if (!ObjectId.isValid(commentId)) return false;
+    const result = await Comments.updateOne(liveTrackComment(commentId, trackId), { $unset: { artistReply: "" } });
+    return result.matchedCount > 0;
+};
+
+/** Switches one of the artist's reactions on or off. Several can be on at once. */
+export const setArtistReaction = async (
+    commentId: string,
+    trackId: string,
+    reaction: ArtistCommentReaction,
+    on: boolean,
+): Promise<boolean> => {
+    if (!ObjectId.isValid(commentId)) return false;
+    const result = await Comments.updateOne(
+        liveTrackComment(commentId, trackId),
+        on ? { $addToSet: { artistReactions: reaction } } : { $pull: { artistReactions: reaction } },
+    );
+    return result.matchedCount > 0;
 };

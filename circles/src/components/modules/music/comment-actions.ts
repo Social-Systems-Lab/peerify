@@ -4,10 +4,30 @@
 // song comments (2026-12-13); only the artist answers a comment.
 "use server";
 
-import { Comment, CommentDisplay, commentSchema } from "@/models/models";
+import {
+    ARTIST_REPLY_MAX_LENGTH,
+    ArtistCommentReaction,
+    ArtistReply,
+    Comment,
+    CommentDisplay,
+    Track,
+    artistCommentReactionSchema,
+    commentSchema,
+} from "@/models/models";
 import { getAuthenticatedUserDid, isAuthorized } from "@/lib/auth/auth";
 import { features } from "@/lib/data/constants";
-import { getTrackById, createTrackComment, getTrackComments, deleteTrackComment } from "@/lib/data/track";
+import {
+    getTrackById,
+    createTrackComment,
+    getTrackComments,
+    deleteTrackComment,
+    addArtistReply,
+    editArtistReply,
+    deleteArtistReply,
+    setArtistReaction,
+} from "@/lib/data/track";
+import { getMember } from "@/lib/data/member";
+import { canPerformRestrictedAction } from "@/lib/auth/verification";
 import { getComment, updateComment, extractMentions } from "@/lib/data/feed";
 import { validateMentionPermissions } from "@/lib/data/chat";
 import { getCircleById } from "@/lib/data/circle";
@@ -99,7 +119,7 @@ export async function createTrackCommentAction(
 
 export async function getTrackCommentsAction(
     trackId: string,
-): Promise<{ success: boolean; comments?: CommentDisplay[]; message?: string }> {
+): Promise<{ success: boolean; comments?: CommentDisplay[]; canRespondAsArtist?: boolean; message?: string }> {
     const userDid = await getAuthenticatedUserDid();
     if (!userDid) {
         return { success: false, message: "You need to be logged in to view comments" };
@@ -117,7 +137,9 @@ export async function getTrackCommentsAction(
         }
 
         const comments = await getTrackComments(trackId);
-        return { success: true, comments };
+        // Whether to show "Reply as <Artist>" and the reaction buttons; every response re-checks.
+        const canRespondAsArtist = await isArtistAdmin(userDid, track);
+        return { success: true, comments, canRespondAsArtist };
     } catch (error) {
         return { success: false, message: error instanceof Error ? error.message : "Failed to get comments." };
     }
@@ -203,5 +225,132 @@ export async function deleteTrackCommentAction(commentId: string): Promise<{ suc
         return { success: true, message: "Comment deleted successfully" };
     } catch (error) {
         return { success: false, message: error instanceof Error ? error.message : "Failed to delete comment." };
+    }
+}
+
+// --- The artist's reply and reactions (2026-12-13) ------------------------------------------------
+// Only admins of the song's artist circle, whatever persona they have selected, and always shown as
+// the artist. Checked here on every call; the client's buttons are only a convenience.
+
+// An admin of the song's artist circle, with a verified profile (as commenting needs).
+const isArtistAdmin = async (userDid: string, track: Track): Promise<boolean> => {
+    const membership = await getMember(userDid, track.artistProfileId);
+    if (!membership?.userGroups?.includes("admins")) return false;
+    return canPerformRestrictedAction(await getUserByDid(userDid));
+};
+
+type ArtistResponseTarget = { comment: Comment & { _id: string; trackId: string }; track: Track };
+
+// The comment the artist is answering, if the signed-in person may answer it as the artist.
+const getArtistResponseTarget = async (
+    commentId: string,
+): Promise<{ target?: ArtistResponseTarget; message?: string }> => {
+    const userDid = await getAuthenticatedUserDid();
+    if (!userDid) return { message: "You need to be logged in" };
+
+    const comment = typeof commentId === "string" && commentId ? await getComment(commentId) : null;
+    if (!comment || !comment.trackId || comment.isDeleted) return { message: "Comment not found" };
+
+    const track = await getTrackById(comment.trackId);
+    if (!track) return { message: "Song not found" };
+
+    if (!(await isArtistAdmin(userDid, track))) {
+        return { message: "Only the artist can respond to comments on this song" };
+    }
+
+    // Not on the artist's own comments.
+    const artistCircle = await getCircleById(track.artistProfileId);
+    if (artistCircle?.did && comment.createdBy === artistCircle.did) {
+        return { message: "This comment is the artist's own" };
+    }
+
+    return { target: { comment: comment as ArtistResponseTarget["comment"], track } };
+};
+
+const cleanReplyText = (content: unknown): { text?: string; message?: string } => {
+    const text = typeof content === "string" ? content.trim() : "";
+    if (!text) return { message: "Write a reply first" };
+    if (text.length > ARTIST_REPLY_MAX_LENGTH) {
+        return { message: `Replies can be at most ${ARTIST_REPLY_MAX_LENGTH} characters` };
+    }
+    return { text };
+};
+
+export async function replyToTrackCommentAction(
+    commentId: string,
+    content: string,
+): Promise<{ success: boolean; message?: string; artistReply?: ArtistReply }> {
+    try {
+        const { text, message: textMessage } = cleanReplyText(content);
+        if (!text) return { success: false, message: textMessage };
+
+        const { target, message } = await getArtistResponseTarget(commentId);
+        if (!target) return { success: false, message };
+
+        const artistReply = await addArtistReply(target.comment._id, target.track._id!, text);
+        if (!artistReply) {
+            return { success: false, message: "This comment already has a reply from the artist" };
+        }
+        return { success: true, artistReply };
+    } catch (error) {
+        console.error("Failed to reply to song comment:", error);
+        return { success: false, message: "Failed to post the reply." };
+    }
+}
+
+export async function editArtistReplyAction(
+    commentId: string,
+    content: string,
+): Promise<{ success: boolean; message?: string }> {
+    try {
+        const { text, message: textMessage } = cleanReplyText(content);
+        if (!text) return { success: false, message: textMessage };
+
+        const { target, message } = await getArtistResponseTarget(commentId);
+        if (!target) return { success: false, message };
+
+        if (!(await editArtistReply(target.comment._id, target.track._id!, text))) {
+            return { success: false, message: "Reply not found" };
+        }
+        return { success: true };
+    } catch (error) {
+        console.error("Failed to edit the artist's reply:", error);
+        return { success: false, message: "Failed to edit the reply." };
+    }
+}
+
+export async function deleteArtistReplyAction(commentId: string): Promise<{ success: boolean; message?: string }> {
+    try {
+        const { target, message } = await getArtistResponseTarget(commentId);
+        if (!target) return { success: false, message };
+
+        await deleteArtistReply(target.comment._id, target.track._id!);
+        return { success: true };
+    } catch (error) {
+        console.error("Failed to delete the artist's reply:", error);
+        return { success: false, message: "Failed to delete the reply." };
+    }
+}
+
+export async function setArtistReactionAction(
+    commentId: string,
+    reaction: ArtistCommentReaction,
+    on: boolean,
+): Promise<{ success: boolean; message?: string; artistReactions?: ArtistCommentReaction[] }> {
+    try {
+        const parsed = artistCommentReactionSchema.safeParse(reaction);
+        if (!parsed.success || typeof on !== "boolean") {
+            return { success: false, message: "Unknown reaction" };
+        }
+
+        const { target, message } = await getArtistResponseTarget(commentId);
+        if (!target) return { success: false, message };
+
+        await setArtistReaction(target.comment._id, target.track._id!, parsed.data, on);
+        const updated = await getComment(target.comment._id);
+        return { success: true, artistReactions: updated?.artistReactions ?? [] };
+    } catch (error) {
+        console.error("Failed to set the artist's reaction:", error);
+        return { success: false, message: "Failed to react." };
     }
 }
