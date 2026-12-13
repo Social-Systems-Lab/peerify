@@ -41,15 +41,21 @@ import { sanitizeObjectForJSON } from "../utils/sanitize";
 import { getCircleDefaultPath } from "../utils/circle-routes";
 import { getUser, getUserPrivate } from "./user";
 import { canUserViewPost, getFeed, getPost } from "./feed";
-import { getCircleById, getCircleByDid, findProjectByShadowPostId, getCirclesByDids } from "./circle";
-import { getMembers } from "./member";
+import {
+    getCircleById,
+    getCircleByDid,
+    findProjectByShadowPostId,
+    getCirclesByDids,
+    isCirclePublished,
+} from "./circle";
+import { canViewUnpublishedCircle, getMembers } from "./member";
 import { getProposalById, getProposalReactions } from "./proposal"; // Use getProposalReactions
 import { getIssueById } from "./issue"; // Import getIssueById
 import { getTaskById } from "./task"; // Import getTaskById
 import { getGoalById } from "./goal"; // Import getGoalById
 import { getEventById } from "./event";
 import { features } from "./constants";
-import { getAuthorizedMembers } from "../auth/auth"; // Import the function to get authorized members
+import { getAuthorizedMembers, isAuthorized } from "../auth/auth"; // Import the function to get authorized members
 import { getPushCategoryForType, isPushEnabledForRecipient, resolvePushUrl, sendPushToUser } from "./push";
 import { getConnectionNotificationBody } from "../connection-copy";
 
@@ -1569,17 +1575,28 @@ export async function notifyTrackCommentMentions(
     // The song's artist, so the bell can open the song with the comment in view (2026-12-13). Kept as
     // `artistCircle`, reduced to name, handle and picture like every identity in a notification.
     const artistCircle = track.artistProfileId ? await getCircleById(track.artistProfileId) : null;
+    if (!artistCircle) return;
+
+    // Only people who can see the song (Tim, 2026-12-13), as post comment mentions only go to people
+    // who can see the post: the artist's music (the check the song's comments use), on a profile
+    // they may open (a draft only for those who may see it).
+    const canSeeSong = async (did: string): Promise<boolean> =>
+        (isCirclePublished(artistCircle) || (await canViewUnpublishedCircle(artistCircle, did))) &&
+        (await isAuthorized(did, track.artistProfileId, features.music.view));
+    const allowed = await Promise.all(mentionedUserPrivates.map((recipient) => canSeeSong(recipient.did!)));
+    const recipients = mentionedUserPrivates.filter((_, index) => allowed[index]);
+    if (recipients.length === 0) return;
 
     await sendNotifications(
         "comment_mention",
-        mentionedUserPrivates,
+        recipients,
         sanitizeObjectForJSON({
             user: author,
             comment,
             commentId: comment._id?.toString(),
             trackId: track._id?.toString(),
             trackTitle: track.title,
-            ...(artistCircle ? { artistCircle } : {}),
+            artistCircle,
         }),
     );
 }

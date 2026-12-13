@@ -263,6 +263,23 @@ describe("the @mention bell on a song comment", () => {
         expect(bell.content.commentId).toBe(id);
     });
 
+    // Only people who can see the song (Tim, 2026-12-13).
+    test("not to someone who can't see the artist's music", async () => {
+        fakeDb.col("Circles").docs[0].accessRules = { music: { view: ["admins", "members"] } };
+        fakeDb.col("Members").docs.push({ userDid: FAN, circleId: ARTIST_ID, userGroups: ["members"] });
+        fakeDb.setAggregateResult("Members", fakeDb.col("Members").docs, { applyLeadingMatch: true });
+        await comment(FAN, TRACK_ID, `hey ${mentionOf(OTHER_FAN)} and ${mentionOf(MEMBER)}`);
+        expect(mentionBells(OTHER_FAN)).toEqual([]);
+        expect(mentionBells(MEMBER).length).toBe(1);
+    });
+
+    test("not while the artist's profile is a draft, except to those who may see it", async () => {
+        Object.assign(fakeDb.col("Circles").docs[0], { publishStatus: "draft", createdBy: "did:test:uploader" });
+        await comment(ADMIN, TRACK_ID, `hey ${mentionOf(OTHER_FAN)} and ${mentionOf(SECOND_ADMIN)}`);
+        expect(mentionBells(OTHER_FAN)).toEqual([]);
+        expect(mentionBells(SECOND_ADMIN).length).toBe(1);
+    });
+
     test("the bell opens it", () => {
         const bellSource = readFileSync(join(process.cwd(), "src/components/layout/notifications.tsx"), "utf8");
         const mentionCase =
