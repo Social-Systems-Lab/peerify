@@ -12,7 +12,7 @@ import { getComment, updateComment, extractMentions } from "@/lib/data/feed";
 import { validateMentionPermissions } from "@/lib/data/chat";
 import { getCircleById } from "@/lib/data/circle";
 import { getUserByDid } from "@/lib/data/user";
-import { resolveActingAuthor } from "@/lib/data/acting-identity";
+import { resolveActingAuthor, canActAsAuthor } from "@/lib/data/acting-identity";
 import { notifyTrackComment, notifyTrackCommentMentions } from "@/lib/data/notifications";
 
 export async function createTrackCommentAction(
@@ -138,7 +138,8 @@ export async function editTrackCommentAction(
             return { success: false, message: "Comment not found" };
         }
 
-        if (comment.createdBy !== userDid) {
+        // Your own comments, and those posted as an artist you administer (2026-12-13).
+        if (!(await canActAsAuthor(userDid, comment.createdBy))) {
             return { success: false, message: "You are not authorized to edit this comment" };
         }
 
@@ -193,7 +194,7 @@ export async function deleteTrackCommentAction(commentId: string): Promise<{ suc
         }
 
         const canModerate = await isAuthorized(userDid, track.artistProfileId, features.music.manage);
-        if (comment.createdBy !== userDid && !canModerate) {
+        if (!canModerate && !(await canActAsAuthor(userDid, comment.createdBy))) {
             return { success: false, message: "You are not authorized to delete this comment" };
         }
 

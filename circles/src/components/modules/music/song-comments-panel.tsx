@@ -11,7 +11,7 @@ const TextareaAutosize = require("react-textarea-autosize");
 import { useToast } from "@/components/ui/use-toast";
 import { isAuthorized } from "@/lib/auth/client-auth";
 import { features } from "@/lib/data/constants";
-import { useActingIdentity } from "@/lib/utils/acting-identity";
+import { useActingIdentity, canActAsAuthorDid } from "@/lib/utils/acting-identity";
 import { MentionsInput, Mention } from "react-mentions";
 import RichText from "@/components/modules/feeds/RichText";
 import { UserPicture } from "@/components/modules/members/user-picture";
@@ -43,7 +43,8 @@ const SongCommentItem: React.FC<SongCommentItemProps> = ({ comment, user, circle
     const [isPending, startTransition] = useTransition();
     const { toast } = useToast();
 
-    const isAuthor = user && comment.createdBy === user.did;
+    // Your own comment, or one posted as an artist you administer (the server checks again).
+    const isAuthor = canActAsAuthorDid(user ?? undefined, comment.createdBy);
     const canModerate = isAuthorized(user ?? undefined, circle, features.music.manage);
 
     const handleEditSubmit = () => {

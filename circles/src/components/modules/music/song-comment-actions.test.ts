@@ -1,11 +1,13 @@
-// Run: IS_BUILD=true bun test src/components/modules/music/song-comment-create.test.ts
-// Posting a song comment (createTrackCommentAction).
+// Run: IS_BUILD=true bun test src/components/modules/music/song-comment-actions.test.ts
+// Song comment actions: posting, editing and deleting.
 //  - 2026-12-13: "Quote & reply" is gone from song comments. Fans don't reply to each other; only the
 //    artist answers a comment. An old client that still sends a quoted comment's id gets an ordinary
 //    comment: nothing about the quote is stored and no "replied to your comment" bell is sent.
 //  - 2026-12-13: a comment posted as an artist is shown with the artist's name and picture, but its
 //    bell notifications named the admin's own personal profile: the @mentioned fan, and the song's
 //    artist admins, saw who was behind the artist. They now name the identity the comment is shown as.
+//  - 2026-12-13: a comment posted as an artist can be edited and deleted by that artist's admins
+//    (before, only an account whose own did matched could edit, which never matched an artist comment).
 // The database is in-memory fakes; the session is stubbed, permissions are the real isAuthorized.
 
 import { beforeEach, describe, expect, mock, test } from "bun:test";
@@ -42,7 +44,7 @@ mock.module("@/lib/data/notifications", () => ({
     },
 }));
 
-const { createTrackCommentAction } = await import("./comment-actions");
+const { createTrackCommentAction, editTrackCommentAction, deleteTrackCommentAction } = await import("./comment-actions");
 
 const SONG_ARTIST_ID = "64c300000000000000000001"; // the artist whose song it is
 const ACTING_ARTIST_ID = "64c300000000000000000002"; // an artist the commenter administers
@@ -157,5 +159,56 @@ describe("song comment notifications name the identity the comment is shown as",
         expect(result.success).toBe(true);
         expect(result.comment?.createdBy).toBe(ADMIN);
         expect(calls[0].actor.did).toBe(ADMIN);
+    });
+});
+
+describe("comments posted as an artist: edit and delete", () => {
+    const ARTIST_COMMENT_ID = "64c3000000000000000000c2";
+    const OTHER_ADMIN = "did:test:someone-else";
+
+    beforeEach(() => {
+        fakeDb.col("Circles").docs.push(person(OTHER_ADMIN, "Someone Else"));
+        fakeDb.col("Comments").docs.push({
+            _id: new ObjectId(ARTIST_COMMENT_ID),
+            trackId: TRACK_ID,
+            parentCommentId: null,
+            content: "from the acting artist",
+            createdBy: ACTING_ARTIST_DID,
+            createdAt: new Date(),
+            reactions: {},
+            replies: 0,
+        });
+        fakeDb.col("Tracks").docs[0].commentCount = 2;
+    });
+
+    const contentOf = (id: string) => fakeDb.col("Comments").docs.find((c) => String(c._id) === id)?.content;
+
+    test("an admin of that artist can edit it, whatever persona they have selected", async () => {
+        const result = await editTrackCommentAction(ARTIST_COMMENT_ID, "edited by an admin");
+        expect(result.success).toBe(true);
+        expect(contentOf(ARTIST_COMMENT_ID)).toBe("edited by an admin");
+    });
+
+    test("someone who doesn't administer that artist can't edit or delete it", async () => {
+        sessionDid = OTHER_ADMIN;
+        expect((await editTrackCommentAction(ARTIST_COMMENT_ID, "hijack")).success).toBe(false);
+        expect(contentOf(ARTIST_COMMENT_ID)).toBe("from the acting artist");
+        expect((await deleteTrackCommentAction(ARTIST_COMMENT_ID)).success).toBe(false);
+        expect(contentOf(ARTIST_COMMENT_ID)).toBe("from the acting artist");
+    });
+
+    test("an admin who was removed from the artist can no longer edit it", async () => {
+        fakeDb.col("Members").docs[0].userGroups = ["members"];
+        expect((await editTrackCommentAction(ARTIST_COMMENT_ID, "too late")).success).toBe(false);
+    });
+
+    test("an admin of that artist can delete it", async () => {
+        expect((await deleteTrackCommentAction(ARTIST_COMMENT_ID)).success).toBe(true);
+        expect(contentOf(ARTIST_COMMENT_ID)).toBeUndefined();
+    });
+
+    test("a fan still can't edit someone else's comment", async () => {
+        sessionDid = FAN;
+        expect((await editTrackCommentAction(ARTIST_COMMENT_ID, "nope")).success).toBe(false);
     });
 });
