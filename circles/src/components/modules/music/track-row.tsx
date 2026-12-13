@@ -9,6 +9,7 @@ import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { MessageCircle } from "lucide-react";
 import { SongCommentsPanel } from "./song-comments-panel";
+import { markSongCommentsSeenAction } from "./comment-actions";
 import { OvateButton } from "./ovate-button";
 import { TrackFavoriteButton } from "./track-favorite-button";
 
@@ -18,6 +19,8 @@ type TrackRowProps = {
     durationSec?: number;
     streamUrl: string;
     initialCommentCount: number;
+    // Comments the viewer hasn't read: only for the artist's admins (Music.tsx decides), else absent.
+    unreadCommentCount?: number;
     // Total ovation count, present only when the viewer is an owner/admin of the
     // artist circle — Music.tsx computes and gates this server-side before the
     // prop ever reaches this client component. Never shown to the tapping fan.
@@ -39,6 +42,7 @@ export const TrackRow: React.FC<TrackRowProps> = ({
     durationSec,
     streamUrl,
     initialCommentCount,
+    unreadCommentCount,
     ovationCount,
     circle,
     user,
@@ -55,6 +59,14 @@ export const TrackRow: React.FC<TrackRowProps> = ({
         if (openComments) setShowComments(true);
     }, [openComments, highlightCommentId]);
     const [commentCount, setCommentCount] = useState(initialCommentCount);
+    const [unread, setUnread] = useState(unreadCommentCount ?? 0);
+
+    // Opening the comments clears the unread count (and marks those bells read).
+    useEffect(() => {
+        if (!showComments || unread === 0) return;
+        setUnread(0);
+        void markSongCommentsSeenAction(trackId);
+    }, [showComments, unread, trackId]);
 
     return (
         <li className="flex flex-col gap-2 rounded-lg border p-4">
@@ -69,6 +81,11 @@ export const TrackRow: React.FC<TrackRowProps> = ({
                 >
                     <MessageCircle className="h-4 w-4" />
                     <span className="text-xs">{commentCount}</span>
+                    {unread > 0 && (
+                        <span className="ml-1 rounded-full bg-red-600 px-1.5 py-0.5 text-[10px] font-semibold leading-none text-white">
+                            {unread} new<span className="sr-only"> unread {unread === 1 ? "comment" : "comments"}</span>
+                        </span>
+                    )}
                 </Button>
                 <OvateButton trackId={trackId} circle={circle} user={user} />
                 {canFavorite && (

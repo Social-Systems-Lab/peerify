@@ -96,6 +96,7 @@ export const createFakeDb = () => {
         deleteOne: (...a: any[]) => (cols[n] as any).deleteOne(...a),
         deleteMany: (...a: any[]) => (cols[n] as any).deleteMany(...a),
         updateOne: (...a: any[]) => (cols[n] as any).updateOne(...a),
+        updateMany: (...a: any[]) => (cols[n] as any).updateMany(...a),
         findOneAndUpdate: (...a: any[]) => (cols[n] as any).findOneAndUpdate(...a),
         aggregate: (pipeline: Doc[] = []) => ({
             toArray: async () => {

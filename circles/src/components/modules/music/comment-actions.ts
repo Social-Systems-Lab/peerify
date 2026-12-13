@@ -34,7 +34,12 @@ import { validateMentionPermissions } from "@/lib/data/chat";
 import { getCircleById } from "@/lib/data/circle";
 import { getUserByDid } from "@/lib/data/user";
 import { resolveActingAuthor, canActAsAuthor } from "@/lib/data/acting-identity";
-import { notifyArtistCommentResponse, notifyTrackComment, notifyTrackCommentMentions } from "@/lib/data/notifications";
+import {
+    markSongCommentNotificationsRead,
+    notifyArtistCommentResponse,
+    notifyTrackComment,
+    notifyTrackCommentMentions,
+} from "@/lib/data/notifications";
 
 export async function createTrackCommentAction(
     trackId: string,
@@ -97,7 +102,7 @@ export async function createTrackCommentAction(
         try {
             const artistCircle = await getCircleById(track.artistProfileId);
             if (artistCircle) {
-                await notifyTrackComment(track, artistCircle, newComment, author);
+                await notifyTrackComment(track, artistCircle, newComment, author, userDid);
 
                 if (mentions.length > 0) {
                     const mentionedCircles = (await Promise.all(mentions.map((m) => getCircleById(m.id)))).filter(
@@ -372,5 +377,21 @@ export async function setArtistReactionAction(
     } catch (error) {
         console.error("Failed to set the artist's reaction:", error);
         return { success: false, message: "Failed to react." };
+    }
+}
+
+// Opening a song's comments clears the unread count on it for this admin (and those bells). It only
+// ever touches the signed-in person's own notifications, so it needs no other check.
+export async function markSongCommentsSeenAction(trackId: string): Promise<{ success: boolean }> {
+    const userDid = await getAuthenticatedUserDid();
+    if (!userDid || typeof trackId !== "string" || !/^[0-9a-f]{24}$/i.test(trackId)) {
+        return { success: false };
+    }
+    try {
+        await markSongCommentNotificationsRead(userDid, trackId);
+        return { success: true };
+    } catch (error) {
+        console.error("Failed to mark song comments seen:", error);
+        return { success: false };
     }
 }

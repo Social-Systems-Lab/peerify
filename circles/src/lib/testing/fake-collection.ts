@@ -452,6 +452,20 @@ export const createFakeCollection = (initial: Doc[] = []) => {
             }
             return { acknowledged: true, matchedCount: 1, modifiedCount: 1 };
         },
+        // $set only (top-level or dotted paths), on every match.
+        async updateMany(filter: Doc, update: { $set?: Doc }) {
+            queries.push(filter);
+            const found = docs.filter((d) => matchesFilter(d, filter));
+            for (const doc of found) {
+                for (const [key, value] of Object.entries(update.$set ?? {})) {
+                    if (value === undefined) {
+                        throw new Error(`fake-collection: explicit undefined written to ${key}`);
+                    }
+                    setPath(doc, key, value);
+                }
+            }
+            return { acknowledged: true, matchedCount: found.length, modifiedCount: found.length };
+        },
         async findOneAndUpdate(filter: Doc, update: { $set?: Doc }, options?: { returnDocument?: "before" | "after" }) {
             queries.push(filter);
             const found = docs.find((d) => matchesFilter(d, filter));

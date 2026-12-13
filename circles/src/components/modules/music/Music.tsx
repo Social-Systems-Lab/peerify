@@ -6,6 +6,7 @@ import { features } from "@/lib/data/constants";
 import { getTracksByCircleId, getTrackOvationCount } from "@/lib/data/track";
 import { getUserPrivate } from "@/lib/data/user";
 import { getTrackFavoriteState } from "@/lib/data/track-favorites";
+import { getUnreadSongCommentCounts } from "@/lib/data/notifications";
 import { signAudioToken } from "@/lib/audio/audio-token";
 import TrackUploadForm from "@/components/modules/music/track-upload-form";
 import TrackRow from "@/components/modules/music/track-row";
@@ -67,12 +68,22 @@ export default async function MusicModule({ circle, openTrackId, openCommentId }
         tracks.map((track) => track._id!.toString()),
     );
 
+    // The artist's admins see how many comments on each song they haven't read (their own bells).
+    const unreadCommentCounts =
+        canManageMusic && userDid
+            ? await getUnreadSongCommentCounts(
+                  userDid,
+                  tracks.map((track) => track._id!.toString()),
+              )
+            : {};
+
     const tracksWithUrls = await Promise.all(
         tracks.map(async (track) => ({
             id: track._id!.toString(),
             title: track.title,
             durationSec: track.durationSec,
             commentCount: track.commentCount ?? 0,
+            unreadCommentCount: canManageMusic ? (unreadCommentCounts[track._id!.toString()] ?? 0) : undefined,
             ovationCount: canManageMusic ? await getTrackOvationCount(track._id!.toString()) : undefined,
             streamUrl: `/api/peerify/audio?t=${encodeURIComponent(
                 await signAudioToken({ trackId: track._id!.toString(), previewKey: track.previewKey }),
@@ -111,6 +122,7 @@ export default async function MusicModule({ circle, openTrackId, openCommentId }
                                 durationSec={track.durationSec}
                                 streamUrl={track.streamUrl}
                                 initialCommentCount={track.commentCount}
+                                unreadCommentCount={track.unreadCommentCount}
                                 ovationCount={track.ovationCount}
                                 circle={circle}
                                 user={user}

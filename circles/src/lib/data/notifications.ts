@@ -26,6 +26,7 @@ import {
 } from "@/models/models";
 import {
     AdminInvitations,
+    Comments,
     CrewApplications,
     DefaultNotificationSettings,
     EventHostChangeRequests,
@@ -1384,14 +1385,24 @@ export async function notifyCommentMentions(
 /**
  * Notifies the artist circle's admins when someone comments on one of their songs.
  */
-export async function notifyTrackComment(track: Track, artistCircle: Circle, comment: Comment, commenter: Circle): Promise<void> {
+export async function notifyTrackComment(
+    track: Track,
+    artistCircle: Circle,
+    comment: Comment,
+    commenter: Circle,
+    actingUserDid?: string,
+): Promise<void> {
     try {
         // Don't notify if the commenter is the one who uploaded the track
         if (track.createdBy === comment.createdBy) {
             return;
         }
 
-        const admins = await getAuthorizedMembers(artistCircle, features.music.manage);
+        // Nor the admin who wrote it, as themselves or as the artist (2026-12-13): it would show up as
+        // an unread comment on their own Music tab.
+        const admins = (await getAuthorizedMembers(artistCircle, features.music.manage)).filter(
+            (admin) => !actingUserDid || admin.did !== actingUserDid,
+        );
         const recipientPrivates = (
             await Promise.all(admins.map((admin) => (admin.did ? getUserPrivate(admin.did) : null)))
         ).filter((up): up is UserPrivate => up !== null);
@@ -1414,6 +1425,47 @@ export async function notifyTrackComment(track: Track, artistCircle: Circle, com
     } catch (error) {
         console.error("🔔 [NOTIFY] Error sending track comment notification:", error);
     }
+}
+
+// --- Unread song comments on the artist's Music tab (2026-12-13) --------------------------------
+// The count is the admin's own unread "<person> commented on your song" bells for that song, counting
+// only comments that are still there; opening the song's comments marks those bells read. Each admin
+// has their own count, and nothing is stored apart from the notifications themselves.
+
+/** Unread comments per song (trackId -> count) for one admin; songs with none are left out. */
+export async function getUnreadSongCommentCounts(userDid: string, trackIds: string[]): Promise<Record<string, number>> {
+    if (!userDid || trackIds.length === 0) return {};
+    const unread = await Notifications.find(
+        { userId: userDid, type: "track_comment", isRead: false, "content.trackId": { $in: trackIds } },
+        { projection: { content: 1 } },
+    ).toArray();
+    const commentIds = Array.from(
+        new Set(
+            unread
+                .map((notification) => notification.content?.commentId)
+                .filter((id): id is string => typeof id === "string" && ObjectId.isValid(id)),
+        ),
+    );
+    if (commentIds.length === 0) return {};
+    const live = await Comments.find(
+        { _id: { $in: commentIds.map((id) => new ObjectId(id)) }, trackId: { $in: trackIds } },
+        { projection: { _id: 1, trackId: 1 } },
+    ).toArray();
+    const counts: Record<string, number> = {};
+    for (const comment of live) {
+        const trackId = String(comment.trackId);
+        counts[trackId] = (counts[trackId] ?? 0) + 1;
+    }
+    return counts;
+}
+
+/** Marks one person's unread "commented on your song" bells for one song read. Only their own. */
+export async function markSongCommentNotificationsRead(userDid: string, trackId: string): Promise<void> {
+    if (!userDid || !trackId) return;
+    await Notifications.updateMany(
+        { userId: userDid, type: "track_comment", isRead: false, "content.trackId": trackId },
+        { $set: { isRead: true } },
+    );
 }
 
 /**

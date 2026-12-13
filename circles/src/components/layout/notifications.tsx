@@ -609,9 +609,9 @@ export const Notifications = ({
                               ? `/circles/${circleHandle}/music`
                               : null)
                     );
-                case "track_comment":
-                    return notification.trackId ? `/circles/${circleHandle}/music` : null;
                 // The song's comments open with this comment in view (Music.tsx reads track and comment).
+                // Several comments on one song share a row: the newest is the one shown.
+                case "track_comment":
                 case "track_comment_artist_reply":
                 case "track_comment_artist_reaction":
                     return notification.trackId && notification.circle?.handle
