@@ -68,3 +68,34 @@ describe("menus sit above dialogs", () => {
         expect(toastZ > 0 && menuZ.every((z) => z < toastZ)).toBe(true);
     });
 });
+
+// Confirm dialogs (components/ui/confirm-dialog.tsx, on alert-dialog.tsx) open on top of other dialogs:
+// asked from inside the song Comments dialog or group settings, they must not sit behind it
+// (2026-12-13). They stay below the menus and the toasts.
+describe("confirm dialogs sit above other dialogs, below menus", () => {
+    const alertSource = read("components/ui/alert-dialog.tsx");
+    const alertZ = [/"fixed inset-0 z-\[(\d+)\]/, /"fixed left-\[50%\] top-\[50%\] z-\[(\d+)\]/]
+        .map((pattern) => Number(pattern.exec(alertSource)?.[1]))
+        .filter((z) => z > 0);
+    const dialogZ = Math.max(
+        ...zOf(read("components/ui/dialog.tsx")),
+        ...files(SRC).flatMap((path) =>
+            Array.from(readFileSync(path, "utf8").matchAll(/<DialogContent\b[^>]*?className="([^"]*)"/g), (m) =>
+                zOf(m[1]),
+            ).flat(),
+        ),
+    );
+
+    test("the backdrop and the box both have a layer", () => {
+        expect(alertZ.length).toBe(2);
+    });
+
+    test("above every dialog, raised ones included", () => {
+        expect(alertZ.every((z) => z > dialogZ)).toBe(true);
+    });
+
+    test("below the menus and the toasts", () => {
+        const toastZ = Number(/fixed top-0 z-\[(\d+)\]/.exec(read("components/ui/toast.tsx"))?.[1]);
+        expect(alertZ.every((z) => menuZ.every((menu) => z < menu) && z < toastZ)).toBe(true);
+    });
+});

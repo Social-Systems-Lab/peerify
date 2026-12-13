@@ -63,6 +63,7 @@ import {
     withdrawConnectRequestAction,
 } from "@/components/modules/home/actions";
 import { useToast } from "@/components/ui/use-toast";
+import { useConfirmDialog } from "@/components/ui/confirm-dialog";
 
 export const renderCircleSuggestion = (
     suggestion: any,
@@ -1540,6 +1541,7 @@ const TopicCard: React.FC<{
     onTopicLoaded?: () => void;
     navigationRequest?: TopicNavigationRequest | null;
 }> = ({ message, conversationId, user, onTopicOpen, onTopicLoaded, navigationRequest }) => {
+    const { confirm, confirmDialog } = useConfirmDialog();
     const thread = message.thread;
     const messageId = message.id || message._id;
     const cardRef = useRef<HTMLDivElement>(null);
@@ -1789,7 +1791,12 @@ const TopicCard: React.FC<{
     };
 
     const handleDeleteReply = async (replyId: string) => {
-        if (!window.confirm("Are you sure you want to delete this reply?")) {
+        const confirmed = await confirm({
+            title: "Delete this reply?",
+            description: "It will be removed for everyone in the chat. This can't be undone.",
+            confirmLabel: "Delete",
+        });
+        if (!confirmed) {
             return;
         }
 
@@ -2228,6 +2235,7 @@ const TopicCard: React.FC<{
                     </div>
                 </div>
             )}
+            {confirmDialog}
         </div>
     );
 };
@@ -2376,6 +2384,7 @@ export const ChatRoomComponent: React.FC<{
     chatProvider?: "matrix" | "mongo";
 }> = ({ chatRoom, setSelectedChat, circle, inToolbox, chatProvider }) => {
     const [messages, setMessages] = useState<ChatMessage[]>([]);
+    const { confirm, confirmDialog } = useConfirmDialog();
     const messagesEndRef = useRef<HTMLDivElement>(null);
     const scrollContainerRef = useRef<HTMLDivElement>(null);
     const hasInitiallyScrolledRef = useRef(false);
@@ -2602,7 +2611,12 @@ export const ChatRoomComponent: React.FC<{
     };
 
     const handleDelete = async (message: ChatMessage) => {
-        if (window.confirm("Are you sure you want to delete this message?")) {
+        const confirmed = await confirm({
+            title: "Delete this message?",
+            description: "It will be removed for everyone in the chat. This can't be undone.",
+            confirmLabel: "Delete",
+        });
+        if (confirmed) {
             const originalRoomMessages = roomMessages[message.roomId] || [];
             const originalIndex = originalRoomMessages.findIndex((m) => m.id === message.id);
             // Optimistic UI update
@@ -3050,6 +3064,7 @@ export const ChatRoomComponent: React.FC<{
                     onCreated={() => {}}
                 />
             )}
+            {confirmDialog}
         </>
     );
 };

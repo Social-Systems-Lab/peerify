@@ -16,6 +16,7 @@ import {
 } from "@/models/models";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/use-toast";
+import { useConfirmDialog } from "@/components/ui/confirm-dialog";
 import { UserPicture } from "@/components/modules/members/user-picture";
 import { getPublishTime } from "@/lib/utils";
 import {
@@ -102,6 +103,7 @@ export const ArtistCommentResponse: React.FC<ArtistCommentResponseProps> = ({
     const [mode, setMode] = useState<"view" | "replying" | "editing">("view");
     const [isPending, startTransition] = useTransition();
     const { toast } = useToast();
+    const { confirm, confirmDialog } = useConfirmDialog();
 
     const commentId = comment._id!;
     const reply = comment.artistReply;
@@ -150,8 +152,13 @@ export const ArtistCommentResponse: React.FC<ArtistCommentResponseProps> = ({
             }
         });
 
-    const removeReply = () => {
-        if (!window.confirm(`Delete ${artist.name}'s reply?`)) return;
+    const removeReply = async () => {
+        const confirmed = await confirm({
+            title: `Delete ${artist.name}'s reply?`,
+            description: "The comment stays. This can't be undone.",
+            confirmLabel: "Delete",
+        });
+        if (!confirmed) return;
         startTransition(async () => {
             const result = await deleteArtistReplyAction(commentId);
             if (result.success) {
@@ -210,7 +217,7 @@ export const ArtistCommentResponse: React.FC<ArtistCommentResponseProps> = ({
                                         type="button"
                                         className="h-9 px-1 font-medium text-red-600 hover:underline"
                                         disabled={isPending}
-                                        onClick={removeReply}
+                                        onClick={() => void removeReply()}
                                     >
                                         Delete
                                     </button>
@@ -275,6 +282,7 @@ export const ArtistCommentResponse: React.FC<ArtistCommentResponseProps> = ({
                     onCancel={() => setMode("view")}
                 />
             )}
+            {confirmDialog}
         </div>
     );
 };

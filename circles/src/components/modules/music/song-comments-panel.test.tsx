@@ -1,42 +1,53 @@
 // Run: IS_BUILD=true bun test src/components/modules/music/song-comments-panel.test.tsx
-// Your own song comment (2026-12-13): the ⋯ menu has Edit and Delete, Delete asks first, and the
-// question says when the artist's reply and reactions go with it. The menu's layer is checked in
+// Your own song comment (2026-12-13): the ⋯ menu has Edit and Delete, Delete asks first (a Peerify
+// confirm dialog, components/ui/confirm-dialog.tsx), and says when the artist's reply and reactions
+// go with it. The menu's layer is checked in
 // src/components/ui/dropdown-layer.test.ts; who may edit or delete in song-comment-actions.test.ts.
 
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "fs";
 import { join } from "path";
 
-const { deleteConfirmText } = await import("./song-comments-panel");
+const { deleteCommentConfirm } = await import("./song-comments-panel");
 const source = readFileSync(join(process.cwd(), "src/components/modules/music/song-comments-panel.tsx"), "utf8");
 
 const comment = { _id: "c1", content: "hi", author: { name: "Akro Batim" } } as any;
 
-describe("deleting asks first", () => {
+describe("deleting asks first, in a Peerify dialog (not the browser's pop-up)", () => {
     test("your own comment", () => {
-        expect(deleteConfirmText(comment, true)).toBe("Delete your comment?");
+        expect(deleteCommentConfirm(comment, true)).toEqual({
+            title: "Delete your comment?",
+            description: "This can't be undone.",
+            confirmLabel: "Delete",
+        });
     });
 
     test("an artist admin removing a fan's comment sees whose it is", () => {
-        expect(deleteConfirmText(comment, false)).toBe("Delete Akro Batim's comment?");
+        expect(deleteCommentConfirm(comment, false).title).toBe("Delete Akro Batim's comment?");
     });
 
     test("says when the artist's reply goes too", () => {
         const answered = { ...comment, artistReply: { content: "thanks", createdAt: new Date() } };
-        expect(deleteConfirmText(answered, true)).toContain(
-            "The artist's reply and reactions on it will be deleted too.",
+        expect(deleteCommentConfirm(answered, true).description).toBe(
+            "The artist's reply and reactions on it will be deleted too. This can't be undone.",
         );
     });
 
     test("and when only reactions go", () => {
-        expect(deleteConfirmText({ ...comment, artistReactions: ["heart"] }, true)).toContain("deleted too");
-        expect(deleteConfirmText({ ...comment, artistReactions: [] }, true)).toBe("Delete your comment?");
+        expect(deleteCommentConfirm({ ...comment, artistReactions: ["heart"] }, true).description).toContain(
+            "deleted too",
+        );
+        expect(deleteCommentConfirm({ ...comment, artistReactions: [] }, true).description).toBe(
+            "This can't be undone.",
+        );
     });
 
     test("nothing is deleted unless the question is confirmed", () => {
         const handler = source.slice(source.indexOf("const handleDelete"), source.indexOf("const handleEditKeyDown"));
-        expect(handler).toContain("if (!window.confirm(deleteConfirmText(comment, isAuthor))) return;");
-        expect(handler.indexOf("window.confirm") < handler.indexOf("deleteTrackCommentAction")).toBe(true);
+        expect(handler).toContain("if (!(await confirm(deleteCommentConfirm(comment, isAuthor)))) return;");
+        expect(handler.indexOf("await confirm(") < handler.indexOf("deleteTrackCommentAction")).toBe(true);
+        expect(source).toContain("{confirmDialog}");
+        expect(source).not.toContain("window.confirm");
     });
 });
 

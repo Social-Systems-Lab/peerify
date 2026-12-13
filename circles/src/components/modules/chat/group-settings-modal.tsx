@@ -11,6 +11,7 @@ import { CirclePicture } from "../circles/circle-picture";
 import { useAtom, useAtomValue } from "jotai";
 import { useRouter } from "next/navigation";
 import { useIsCompact } from "@/components/utils/use-is-compact";
+import { useConfirmDialog } from "@/components/ui/confirm-dialog";
 
 interface GroupSettingsModalProps {
     open: boolean;
@@ -392,6 +393,7 @@ function InfoTab({
 
 // Members Tab Component
 function MembersTab({ chatRoom, isAdmin }: { chatRoom: ChatRoomDisplay; isAdmin: boolean }) {
+    const { confirm, confirmDialog } = useConfirmDialog();
     const user = useAtomValue(userAtom);
     const [members, setMembers] = useState<any[]>([]);
     const [isLoading, setIsLoading] = useState(true);
@@ -421,7 +423,13 @@ function MembersTab({ chatRoom, isAdmin }: { chatRoom: ChatRoomDisplay; isAdmin:
     }, [chatRoom._id]);
 
     const handlePromote = async (memberDid: string) => {
-        if (!confirm("Are you sure you want to make this user an admin?")) {
+        const confirmed = await confirm({
+            title: "Make this member an admin?",
+            description: "Admins can manage the group: its name, picture and members.",
+            confirmLabel: "Make admin",
+            destructive: false,
+        });
+        if (!confirmed) {
             return;
         }
 
@@ -446,7 +454,12 @@ function MembersTab({ chatRoom, isAdmin }: { chatRoom: ChatRoomDisplay; isAdmin:
     };
 
     const handleRemove = async (memberDid: string) => {
-        if (!confirm("Are you sure you want to remove this member?")) {
+        const confirmed = await confirm({
+            title: "Remove this member?",
+            description: "They can be added again later.",
+            confirmLabel: "Remove",
+        });
+        if (!confirmed) {
             return;
         }
 
@@ -709,6 +722,7 @@ function MembersTab({ chatRoom, isAdmin }: { chatRoom: ChatRoomDisplay; isAdmin:
                     </div>
                 )}
             </div>
+            {confirmDialog}
         </div>
     );
 }
@@ -877,6 +891,7 @@ function MediaTab({ chatRoom, isActive }: { chatRoom: ChatRoomDisplay; isActive:
 
 // Settings Tab Component
 function SettingsTab({ chatRoom, isAdmin }: { chatRoom: ChatRoomDisplay; isAdmin: boolean }) {
+    const { confirm, confirmDialog } = useConfirmDialog();
     const [isLeaving, setIsLeaving] = useState(false);
     const [isDeleting, setIsDeleting] = useState(false);
     const [announcementBody, setAnnouncementBody] = useState("");
@@ -918,7 +933,13 @@ function SettingsTab({ chatRoom, isAdmin }: { chatRoom: ChatRoomDisplay; isAdmin
     };
 
     const handleLeaveGroup = async () => {
-        if (!confirm(`Are you sure you want to leave this ${chatRoom.isDirect ? "chat" : "group"}?`)) {
+        const kind = chatRoom.isDirect ? "chat" : "group";
+        const confirmed = await confirm({
+            title: `Leave this ${kind}?`,
+            description: `You won't get its messages any more.`,
+            confirmLabel: "Leave",
+        });
+        if (!confirmed) {
             return;
         }
 
@@ -942,7 +963,12 @@ function SettingsTab({ chatRoom, isAdmin }: { chatRoom: ChatRoomDisplay; isAdmin
     };
 
     const handleDeleteGroup = async () => {
-        if (!confirm("Are you sure you want to delete this group? This action cannot be undone.")) {
+        const confirmed = await confirm({
+            title: "Delete this group?",
+            description: "It is deleted for everyone in it. This can't be undone.",
+            confirmLabel: "Delete group",
+        });
+        if (!confirmed) {
             return;
         }
 
@@ -1026,6 +1052,7 @@ function SettingsTab({ chatRoom, isAdmin }: { chatRoom: ChatRoomDisplay; isAdmin
                     {isDeleting ? "Deleting..." : "Delete Group"}
                 </button>
             )}
+            {confirmDialog}
         </div>
     );
 }

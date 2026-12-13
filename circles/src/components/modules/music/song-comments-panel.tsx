@@ -34,12 +34,19 @@ import {
     deleteTrackCommentAction,
 } from "./comment-actions";
 import { ArtistCommentResponse, ArtistResponsePatch } from "./artist-comment-response";
+import { ConfirmOptions, useConfirmDialog } from "@/components/ui/confirm-dialog";
 
-// Deleting a comment also takes the artist's reply and reactions on it (they are kept on the comment).
-export const deleteConfirmText = (comment: CommentDisplay, isOwn: boolean): string => {
-    const base = isOwn ? "Delete your comment?" : `Delete ${comment.author?.name ?? "this"}'s comment?`;
+// What the Delete confirm says. Deleting a comment also takes the artist's reply and reactions on it
+// (they are kept on the comment).
+export const deleteCommentConfirm = (comment: CommentDisplay, isOwn: boolean): ConfirmOptions => {
     const answered = !!comment.artistReply || (comment.artistReactions?.length ?? 0) > 0;
-    return answered ? `${base} The artist's reply and reactions on it will be deleted too.` : base;
+    return {
+        title: isOwn ? "Delete your comment?" : `Delete ${comment.author?.name ?? "this"}'s comment?`,
+        description: answered
+            ? "The artist's reply and reactions on it will be deleted too. This can't be undone."
+            : "This can't be undone.",
+        confirmLabel: "Delete",
+    };
 };
 
 type SongCommentItemProps = {
@@ -70,6 +77,7 @@ const SongCommentItem: React.FC<SongCommentItemProps> = ({
     const [editContent, setEditContent] = useState(comment.content);
     const [isPending, startTransition] = useTransition();
     const { toast } = useToast();
+    const { confirm, confirmDialog } = useConfirmDialog();
 
     // Your own comment, or one posted as an artist you administer (the server checks again).
     const isAuthor = canActAsAuthorDid(user ?? undefined, comment.createdBy);
@@ -97,9 +105,9 @@ const SongCommentItem: React.FC<SongCommentItemProps> = ({
         });
     };
 
-    const handleDelete = () => {
+    const handleDelete = async () => {
         if (isPending) return;
-        if (!window.confirm(deleteConfirmText(comment, isAuthor))) return;
+        if (!(await confirm(deleteCommentConfirm(comment, isAuthor)))) return;
         startTransition(async () => {
             const result = await deleteTrackCommentAction(comment._id!);
             if (result.success) {
@@ -240,7 +248,7 @@ const SongCommentItem: React.FC<SongCommentItemProps> = ({
                                     <span>Edit</span>
                                 </DropdownMenuItem>
                             )}
-                            <DropdownMenuItem onClick={handleDelete} className="text-red-600">
+                            <DropdownMenuItem onClick={() => void handleDelete()} className="text-red-600">
                                 <Trash2 className="mr-2 h-4 w-4" />
                                 <span>Delete</span>
                             </DropdownMenuItem>
@@ -248,6 +256,7 @@ const SongCommentItem: React.FC<SongCommentItemProps> = ({
                     </DropdownMenu>
                 </div>
             )}
+            {confirmDialog}
         </div>
     );
 };
