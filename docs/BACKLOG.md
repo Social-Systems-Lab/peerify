@@ -1,6 +1,6 @@
 # Peerify backlog
 
-_Last updated: 12 December 2026_
+_Last updated: 13 December 2026_
 
 Each item can become one GitHub issue: the heading is the issue title, and the rest is the issue body. Sizes are rough guesses (S = under a day, M = 1–3 days, L = more than 3 days). Priorities are suggestions: **P1** means now (the December–January artist onboarding push), **P2** means soon after, **P3** means later.
 
@@ -21,6 +21,12 @@ Each item can become one GitHub issue: the heading is the issue title, and the r
 - **Waiting until 2027:** hosts reply as the venue and identity-safe messaging (items 23 and 24), the venue option at signup (item 28), and the Peerify Billboard (item 75).
 
 ## Recently shipped
+
+- **On staging, 13 December 2026 (goes out with the next release):**
+  - **Song comments:** the artist replies and reacts (❤️ 🙏 🔥 😂) as the artist; the commenter gets a bell that opens the comment. Fans edit and delete their own comments. Admins see "N new" on each song. "Comment as <profile>" above the comment box, and "Reply as <Artist>" as a green button. Quote & reply removed on song comments.
+  - **Confirm dialogs:** a Peerify dialog instead of the browser's pop-up for deleting comments, replies and chat messages, and in group settings.
+  - **Noticeboard fixes:** the post and comment ⋯ menus open on top of the post dialogs, not behind them. When an admin comments as an artist, the bells ("commented on your post", "replied", "mentioned you") name the artist, not the admin, and the admin gets no bell about their own comment.
+  - **Mentions:** song-comment mention bells open the comment and go only to people who can see the song. Chat mentions link by the account's id, so a deleted person's reused handle never points old mentions at someone new.
 
 - **Messaging** (12 December 2026):
   - A visible "New message" button on the Messages page and in the side panel.
@@ -219,6 +225,7 @@ Each item can become one GitHub issue: the heading is the issue title, and the r
 - **Problem:** A guest pressing "Message the organisers" reaches the one person who confirmed them, not the venue.
 - **Proposal:** Build on the existing booking enquiry: a group conversation between the guest and all the venue's admins, linked to the venue. Showing the venue itself as the sender is a separate, larger step.
 - **Done when:** A guest's message reaches all the venue's admins, and any of them can answer.
+- **Note (13 December 2026):** in messages, admins should reply as the profile (venue, artist) by default, not as themselves, the way song comments already show "Comment as <profile>" and "Reply as <Artist>". Design it together with item 24.
 
 ### 24. Message a host without revealing who they are
 - **Area:** Messaging, Privacy · **Type:** Feature · **Priority:** P2 (January 2027) · **Size:** M
@@ -551,9 +558,25 @@ Each item can become one GitHub issue: the heading is the issue title, and the r
 - **Background:** The same fix has been made three times (ContentPreview, MobileEventsPanel, EventsPanel).
 - **Done when:** One shared hook replaces the three copies.
 
-### 54. Do we have @mentions?
-- **Area:** Posts · **Type:** Investigation · **Priority:** P3 · **Size:** S
-- **Done when:** We know whether @mentions work on Peerify (Kamooni has them), and an issue is filed if not.
+### 54. @mentions: where they work, and what's next
+- **Area:** Posts, Comments, Chat · **Type:** Investigation done → Feature · **Priority:** P3 · **Size:** M
+- **Findings (code check, 13 December 2026):**
+
+  | Place | Type @ and pick someone? | Becomes a profile link? | Bell for the person? |
+  |---|---|---|---|
+  | Chat messages | Yes, from the people in that chat | Yes | No mention bell, only the usual new-message notice |
+  | Noticeboard, Community and Crew posts | No, picker switched off for launch | Only hand-typed link code | Only hand-typed |
+  | Comments on those posts | No, switched off for launch | Only hand-typed | Only hand-typed |
+  | Song comments | Yes | Yes | Yes, opens the comment; only if they can see the song |
+  | Comments under events (and tasks, goals, proposals) | Yes (older comment box) | Yes | Yes, if they can see the post |
+  | Event descriptions | No | A hand-typed link is a plain link | No |
+
+  - Outside chat you can only mention personal profiles you're linked to (followed, following, or a DM); the server refuses anyone else.
+  - A stranger reading the mention sees only name, handle and picture (the limited profile).
+  - **A public @mention reveals a connection:** since you can only mention people you're linked to, every "@Name" in a song or event comment tells readers those two people know each other. Consider this together with Contacts-only profiles (item 63).
+  - **Deleted people:** their name stays in other people's posts and comments (the link leads to "not found"). Chat mentions now link by id (13 December 2026); older chat mentions still link by handle.
+- **Next:** bring the picker back to posts and post comments, rebuilt on the working chat and song comment path. Decide whether public mentions need the person's consent. Show "Deleted account" for mentions of deleted people (as item 26 does for authors). Possibly a chat mention bell.
+- **Done when:** Mentions work the same way in posts, post comments, song comments and chat, with the privacy decisions above made.
 
 ### 66. Admin dashboard messages never appear
 - **Area:** Admin · **Type:** Bug · **Priority:** P3 · **Size:** S
