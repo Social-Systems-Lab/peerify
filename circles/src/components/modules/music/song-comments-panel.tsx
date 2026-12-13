@@ -3,7 +3,7 @@
 import React, { KeyboardEvent, useEffect, useMemo, useState, useTransition } from "react";
 import { Circle, CommentDisplay, UserPrivate } from "@/models/models";
 import { Button } from "@/components/ui/button";
-import { Edit, Loader2, MoreHorizontal, Quote, Trash2 } from "lucide-react";
+import { Edit, Loader2, MoreHorizontal, Trash2 } from "lucide-react";
 import { UNVERIFIED_PROFILE_EXPLAINER } from "@/lib/auth/verification";
 import { getPublishTime } from "@/lib/utils";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -29,24 +29,15 @@ import {
     deleteTrackCommentAction,
 } from "./comment-actions";
 
-const QUOTE_SNIPPET_MAX = 140;
-
-const truncateForQuote = (content: string): string => {
-    // Strip mention markup ([display](/circles/id)) down to the display text for readability.
-    const plain = content.replace(/\[([^\]]+)\]\(\/circles\/[^)]+\)/g, "$1");
-    return plain.length > QUOTE_SNIPPET_MAX ? `${plain.slice(0, QUOTE_SNIPPET_MAX).trimEnd()}…` : plain;
-};
-
 type SongCommentItemProps = {
     comment: CommentDisplay;
     user: UserPrivate | null;
     circle: Circle;
     onDelete: (commentId: string) => void;
     onEdited: (commentId: string, content: string) => void;
-    onQuote: (commentId: string, snippet: string) => void;
 };
 
-const SongCommentItem: React.FC<SongCommentItemProps> = ({ comment, user, circle, onDelete, onEdited, onQuote }) => {
+const SongCommentItem: React.FC<SongCommentItemProps> = ({ comment, user, circle, onDelete, onEdited }) => {
     const [isEditing, setIsEditing] = useState(false);
     const [editContent, setEditContent] = useState(comment.content);
     const [isPending, startTransition] = useTransition();
@@ -136,13 +127,6 @@ const SongCommentItem: React.FC<SongCommentItemProps> = ({ comment, user, circle
                 </div>
                 <div className="mt-1 flex items-center gap-4 text-xs text-gray-500">
                     <div>{getPublishTime(comment.createdAt)}</div>
-                    <div
-                        onClick={() => onQuote(comment._id!, truncateForQuote(comment.content))}
-                        className="flex cursor-pointer items-center gap-1 font-medium hover:underline"
-                    >
-                        <Quote className="h-3 w-3" />
-                        Quote &amp; reply
-                    </div>
                 </div>
             </div>
 
@@ -185,7 +169,6 @@ export const SongCommentsPanel: React.FC<SongCommentsPanelProps> = ({ trackId, c
     const [isLoading, setIsLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [newContent, setNewContent] = useState("");
-    const [quotedCommentId, setQuotedCommentId] = useState<string | null>(null);
     const [isSubmitting, setIsSubmitting] = useState(false);
     const { toast } = useToast();
     const postingAsCircle = useActingIdentity();
@@ -221,9 +204,7 @@ export const SongCommentsPanel: React.FC<SongCommentsPanelProps> = ({ trackId, c
         if (!newContent.trim() || isSubmitting || !user) return;
 
         const content = newContent.trim();
-        const quotingCommentId = quotedCommentId ?? undefined;
         setNewContent("");
-        setQuotedCommentId(null);
         setIsSubmitting(true);
 
         const tempComment: CommentDisplay = {
@@ -242,7 +223,7 @@ export const SongCommentsPanel: React.FC<SongCommentsPanelProps> = ({ trackId, c
 
         (async () => {
             try {
-                const result = await createTrackCommentAction(trackId, content, postingAsCircle?._id, quotingCommentId);
+                const result = await createTrackCommentAction(trackId, content, postingAsCircle?._id);
                 if (result.success && result.comment) {
                     const newComment = { ...result.comment, author: (postingAsCircle as Circle) ?? result.comment.author };
                     updateComments((prev) => prev.map((c) => (c._id === tempComment._id ? newComment : c)));
@@ -268,11 +249,6 @@ export const SongCommentsPanel: React.FC<SongCommentsPanelProps> = ({ trackId, c
             e.preventDefault();
             handleAddComment();
         }
-    };
-
-    const handleQuote = (commentId: string, snippet: string) => {
-        setQuotedCommentId(commentId);
-        setNewContent(`> ${snippet}\n\n`);
     };
 
     return (
@@ -303,7 +279,6 @@ export const SongCommentsPanel: React.FC<SongCommentsPanelProps> = ({ trackId, c
                                             prev.map((c) => (c._id === id ? { ...c, content } : c)),
                                         )
                                     }
-                                    onQuote={handleQuote}
                                 />
                             ))
                         ) : (

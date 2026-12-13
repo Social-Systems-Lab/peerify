@@ -415,9 +415,8 @@ export const commentSchema = z.object({
     postId: z.string().optional(), // Present for post comments; mutually exclusive with trackId
     trackId: z.string().optional(), // Present for song comments; mutually exclusive with postId
     parentCommentId: z.string().nullable(), // Null for root-level comments
-    // Set only when this comment was composed via the "Quote & reply" affordance on
-    // another comment (song comments only, so far). Metadata for notification targeting
-    // ONLY — comments stay flat; this never drives rendering or a threaded UI.
+    // Old song comments only: set when a comment was written with "Quote & reply", which was
+    // removed on song comments on 2026-12-13. Never set any more; nothing reads it.
     quotedCommentId: z.string().optional(),
     content: z.string(),
     createdBy: didSchema,

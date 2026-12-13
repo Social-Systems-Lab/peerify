@@ -119,8 +119,8 @@ export const hasUserOvatedTrack = async (trackId: string, userDid: string): Prom
     return !!existing;
 };
 
-// Comments on a track are always flat (no threading/replies — see PEERIFY_CONTEXT.md).
-// A "reply" is just a new top-level comment; parentCommentId is always null.
+// Comments on a track are always flat (no threading — see PEERIFY_CONTEXT.md); parentCommentId
+// is always null. Fans can't reply to comments (Quote & reply was removed 2026-12-13).
 export const createTrackComment = async (comment: Comment): Promise<Comment> => {
     // Stored without `author`, as in createComment (feed.ts): readers look the author up fresh.
     const { author: _author, ...stored } = comment as Comment & { author?: unknown };
