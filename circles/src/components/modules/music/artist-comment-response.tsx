@@ -1,6 +1,6 @@
 "use client";
 
-// Peerify: the artist's answer under a song comment (2026-12-13): its reactions ("♥ 🔥 from <Artist>")
+// Peerify: the artist's answer under a song comment (2026-12-13): its reactions ("❤️ 🔥 from <Artist>")
 // and its one plain-text reply, shown to everyone with the artist's name and picture. Admins of the
 // artist (canRespond, from the server) also get the reaction buttons and "Reply as <Artist>", and can
 // edit or delete the reply. The server checks every action again.

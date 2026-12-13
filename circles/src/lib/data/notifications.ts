@@ -450,6 +450,13 @@ export function shapeStoredNotificationContent<T>(type: string, content: T): T {
     if (DECLINED_NOTICE_TYPES.has(type) && shaped && typeof shaped === "object") {
         delete (shaped as Record<string, unknown>).user;
     }
+    // The artist's heart reaction is ❤️ since 2026-12-13; bells stored before then say "reacted ♥ to".
+    if (type === "track_comment_artist_reaction" && shaped && typeof shaped === "object") {
+        const record = shaped as Record<string, unknown>;
+        if (typeof record.body === "string") {
+            record.body = record.body.replace(" reacted ♥ to ", ` reacted ${ARTIST_REACTION_EMOJI.heart} to `);
+        }
+    }
     return shaped;
 }
 

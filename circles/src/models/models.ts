@@ -417,8 +417,10 @@ export interface PostDisplay extends WithMetric<Omit<Post, "sdgs">> {
 export const ARTIST_COMMENT_REACTIONS = ["heart", "pray", "fire", "laugh"] as const;
 export const artistCommentReactionSchema = z.enum(ARTIST_COMMENT_REACTIONS);
 export type ArtistCommentReaction = z.infer<typeof artistCommentReactionSchema>;
+// Stored as these keys, never as the glyph, so changing an emoji changes it everywhere at once. The
+// heart was the black ♥ until 2026-12-13, now the red ❤️ (Tim).
 export const ARTIST_REACTION_EMOJI: Record<ArtistCommentReaction, string> = {
-    heart: "♥",
+    heart: "❤️",
     pray: "🙏",
     fire: "🔥",
     laugh: "😂",

@@ -3,10 +3,10 @@
 //  - Only admins of the song's artist circle, with a verified profile, can reply, edit or delete the
 //    reply, or react; whatever persona they have selected. Fans, moderators, members, admins of
 //    another artist and signed-out visitors can't.
-//  - One plain-text reply per comment. Reactions: several of ♥ 🙏 🔥 😂 at once, nothing else.
+//  - One plain-text reply per comment. Reactions: several of ❤️ 🙏 🔥 😂 at once, nothing else.
 //  - Nothing stored or returned says which admin did it. Reactions are kept on the comment, never as
 //    rows in `reactions`, so ovations, likes and favourites (and their counts) are untouched.
-//  - The commenter gets a bell: "<Artist> replied to your comment" / "<Artist> reacted ♥ to your
+//  - The commenter gets a bell: "<Artist> replied to your comment" / "<Artist> reacted ❤️ to your
 //    comment", with a link to the song. Never the reply's text, never the admin (Tim, 2026-12-13).
 //    The notification code is the real one; what it stores is what the bell gets.
 // The database is in-memory fakes; the session is stubbed, permissions are the real ones.
@@ -34,6 +34,7 @@ const {
     getTrackCommentsAction,
     deleteTrackCommentAction,
 } = await import("./comment-actions");
+const realNotificationsModule = await import("@/lib/data/notifications");
 
 const ARTIST_ID = "64c400000000000000000001";
 const OTHER_ARTIST_ID = "64c400000000000000000002";
@@ -251,7 +252,7 @@ describe("reactions: the four, several at once, nothing else", () => {
     });
 
     test("anything else is refused and nothing is stored", async () => {
-        for (const bad of ["like", "ovation", "favorite", "__proto__", "♥", "", "HEART"]) {
+        for (const bad of ["like", "ovation", "favorite", "__proto__", "♥", "❤️", "", "HEART"]) {
             const result = await setArtistReactionAction(FAN_COMMENT_ID, bad as any, true);
             expect(result.success).toBe(false);
         }
@@ -340,17 +341,17 @@ describe("the commenter's bell", () => {
         for (const text of PERSONAL) expect(json).not.toContain(text);
     });
 
-    test("a reaction: '<Artist> reacted ♥ to your comment'", async () => {
+    test("a reaction: '<Artist> reacted ❤️ to your comment'", async () => {
         await setArtistReactionAction(FAN_COMMENT_ID, "heart", true);
         const [bell] = bells();
         expect(bell.type).toBe("track_comment_artist_reaction");
-        expect(bell.content.body).toBe("The Artist reacted ♥ to your comment");
+        expect(bell.content.body).toBe("The Artist reacted ❤️ to your comment");
         expect(bell.content.reaction).toBe("heart");
         for (const text of PERSONAL) expect(JSON.stringify(bell)).not.toContain(text);
     });
 
     test("each of the four reads right", async () => {
-        const expected = { heart: "♥", pray: "🙏", fire: "🔥", laugh: "😂" } as const;
+        const expected = { heart: "❤️", pray: "🙏", fire: "🔥", laugh: "😂" } as const;
         for (const [reaction, emoji] of Object.entries(expected)) {
             fakeDb.col("Notifications").docs.length = 0;
             await setArtistReactionAction(FAN_COMMENT_ID, reaction as any, true);
@@ -400,5 +401,38 @@ describe("the commenter's bell", () => {
         await replyToTrackCommentAction(AS_ARTIST, REPLY_TEXT);
         expect(bells().map((b) => b.userId)).toEqual([OTHER_ARTIST_ADMIN]);
         expect(JSON.stringify(bells())).not.toContain(REPLY_TEXT);
+    });
+});
+
+// The red heart (Tim, 2026-12-13): reactions are stored as keys ("heart"), so ones given while the
+// heart was the black ♥ show as ❤️; bells sent then said "reacted ♥ to" and now read "reacted ❤️ to".
+describe("the heart is ❤️, also for reactions and bells from before", () => {
+    const { listNotificationsForUser } = realNotificationsModule;
+    const storedBell = (type: string, body: string) => ({
+        _id: new ObjectId(),
+        userId: FAN,
+        type,
+        content: { body, trackId: TRACK_ID, commentId: FAN_COMMENT_ID, reaction: "heart" },
+        isRead: false,
+        createdAt: new Date("2026-12-13T09:00:00Z"),
+    });
+
+    test("a heart is stored as the key, never the glyph", async () => {
+        await setArtistReactionAction(FAN_COMMENT_ID, "heart", true);
+        expect(stored().artistReactions).toEqual(["heart"]);
+    });
+
+    test("an older ♥ bell reads ❤️; nothing stored is changed", async () => {
+        const old = storedBell("track_comment_artist_reaction", "The Artist reacted ♥ to your comment");
+        fakeDb.col("Notifications").docs.push(old);
+        const [listed] = await listNotificationsForUser(FAN);
+        expect(listed.content.body).toBe("The Artist reacted ❤️ to your comment");
+        expect(old.content.body).toBe("The Artist reacted ♥ to your comment");
+    });
+
+    test("other bells keep their text, even with a ♥ in it", async () => {
+        fakeDb.col("Notifications").docs.push(storedBell("track_comment", 'Fan commented on your song "I ♥ you"'));
+        const [listed] = await listNotificationsForUser(FAN);
+        expect(listed.content.body).toBe('Fan commented on your song "I ♥ you"');
     });
 });

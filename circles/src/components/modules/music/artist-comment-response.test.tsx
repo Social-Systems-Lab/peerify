@@ -1,6 +1,6 @@
 // Run: IS_BUILD=true bun test src/components/modules/music/artist-comment-response.test.tsx
 // What the artist's answer under a song comment looks like (2026-12-13). Everyone sees the reactions
-// ("♥ 🔥 from <Artist>") and the reply with the artist's name and picture. Only the artist's admins get
+// ("❤️ 🔥 from <Artist>") and the reply with the artist's name and picture. Only the artist's admins get
 // the reaction buttons, "Reply as <Artist>", and Edit / Delete on the reply. Song comments have no
 // "Quote & reply" any more.
 
@@ -39,7 +39,7 @@ describe("what fans see", () => {
     const html = render(answered, false);
 
     test("the reactions, in a fixed order, from the artist", () => {
-        expect(html).toContain("♥ 🔥");
+        expect(html).toContain("❤️ 🔥");
         expect(html).toContain('from <span class="font-medium">An Artist</span>');
     });
 
