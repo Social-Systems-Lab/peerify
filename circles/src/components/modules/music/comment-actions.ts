@@ -71,17 +71,19 @@ export async function createTrackCommentAction(
         const newComment = await createTrackComment(comment);
         comment._id = newComment._id;
 
+        // Notifications name whoever the comment is shown as: the artist when posted as the artist,
+        // never the admin's own profile behind it (2026-12-13).
         try {
             const artistCircle = await getCircleById(track.artistProfileId);
             if (artistCircle) {
-                await notifyTrackComment(track, artistCircle, newComment, user);
+                await notifyTrackComment(track, artistCircle, newComment, author);
 
                 if (mentions.length > 0) {
                     const mentionedCircles = (await Promise.all(mentions.map((m) => getCircleById(m.id)))).filter(
                         (circle) => circle !== null,
                     );
                     if (mentionedCircles.length > 0) {
-                        await notifyTrackCommentMentions(newComment, track, user, mentionedCircles);
+                        await notifyTrackCommentMentions(newComment, track, author, mentionedCircles);
                     }
                 }
             }
@@ -149,15 +151,16 @@ export async function editTrackCommentAction(
             const previousMentions = comment.mentions?.map((m) => m.id) || [];
             const newMentions = updatedMentions.filter((mention) => !previousMentions.includes(mention.id));
             if (track && newMentions.length > 0) {
-                const user = await getUserByDid(userDid);
+                // The comment's own author (the artist, for a comment posted as the artist), not the editor.
+                const author = await getUserByDid(comment.createdBy);
                 const mentionedCircles = (await Promise.all(newMentions.map((m) => getCircleById(m.id)))).filter(
                     (circle) => circle !== null,
                 );
-                if (user && mentionedCircles.length > 0) {
+                if (author && mentionedCircles.length > 0) {
                     await notifyTrackCommentMentions(
                         { ...comment, content: updatedContent, mentions: updatedMentions },
                         track,
-                        user,
+                        author,
                         mentionedCircles,
                     );
                 }

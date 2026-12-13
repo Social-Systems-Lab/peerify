@@ -3,6 +3,9 @@
 //  - 2026-12-13: "Quote & reply" is gone from song comments. Fans don't reply to each other; only the
 //    artist answers a comment. An old client that still sends a quoted comment's id gets an ordinary
 //    comment: nothing about the quote is stored and no "replied to your comment" bell is sent.
+//  - 2026-12-13: a comment posted as an artist is shown with the artist's name and picture, but its
+//    bell notifications named the admin's own personal profile: the @mentioned fan, and the song's
+//    artist admins, saw who was behind the artist. They now name the identity the comment is shown as.
 // The database is in-memory fakes; the session is stubbed, permissions are the real isAuthorized.
 
 import { beforeEach, describe, expect, mock, test } from "bun:test";
@@ -116,5 +119,43 @@ describe("song comments: no Quote & reply", () => {
         const result = await createTrackCommentAction(TRACK_ID, "lovely");
         expect(result.success).toBe(true);
         expect("quotedCommentId" in newComments()[0]).toBe(false);
+    });
+});
+
+describe("song comment notifications name the identity the comment is shown as", () => {
+    test("posted as the artist: the bell names the artist, never the person", async () => {
+        const result = await createTrackCommentAction(
+            TRACK_ID,
+            `thanks [Fan](/circles/${FAN_CIRCLE_ID})`,
+            ACTING_ARTIST_ID,
+        );
+        expect(result.success).toBe(true);
+        expect(result.comment?.createdBy).toBe(ACTING_ARTIST_DID);
+
+        expect(calls.map((c) => c.kind).sort()).toEqual(["mention", "track_comment"]);
+        for (const call of calls) {
+            expect(call.actor.name).toBe("Acting Artist");
+            expect(call.actor.did).toBe(ACTING_ARTIST_DID);
+            expect(JSON.stringify(call.actor)).not.toContain(ADMIN);
+            expect(JSON.stringify(call.actor)).not.toContain("Private Person");
+        }
+    });
+
+    test("posted as yourself: the bell names you, as before", async () => {
+        const result = await createTrackCommentAction(TRACK_ID, `hello [Fan](/circles/${FAN_CIRCLE_ID})`);
+        expect(result.success).toBe(true);
+        expect(calls.length).toBe(2);
+        for (const call of calls) {
+            expect(call.actor.did).toBe(ADMIN);
+            expect(call.actor.name).toBe("Private Person");
+        }
+    });
+
+    test("claiming an artist you don't administer falls back to yourself", async () => {
+        fakeDb.col("Members").docs.length = 0;
+        const result = await createTrackCommentAction(TRACK_ID, "hello", ACTING_ARTIST_ID);
+        expect(result.success).toBe(true);
+        expect(result.comment?.createdBy).toBe(ADMIN);
+        expect(calls[0].actor.did).toBe(ADMIN);
     });
 });
