@@ -56,6 +56,32 @@ describe("menus sit above dialogs", () => {
         for (const tag of menus) expect(zOf(tag)).toEqual([]);
     });
 
+    // The Noticeboard post and comment menus (feeds/post-list.tsx) set z-[10005] and z-[5000], under
+    // the post dialogs (z-[10010]); removed 2026-12-13. A menu may only set a layer above every dialog.
+    test("no menu anywhere sets its own layer below a dialog", () => {
+        const dialogMax = Math.max(
+            ...zOf(read("components/ui/dialog.tsx")),
+            ...files(SRC).flatMap((path) =>
+                Array.from(
+                    readFileSync(path, "utf8").matchAll(
+                        /<(?:Dialog|AlertDialog)(?:Content|Overlay)\b[^>]*?className="([^"]*)"/g,
+                    ),
+                    (m) => zOf(m[1]),
+                ).flat(),
+            ),
+        );
+        const low = files(SRC).flatMap((path) =>
+            Array.from(
+                readFileSync(path, "utf8").matchAll(/<DropdownMenu(?:Sub)?Content\b[^>]*?className="([^"]*)"/g),
+                (m) =>
+                    zOf(m[1])
+                        .filter((z) => z <= dialogMax)
+                        .map((z) => ({ path: path.slice(SRC.length + 1), z })),
+            ).flat(),
+        );
+        expect(low).toEqual([]);
+    });
+
     test("the song Comments dialog keeps the standard dialog layer", () => {
         const row = read("components/modules/music/track-row.tsx");
         const tag = /<DialogContent\b[^>]*>/.exec(row)?.[0] ?? "";
