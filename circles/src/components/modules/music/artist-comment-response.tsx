@@ -8,6 +8,7 @@
 import React, { useRef, useState, useTransition } from "react";
 import {
     ARTIST_COMMENT_REACTIONS,
+    ARTIST_REACTION_EMOJI,
     ARTIST_REPLY_MAX_LENGTH,
     ArtistCommentReaction,
     Circle,
@@ -23,13 +24,6 @@ import {
     replyToTrackCommentAction,
     setArtistReactionAction,
 } from "./comment-actions";
-
-export const ARTIST_REACTION_EMOJI: Record<ArtistCommentReaction, string> = {
-    heart: "♥",
-    pray: "🙏",
-    fire: "🔥",
-    laugh: "😂",
-};
 
 const ARTIST_REACTION_LABEL: Record<ArtistCommentReaction, string> = {
     heart: "Love",

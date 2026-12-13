@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Circle, UserPrivate } from "@/models/models";
 import AudioPlayer from "./audio-player";
 import TrackDeleteButton from "./track-delete-button";
@@ -28,6 +28,9 @@ type TrackRowProps = {
     // Server-decided (Music.tsx): the viewer may favourite this artist's songs, and whether this one is.
     canFavorite?: boolean;
     isFavorite?: boolean;
+    // From a song-comment link: open the comments on arrival, with this comment in view.
+    openComments?: boolean;
+    highlightCommentId?: string;
 };
 
 export const TrackRow: React.FC<TrackRowProps> = ({
@@ -42,8 +45,15 @@ export const TrackRow: React.FC<TrackRowProps> = ({
     canManage,
     canFavorite,
     isFavorite,
+    openComments,
+    highlightCommentId,
 }) => {
-    const [showComments, setShowComments] = useState(false);
+    const [showComments, setShowComments] = useState(!!openComments);
+
+    // Following another link to this song while already on the page.
+    useEffect(() => {
+        if (openComments) setShowComments(true);
+    }, [openComments, highlightCommentId]);
     const [commentCount, setCommentCount] = useState(initialCommentCount);
 
     return (
@@ -84,7 +94,13 @@ export const TrackRow: React.FC<TrackRowProps> = ({
                     <div className="hidden">
                         <DialogTitle>Comments on {title}</DialogTitle>
                     </div>
-                    <SongCommentsPanel trackId={trackId} circle={circle} user={user} onCommentCountChange={setCommentCount} />
+                    <SongCommentsPanel
+                        trackId={trackId}
+                        circle={circle}
+                        user={user}
+                        onCommentCountChange={setCommentCount}
+                        highlightCommentId={highlightCommentId}
+                    />
                 </DialogContent>
             </Dialog>
         </li>

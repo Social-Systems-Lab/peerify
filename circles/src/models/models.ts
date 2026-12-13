@@ -417,6 +417,12 @@ export interface PostDisplay extends WithMetric<Omit<Post, "sdgs">> {
 export const ARTIST_COMMENT_REACTIONS = ["heart", "pray", "fire", "laugh"] as const;
 export const artistCommentReactionSchema = z.enum(ARTIST_COMMENT_REACTIONS);
 export type ArtistCommentReaction = z.infer<typeof artistCommentReactionSchema>;
+export const ARTIST_REACTION_EMOJI: Record<ArtistCommentReaction, string> = {
+    heart: "♥",
+    pray: "🙏",
+    fire: "🔥",
+    laugh: "😂",
+};
 export const ARTIST_REPLY_MAX_LENGTH = 1000;
 
 // One plain-text reply per comment, shown with the artist's name and picture.
@@ -1748,6 +1754,8 @@ export type NotificationType =
     | "post_mention" // Someone mentioned a user in a post - sent to user mentioned
     | "comment_mention" // Someone mentioned as user in a comment - sent to user mentioned
     | "track_comment" // Someone commented on a song - sent to the artist circle's admins
+    | "track_comment_artist_reply" // The artist replied to your comment on its song - sent to the commenter
+    | "track_comment_artist_reaction" // The artist reacted to your comment on its song - sent to the commenter
     // Proposal Notifications
     | "proposal_submitted_for_review" // Proposal submitted for review - sent to users with review permissions
     | "proposal_moved_to_voting" // Proposal moved to voting stage - sent to users with voting permissions
@@ -1842,6 +1850,8 @@ export const notificationTypeValues = [
     "post_mention",
     "comment_mention",
     "track_comment",
+    "track_comment_artist_reply",
+    "track_comment_artist_reaction",
     "proposal_submitted_for_review",
     "proposal_moved_to_voting",
     "proposal_approved_for_voting",

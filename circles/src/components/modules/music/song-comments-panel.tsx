@@ -6,7 +6,12 @@ import { Button } from "@/components/ui/button";
 import { Edit, Loader2, MoreHorizontal, Trash2 } from "lucide-react";
 import { UNVERIFIED_PROFILE_EXPLAINER } from "@/lib/auth/verification";
 import { getPublishTime } from "@/lib/utils";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 const TextareaAutosize = require("react-textarea-autosize");
 import { useToast } from "@/components/ui/use-toast";
 import { isAuthorized } from "@/lib/auth/client-auth";
@@ -38,6 +43,7 @@ type SongCommentItemProps = {
     onEdited: (commentId: string, content: string) => void;
     canRespondAsArtist: boolean;
     onArtistResponse: (commentId: string, patch: ArtistResponsePatch) => void;
+    highlighted?: boolean;
 };
 
 const SongCommentItem: React.FC<SongCommentItemProps> = ({
@@ -48,6 +54,7 @@ const SongCommentItem: React.FC<SongCommentItemProps> = ({
     onEdited,
     canRespondAsArtist,
     onArtistResponse,
+    highlighted,
 }) => {
     const [isEditing, setIsEditing] = useState(false);
     const [editContent, setEditContent] = useState(comment.content);
@@ -59,7 +66,8 @@ const SongCommentItem: React.FC<SongCommentItemProps> = ({
     const canModerate = isAuthorized(user ?? undefined, circle, features.music.manage);
     // The artist answers fans' comments, not its own.
     const isArtistsOwnComment =
-        (!!circle.did && comment.createdBy === circle.did) || (!!circle.handle && comment.author.handle === circle.handle);
+        (!!circle.did && comment.createdBy === circle.did) ||
+        (!!circle.handle && comment.author.handle === circle.handle);
 
     const handleEditSubmit = () => {
         if (isPending || editContent === comment.content) {
@@ -103,7 +111,10 @@ const SongCommentItem: React.FC<SongCommentItemProps> = ({
     };
 
     return (
-        <div className="group flex items-start gap-2 py-2">
+        <div
+            id={`song-comment-${comment._id}`}
+            className={`group flex items-start gap-2 py-2 transition-colors duration-700 ${highlighted ? "bg-amber-50" : ""}`}
+        >
             <UserPicture
                 name={comment.author.name}
                 picture={comment.author.picture?.url}
@@ -210,15 +221,24 @@ type SongCommentsPanelProps = {
     circle: Circle;
     user: UserPrivate | null;
     onCommentCountChange?: (count: number) => void;
+    // From a song-comment link: scroll this comment into view and mark it for a moment.
+    highlightCommentId?: string;
 };
 
-export const SongCommentsPanel: React.FC<SongCommentsPanelProps> = ({ trackId, circle, user, onCommentCountChange }) => {
+export const SongCommentsPanel: React.FC<SongCommentsPanelProps> = ({
+    trackId,
+    circle,
+    user,
+    onCommentCountChange,
+    highlightCommentId,
+}) => {
     const [comments, setComments] = useState<CommentDisplay[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [newContent, setNewContent] = useState("");
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [canRespondAsArtist, setCanRespondAsArtist] = useState(false);
+    const [highlightedId, setHighlightedId] = useState<string | null>(null);
     const { toast } = useToast();
     const postingAsCircle = useActingIdentity();
 
@@ -242,6 +262,24 @@ export const SongCommentsPanel: React.FC<SongCommentsPanelProps> = ({ trackId, c
         };
     }, [trackId]);
 
+    // Once the comments are in: bring the linked comment into view. If it was deleted, nothing happens.
+    useEffect(() => {
+        if (isLoading || !highlightCommentId) return;
+        if (!comments.some((c) => c._id === highlightCommentId)) return;
+        setHighlightedId(highlightCommentId);
+        const scroll = window.setTimeout(() => {
+            document
+                .getElementById(`song-comment-${highlightCommentId}`)
+                ?.scrollIntoView({ block: "center", behavior: "smooth" });
+        }, 150); // after the dialog has opened
+        const unmark = window.setTimeout(() => setHighlightedId(null), 3000);
+        return () => {
+            window.clearTimeout(scroll);
+            window.clearTimeout(unmark);
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- once per load, not on every edit
+    }, [isLoading, highlightCommentId]);
+
     const updateComments = (updater: (prev: CommentDisplay[]) => CommentDisplay[]) => {
         setComments((prev) => {
             const next = updater(prev);
@@ -262,7 +300,7 @@ export const SongCommentsPanel: React.FC<SongCommentsPanelProps> = ({ trackId, c
             trackId,
             content,
             createdAt: new Date(),
-            author: (postingAsCircle as Circle) ?? { name: user.name, did: user.did } as Circle,
+            author: (postingAsCircle as Circle) ?? ({ name: user.name, did: user.did } as Circle),
             createdBy: postingAsCircle?.did ?? user.did!,
             parentCommentId: null,
             reactions: {},
@@ -275,7 +313,10 @@ export const SongCommentsPanel: React.FC<SongCommentsPanelProps> = ({ trackId, c
             try {
                 const result = await createTrackCommentAction(trackId, content, postingAsCircle?._id);
                 if (result.success && result.comment) {
-                    const newComment = { ...result.comment, author: (postingAsCircle as Circle) ?? result.comment.author };
+                    const newComment = {
+                        ...result.comment,
+                        author: (postingAsCircle as Circle) ?? result.comment.author,
+                    };
                     updateComments((prev) => prev.map((c) => (c._id === tempComment._id ? newComment : c)));
                 } else {
                     updateComments((prev) => prev.filter((c) => c._id !== tempComment._id));
@@ -330,6 +371,7 @@ export const SongCommentsPanel: React.FC<SongCommentsPanelProps> = ({ trackId, c
                                         )
                                     }
                                     canRespondAsArtist={canRespondAsArtist}
+                                    highlighted={highlightedId === comment._id}
                                     onArtistResponse={(id, patch) =>
                                         setComments((prev) => prev.map((c) => (c._id === id ? { ...c, ...patch } : c)))
                                     }

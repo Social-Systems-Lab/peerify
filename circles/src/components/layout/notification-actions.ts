@@ -114,6 +114,8 @@ export const getNotificationActionLabel = (
         case "post_mention":
         case "comment_mention":
         case "track_comment":
+        case "track_comment_artist_reply":
+        case "track_comment_artist_reaction":
         case "task_status_changed":
         case "task_approved":
         case "task_submitted_for_review":

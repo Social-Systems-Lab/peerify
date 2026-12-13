@@ -16,9 +16,12 @@ const MAX_TRACKS_PER_ARTIST = 3;
 
 type Props = {
     circle: Circle;
+    // From a song-comment link (song-comment-link.ts): open this song's comments, this comment in view.
+    openTrackId?: string;
+    openCommentId?: string;
 };
 
-export default async function MusicModule({ circle }: Props) {
+export default async function MusicModule({ circle, openTrackId, openCommentId }: Props) {
     const userDid = await getAuthenticatedUserDid();
     const isPublicPeerifyManagedMusic = !userDid && isPeerifyManagedIdentity(circle);
 
@@ -114,6 +117,8 @@ export default async function MusicModule({ circle }: Props) {
                                 canManage={canUpload}
                                 canFavorite={favoriteState.canFavorite}
                                 isFavorite={favoriteState.favoriteIds.includes(track.id)}
+                                openComments={track.id === openTrackId}
+                                highlightCommentId={track.id === openTrackId ? openCommentId : undefined}
                             />
                         ))}
                     </ul>

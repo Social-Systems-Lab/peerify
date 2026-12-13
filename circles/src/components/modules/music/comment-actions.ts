@@ -8,6 +8,7 @@ import {
     ARTIST_REPLY_MAX_LENGTH,
     ArtistCommentReaction,
     ArtistReply,
+    Circle,
     Comment,
     CommentDisplay,
     Track,
@@ -33,7 +34,7 @@ import { validateMentionPermissions } from "@/lib/data/chat";
 import { getCircleById } from "@/lib/data/circle";
 import { getUserByDid } from "@/lib/data/user";
 import { resolveActingAuthor, canActAsAuthor } from "@/lib/data/acting-identity";
-import { notifyTrackComment, notifyTrackCommentMentions } from "@/lib/data/notifications";
+import { notifyArtistCommentResponse, notifyTrackComment, notifyTrackCommentMentions } from "@/lib/data/notifications";
 
 export async function createTrackCommentAction(
     trackId: string,
@@ -239,7 +240,12 @@ const isArtistAdmin = async (userDid: string, track: Track): Promise<boolean> =>
     return canPerformRestrictedAction(await getUserByDid(userDid));
 };
 
-type ArtistResponseTarget = { comment: Comment & { _id: string; trackId: string }; track: Track };
+type ArtistResponseTarget = {
+    comment: Comment & { _id: string; trackId: string };
+    track: Track;
+    artistCircle: Circle;
+    userDid: string;
+};
 
 // The comment the artist is answering, if the signed-in person may answer it as the artist.
 const getArtistResponseTarget = async (
@@ -260,11 +266,12 @@ const getArtistResponseTarget = async (
 
     // Not on the artist's own comments.
     const artistCircle = await getCircleById(track.artistProfileId);
-    if (artistCircle?.did && comment.createdBy === artistCircle.did) {
+    if (!artistCircle) return { message: "Artist not found" };
+    if (artistCircle.did && comment.createdBy === artistCircle.did) {
         return { message: "This comment is the artist's own" };
     }
 
-    return { target: { comment: comment as ArtistResponseTarget["comment"], track } };
+    return { target: { comment: comment as ArtistResponseTarget["comment"], track, artistCircle, userDid } };
 };
 
 const cleanReplyText = (content: unknown): { text?: string; message?: string } => {
@@ -291,6 +298,7 @@ export async function replyToTrackCommentAction(
         if (!artistReply) {
             return { success: false, message: "This comment already has a reply from the artist" };
         }
+        await notifyArtistCommentResponse("reply", target.comment, target.track, target.artistCircle, target.userDid);
         return { success: true, artistReply };
     } catch (error) {
         console.error("Failed to reply to song comment:", error);
@@ -346,8 +354,20 @@ export async function setArtistReactionAction(
         const { target, message } = await getArtistResponseTarget(commentId);
         if (!target) return { success: false, message };
 
+        const wasOn = target.comment.artistReactions?.includes(parsed.data) ?? false;
         await setArtistReaction(target.comment._id, target.track._id!, parsed.data, on);
         const updated = await getComment(target.comment._id);
+        // Only when a reaction is switched on, not off; the bell shows one row per comment.
+        if (on && !wasOn && updated?.artistReactions?.includes(parsed.data)) {
+            await notifyArtistCommentResponse(
+                "reaction",
+                target.comment,
+                target.track,
+                target.artistCircle,
+                target.userDid,
+                parsed.data,
+            );
+        }
         return { success: true, artistReactions: updated?.artistReactions ?? [] };
     } catch (error) {
         console.error("Failed to set the artist's reaction:", error);

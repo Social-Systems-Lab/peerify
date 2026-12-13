@@ -39,6 +39,7 @@ import { getConnectStatusesAction } from "../modules/home/actions";
 import type { RelationshipConnectStatus } from "@/lib/data/relationships";
 import { showsActorPicture } from "./notification-avatar";
 import { eventPageHref } from "@/lib/events/event-page-open";
+import { getSongCommentPath } from "@/lib/utils/song-comment-link";
 import {
     getActionNeededReminder,
     getInlineTaskAction,
@@ -248,6 +249,11 @@ export const Notifications = ({
                         break;
                     case "track_comment":
                         groupKey = `track_comment_${content.trackId}`;
+                        break;
+                    // One row per comment: the latest reaction, or the reply.
+                    case "track_comment_artist_reply":
+                    case "track_comment_artist_reaction":
+                        groupKey = `${notificationType}_${content.commentId}`;
                         break;
                     case "proposal_vote":
                         groupKey = `proposal_vote_${content.proposalId}`;
@@ -605,6 +611,12 @@ export const Notifications = ({
                     );
                 case "track_comment":
                     return notification.trackId ? `/circles/${circleHandle}/music` : null;
+                // The song's comments open with this comment in view (Music.tsx reads track and comment).
+                case "track_comment_artist_reply":
+                case "track_comment_artist_reaction":
+                    return notification.trackId && notification.circle?.handle
+                        ? getSongCommentPath(notification.circle.handle, notification.trackId, notification.commentId)
+                        : null;
                 case "proposal_submitted_for_review":
                 case "proposal_moved_to_voting":
                 case "proposal_approved_for_voting":

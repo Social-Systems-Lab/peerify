@@ -6,6 +6,9 @@
 //  - One plain-text reply per comment. Reactions: several of ♥ 🙏 🔥 😂 at once, nothing else.
 //  - Nothing stored or returned says which admin did it. Reactions are kept on the comment, never as
 //    rows in `reactions`, so ovations, likes and favourites (and their counts) are untouched.
+//  - The commenter gets a bell: "<Artist> replied to your comment" / "<Artist> reacted ♥ to your
+//    comment", with a link to the song. Never the reply's text, never the admin (Tim, 2026-12-13).
+//    The notification code is the real one; what it stores is what the bell gets.
 // The database is in-memory fakes; the session is stubbed, permissions are the real ones.
 
 import { beforeEach, describe, expect, mock, test } from "bun:test";
@@ -22,15 +25,6 @@ mock.module("@/lib/auth/auth", () => ({
     getAuthenticatedUserDid: async () => sessionDid,
 }));
 mock.module("next/cache", () => ({ revalidatePath: () => undefined, revalidateTag: () => undefined }));
-
-let sent: { type: string; recipients: any[]; content: any }[] = [];
-const realNotifications = await import("@/lib/data/notifications");
-mock.module("@/lib/data/notifications", () => ({
-    ...realNotifications,
-    sendNotifications: async (type: string, recipients: any[], content: any) => {
-        sent.push({ type, recipients, content });
-    },
-}));
 
 const {
     replyToTrackCommentAction,
@@ -88,7 +82,6 @@ const SEEDED_REACTIONS = [
 
 beforeEach(() => {
     sessionDid = ADMIN;
-    sent = [];
     fakeDb.reset({
         Circles: [
             {
@@ -322,5 +315,90 @@ describe("leaks: nothing says which admin, ovations stay private", () => {
         expect((await deleteTrackCommentAction(FAN_COMMENT_ID)).success).toBe(true);
         expect(stored()).toBeUndefined();
         expect(JSON.stringify(fakeDb.col("Comments").docs)).not.toContain("thanks");
+    });
+});
+
+describe("the commenter's bell", () => {
+    const REPLY_TEXT = "a secret-ish reply text";
+    const bells = () => fakeDb.col("Notifications").docs as any[];
+
+    test("a reply: '<Artist> replied to your comment', to the commenter only, without the text", async () => {
+        await replyToTrackCommentAction(FAN_COMMENT_ID, REPLY_TEXT);
+        expect(bells().length).toBe(1);
+        const [bell] = bells();
+        expect(bell.userId).toBe(FAN);
+        expect(bell.type).toBe("track_comment_artist_reply");
+        expect(bell.content.body).toBe("The Artist replied to your comment");
+        expect(bell.content.user.name).toBe("The Artist");
+        expect(bell.content.circle.handle).toBe("the-artist");
+        expect(bell.content.trackId).toBe(TRACK_ID);
+        expect(bell.content.commentId).toBe(FAN_COMMENT_ID);
+
+        const json = JSON.stringify(bell);
+        expect(json).not.toContain(REPLY_TEXT);
+        expect(json).not.toContain("secret");
+        for (const text of PERSONAL) expect(json).not.toContain(text);
+    });
+
+    test("a reaction: '<Artist> reacted ♥ to your comment'", async () => {
+        await setArtistReactionAction(FAN_COMMENT_ID, "heart", true);
+        const [bell] = bells();
+        expect(bell.type).toBe("track_comment_artist_reaction");
+        expect(bell.content.body).toBe("The Artist reacted ♥ to your comment");
+        expect(bell.content.reaction).toBe("heart");
+        for (const text of PERSONAL) expect(JSON.stringify(bell)).not.toContain(text);
+    });
+
+    test("each of the four reads right", async () => {
+        const expected = { heart: "♥", pray: "🙏", fire: "🔥", laugh: "😂" } as const;
+        for (const [reaction, emoji] of Object.entries(expected)) {
+            fakeDb.col("Notifications").docs.length = 0;
+            await setArtistReactionAction(FAN_COMMENT_ID, reaction as any, true);
+            expect(bells()[0].content.body).toBe(`The Artist reacted ${emoji} to your comment`);
+        }
+    });
+
+    test("no bell for switching a reaction off, editing or deleting the reply; the earlier bell stays", async () => {
+        await replyToTrackCommentAction(FAN_COMMENT_ID, REPLY_TEXT);
+        await setArtistReactionAction(FAN_COMMENT_ID, "fire", true);
+        expect(bells().length).toBe(2);
+        await setArtistReactionAction(FAN_COMMENT_ID, "fire", true); // already on
+        await setArtistReactionAction(FAN_COMMENT_ID, "fire", false);
+        await editArtistReplyAction(FAN_COMMENT_ID, "edited text");
+        await deleteArtistReplyAction(FAN_COMMENT_ID);
+        expect(bells().length).toBe(2);
+        expect(JSON.stringify(bells())).not.toContain("edited text");
+    });
+
+    test("refused attempts send nothing", async () => {
+        for (const did of [FAN, MODERATOR, OTHER_ARTIST_ADMIN, undefined]) {
+            sessionDid = did;
+            await replyToTrackCommentAction(FAN_COMMENT_ID, "x");
+            await setArtistReactionAction(FAN_COMMENT_ID, "heart", true);
+        }
+        expect(bells().length).toBe(0);
+    });
+
+    test("the admin's own comment (as themselves) on their artist's song: no bell to themselves", async () => {
+        const OWN = "64c4000000000000000000c4";
+        fakeDb.col("Comments").docs.push(songComment(OWN, ADMIN));
+        expect((await replyToTrackCommentAction(OWN, "replying as the artist")).success).toBe(true);
+        expect(bells().length).toBe(0);
+    });
+
+    test("a comment posted as another artist: that artist's admins get the bell", async () => {
+        const OTHER_ARTIST_DID = "did:test:other-artist";
+        const AS_ARTIST = "64c4000000000000000000c5";
+        const other = fakeDb.col("Circles").docs.find((c) => String(c._id) === OTHER_ARTIST_ID)!;
+        other.did = OTHER_ARTIST_DID;
+        fakeDb.col("Comments").docs.push(songComment(AS_ARTIST, OTHER_ARTIST_DID));
+        fakeDb.setAggregateResult(
+            "Members",
+            [{ circleId: OTHER_ARTIST_ID, userDid: OTHER_ARTIST_ADMIN, userGroups: ["admins", "members"] }],
+            { applyLeadingMatch: true },
+        );
+        await replyToTrackCommentAction(AS_ARTIST, REPLY_TEXT);
+        expect(bells().map((b) => b.userId)).toEqual([OTHER_ARTIST_ADMIN]);
+        expect(JSON.stringify(bells())).not.toContain(REPLY_TEXT);
     });
 });

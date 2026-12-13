@@ -21,6 +21,8 @@ import {
     Event,
     Track,
     ConnectionRequestResolution,
+    ArtistCommentReaction,
+    ARTIST_REACTION_EMOJI,
 } from "@/models/models";
 import {
     AdminInvitations,
@@ -38,7 +40,7 @@ import { sanitizeObjectForJSON } from "../utils/sanitize";
 import { getCircleDefaultPath } from "../utils/circle-routes";
 import { getUser, getUserPrivate } from "./user";
 import { canUserViewPost, getFeed, getPost } from "./feed";
-import { getCircleById, findProjectByShadowPostId, getCirclesByDids } from "./circle";
+import { getCircleById, getCircleByDid, findProjectByShadowPostId, getCirclesByDids } from "./circle";
 import { getMembers } from "./member";
 import { getProposalById, getProposalReactions } from "./proposal"; // Use getProposalReactions
 import { getIssueById } from "./issue"; // Import getIssueById
@@ -162,6 +164,13 @@ export const buildNotificationBody = (type: string, payload: any): string => {
             return `${actorName} mentioned you in a comment`;
         case "track_comment":
             return `${actorName} commented on your song "${trackTitle}"`;
+        // Never the reply's text (Tim, 2026-12-13): only who answered, and the link.
+        case "track_comment_artist_reply":
+            return `${actorName} replied to your comment`;
+        case "track_comment_artist_reaction": {
+            const emoji = ARTIST_REACTION_EMOJI[payload?.reaction as ArtistCommentReaction];
+            return emoji ? `${actorName} reacted ${emoji} to your comment` : `${actorName} reacted to your comment`;
+        }
         case "proposal_submitted_for_review":
             return `${actorName} submitted ${proposalName} for review`;
         case "proposal_moved_to_voting":
@@ -1404,6 +1413,49 @@ export async function notifyTrackComment(track: Track, artistCircle: Circle, com
         );
     } catch (error) {
         console.error("🔔 [NOTIFY] Error sending track comment notification:", error);
+    }
+}
+
+/**
+ * Tells the commenter that the artist replied to, or reacted to, their comment on one of its songs
+ * (2026-12-13). Named as the artist, never the admin who did it, and never carrying the reply's text:
+ * only the artist, the song and comment ids (for the link) and, for a reaction, which one. A comment
+ * posted as an artist goes to that artist's admins. The admin who acted is never notified.
+ */
+export async function notifyArtistCommentResponse(
+    kind: "reply" | "reaction",
+    comment: Comment,
+    track: Track,
+    artistCircle: Circle,
+    actingUserDid: string,
+    reaction?: ArtistCommentReaction,
+): Promise<void> {
+    try {
+        const commenter = await getCircleByDid(comment.createdBy);
+        if (!commenter) return;
+
+        const recipientDids =
+            commenter.circleType === "user"
+                ? [comment.createdBy]
+                : (await getAuthorizedMembers(commenter, features.music.manage)).map((member) => member.did);
+        const recipients = recipientDids
+            .filter((did): did is string => !!did && did !== actingUserDid)
+            .map((did) => ({ did }));
+        if (recipients.length === 0) return;
+
+        await sendNotifications(
+            kind === "reply" ? "track_comment_artist_reply" : "track_comment_artist_reaction",
+            recipients,
+            sanitizeObjectForJSON({
+                circle: artistCircle,
+                user: artistCircle,
+                trackId: track._id?.toString(),
+                commentId: comment._id?.toString(),
+                ...(kind === "reaction" && reaction ? { reaction } : {}),
+            }),
+        );
+    } catch (error) {
+        console.error("🔔 [NOTIFY] Error sending artist comment response notification:", error);
     }
 }
 
