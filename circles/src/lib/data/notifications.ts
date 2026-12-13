@@ -745,7 +745,17 @@ export async function sendUserVerificationRejectedNotification(user: UserPrivate
 /**
  * Send a notification when someone comments on a user's post, goal, task, etc.
  */
-export async function notifyPostComment(post: Post, comment: Comment, commenter: Circle): Promise<void> {
+// `commenter` is who the comment is shown as: the artist when an admin comments as the artist
+// (2026-12-13). `actingUserDid` is the person who wrote it, never notified about their own comment.
+const withoutActingUser = <T extends { did?: string }>(recipients: T[], actingUserDid?: string): T[] =>
+    actingUserDid ? recipients.filter((recipient) => recipient?.did !== actingUserDid) : recipients;
+
+export async function notifyPostComment(
+    post: Post,
+    comment: Comment,
+    commenter: Circle,
+    actingUserDid?: string,
+): Promise<void> {
     console.log("🔔 [NOTIFY] notifyPostComment called:", {
         postId: post._id,
         commentId: comment._id,
@@ -762,10 +772,10 @@ export async function notifyPostComment(post: Post, comment: Comment, commenter:
             case "task":
             case "issue":
             case "proposal":
-                await notifyParentItemComment(post, comment, commenter);
+                await notifyParentItemComment(post, comment, commenter, actingUserDid);
                 break;
             default: // Regular post or other types (including project for now)
-                await notifyRegularPostComment(post, comment, commenter);
+                await notifyRegularPostComment(post, comment, commenter, actingUserDid);
         }
         console.log("🔔 [NOTIFY] Notification sent successfully for post type:", post.postType || "post");
     } catch (error) {
@@ -777,7 +787,12 @@ export async function notifyPostComment(post: Post, comment: Comment, commenter:
 /**
  * Notifies the post author when someone comments on their post
  */
-async function notifyRegularPostComment(post: Post, comment: Comment, commenter: Circle): Promise<void> {
+async function notifyRegularPostComment(
+    post: Post,
+    comment: Comment,
+    commenter: Circle,
+    actingUserDid?: string,
+): Promise<void> {
     // Don't notify if commenter is the post author
     if (post.createdBy === comment.createdBy) {
         console.log("🔔 [NOTIFY] Skipping notification - commenter is post author");
@@ -818,7 +833,7 @@ async function notifyRegularPostComment(post: Post, comment: Comment, commenter:
     console.log("🔔 [NOTIFY] Sending post_comment notification to:", postAuthor.name);
     await sendNotifications(
         "post_comment",
-        [postAuthorPrivate],
+        withoutActingUser([postAuthorPrivate], actingUserDid),
         sanitizeObjectForJSON({
             circle,
             user: commenter,
@@ -837,6 +852,7 @@ export async function notifyCommentReply(
     parentComment: Comment,
     reply: Comment,
     replier: Circle,
+    actingUserDid?: string,
 ): Promise<void> {
     try {
         // Check postType to determine notification logic
@@ -845,10 +861,10 @@ export async function notifyCommentReply(
             case "task":
             case "issue":
             case "proposal":
-                await notifyParentItemCommentReply(post, parentComment, reply, replier);
+                await notifyParentItemCommentReply(post, parentComment, reply, replier, actingUserDid);
                 break;
             default: // Regular post or other types (including project for now)
-                await notifyRegularCommentReply(post, parentComment, reply, replier);
+                await notifyRegularCommentReply(post, parentComment, reply, replier, actingUserDid);
         }
         console.log("🔔 [NOTIFY] Comment reply notification sent successfully for post type:", post.postType || "post");
     } catch (error) {
@@ -864,6 +880,7 @@ async function notifyRegularCommentReply(
     parentComment: Comment,
     reply: Comment,
     replier: Circle,
+    actingUserDid?: string,
 ): Promise<void> {
     // Don't notify if replier is the comment author
     if (parentComment.createdBy === reply.createdBy) return;
@@ -885,7 +902,7 @@ async function notifyRegularCommentReply(
     console.log("🔔 [NOTIFY] Sending comment_reply notification to:", commentAuthor.name);
     await sendNotifications(
         "comment_reply",
-        [commentAuthorPrivate],
+        withoutActingUser([commentAuthorPrivate], actingUserDid),
         sanitizeObjectForJSON({
             circle,
             user: replier,
@@ -900,7 +917,12 @@ async function notifyRegularCommentReply(
 /**
  * Notifies relevant users (author, assignee) when someone comments on a Goal, Task, Issue, or Proposal shadow post.
  */
-async function notifyParentItemComment(post: Post, comment: Comment, commenter: Circle): Promise<void> {
+async function notifyParentItemComment(
+    post: Post,
+    comment: Comment,
+    commenter: Circle,
+    actingUserDid?: string,
+): Promise<void> {
     // Don't notify if commenter is the original item's author (fetched below)
     if (!post.parentItemId || !post.parentItemType) {
         console.error("🔔 [NOTIFY] Shadow post missing parent item info:", post._id);
@@ -1014,7 +1036,7 @@ async function notifyParentItemComment(post: Post, comment: Comment, commenter: 
     console.log(`🔔 [NOTIFY] Sending ${itemType}_comment notification to ${recipients.length} recipients`);
     await sendNotifications(
         "post_comment",
-        recipients,
+        withoutActingUser(recipients, actingUserDid),
         sanitizeObjectForJSON({
             circle,
             user: commenter, // The user who commented
@@ -1042,6 +1064,7 @@ async function notifyParentItemCommentReply(
     parentComment: Comment,
     reply: Comment,
     replier: Circle,
+    actingUserDid?: string,
 ): Promise<void> {
     if (!post.parentItemId || !post.parentItemType) {
         console.error("🔔 [NOTIFY] Shadow post missing parent item info for reply:", post._id);
@@ -1140,7 +1163,7 @@ async function notifyParentItemCommentReply(
     console.log(`🔔 [NOTIFY] Sending ${itemType}_comment_reply notification to ${recipients.length} recipients`);
     await sendNotifications(
         "comment_reply",
-        recipients,
+        withoutActingUser(recipients, actingUserDid),
         sanitizeObjectForJSON({
             circle,
             user: replier, // The user who replied
@@ -1314,11 +1337,12 @@ export async function notifyCommentMentions(
     post: Post,
     author: Circle,
     mentionedCircles: Circle[],
+    actingUserDid?: string,
 ): Promise<void> {
-    // Filter out self-mentions and get DIDs
+    // Filter out self-mentions (as the identity shown, or the person behind it) and get DIDs
     const mentionedUserDids = mentionedCircles
         .map((circle) => circle.did)
-        .filter((did): did is string => !!did && did !== author.did);
+        .filter((did): did is string => !!did && did !== author.did && did !== actingUserDid);
 
     if (mentionedUserDids.length === 0) return;
 

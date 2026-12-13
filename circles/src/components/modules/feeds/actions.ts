@@ -861,7 +861,9 @@ export async function createCommentAction(
             return { success: false, message: "Database error creating comment" };
         }
 
-        // Send notifications directly without setTimeout, but still don't block on them
+        // Send notifications directly without setTimeout, but still don't block on them. They name
+        // whoever the comment is shown as (the artist when posted as the artist), never the admin
+        // behind it, and never notify that admin (2026-12-13).
         try {
             console.log("🐞 [ACTION] Sending notifications for comment:", newComment._id);
 
@@ -869,14 +871,14 @@ export async function createCommentAction(
             if (!parentCommentId) {
                 // Use Promise.resolve to avoid blocking, but still within current process
                 console.log("🐞 [ACTION] Post comment notification sent to author:", post.createdBy);
-                await notifyPostComment(post, newComment, user);
+                await notifyPostComment(post, newComment, author, userDid);
             }
 
             // 2. If it's a reply to another comment, notify the parent comment author
             else {
                 const parentComment = await getComment(parentCommentId);
                 if (parentComment) {
-                    await notifyCommentReply(post, parentComment, newComment, user);
+                    await notifyCommentReply(post, parentComment, newComment, author, userDid);
                     console.log("🐞 [ACTION] Comment reply notification sent to:", parentComment.createdBy);
                 }
             }
@@ -894,7 +896,7 @@ export async function createCommentAction(
                 const validMentionedCircles = mentionedCircles.filter((circle) => circle !== null);
 
                 if (validMentionedCircles.length > 0) {
-                    await notifyCommentMentions(newComment, post, user, validMentionedCircles);
+                    await notifyCommentMentions(newComment, post, author, validMentionedCircles, userDid);
                     console.log(
                         "🐞 [ACTION] Mention notifications sent to:",
                         validMentionedCircles.map((c) => c.name).join(", "),
