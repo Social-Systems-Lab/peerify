@@ -212,3 +212,51 @@ describe("comments posted as an artist: edit and delete", () => {
         expect((await editTrackCommentAction(ARTIST_COMMENT_ID, "nope")).success).toBe(false);
     });
 });
+
+describe("fans edit and delete their own song comments (typos, wrong song)", () => {
+    const OTHER_FAN = "did:test:other-fan";
+    const fanComment = () => fakeDb.col("Comments").docs.find((c) => String(c._id) === FAN_COMMENT_ID);
+
+    beforeEach(() => {
+        sessionDid = FAN;
+        fakeDb.col("Circles").docs.push(person(OTHER_FAN, "Other Fan"));
+        fakeDb.col("Tracks").docs[0].commentCount = 1;
+    });
+
+    test("the commenter can edit it", async () => {
+        expect((await editTrackCommentAction(FAN_COMMENT_ID, "fan says hello")).success).toBe(true);
+        expect(fanComment()?.content).toBe("fan says hello");
+    });
+
+    test("the commenter can delete it, and the song's comment count goes down", async () => {
+        expect((await deleteTrackCommentAction(FAN_COMMENT_ID)).success).toBe(true);
+        expect(fanComment()).toBeUndefined();
+        expect(fakeDb.col("Tracks").docs[0].commentCount).toBe(0);
+    });
+
+    test("deleting it also deletes the artist's reply and reactions on it", async () => {
+        Object.assign(fanComment()!, {
+            artistReply: { content: "thanks!", createdAt: new Date() },
+            artistReactions: ["heart", "fire"],
+        });
+        expect((await deleteTrackCommentAction(FAN_COMMENT_ID)).success).toBe(true);
+        const left = fakeDb
+            .col("Comments")
+            .docs.filter((c) => String(c._id) === FAN_COMMENT_ID || c.artistReply || c.artistReactions);
+        expect(left).toEqual([]);
+    });
+
+    test("another fan can't edit or delete it", async () => {
+        sessionDid = OTHER_FAN;
+        expect((await editTrackCommentAction(FAN_COMMENT_ID, "hijack")).success).toBe(false);
+        expect((await deleteTrackCommentAction(FAN_COMMENT_ID)).success).toBe(false);
+        expect(fanComment()?.content).toBe("fan says hi");
+    });
+
+    test("signed out: neither", async () => {
+        sessionDid = undefined;
+        expect((await editTrackCommentAction(FAN_COMMENT_ID, "x")).success).toBe(false);
+        expect((await deleteTrackCommentAction(FAN_COMMENT_ID)).success).toBe(false);
+        expect(fanComment()?.content).toBe("fan says hi");
+    });
+});

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { KeyboardEvent, useEffect, useMemo, useState, useTransition } from "react";
+import React, { KeyboardEvent, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { Circle, CommentDisplay, UserPrivate } from "@/models/models";
 import { Button } from "@/components/ui/button";
 import { Edit, Loader2, MoreHorizontal, Trash2 } from "lucide-react";
@@ -35,6 +35,13 @@ import {
 } from "./comment-actions";
 import { ArtistCommentResponse, ArtistResponsePatch } from "./artist-comment-response";
 
+// Deleting a comment also takes the artist's reply and reactions on it (they are kept on the comment).
+export const deleteConfirmText = (comment: CommentDisplay, isOwn: boolean): string => {
+    const base = isOwn ? "Delete your comment?" : `Delete ${comment.author?.name ?? "this"}'s comment?`;
+    const answered = !!comment.artistReply || (comment.artistReactions?.length ?? 0) > 0;
+    return answered ? `${base} The artist's reply and reactions on it will be deleted too.` : base;
+};
+
 type SongCommentItemProps = {
     comment: CommentDisplay;
     user: UserPrivate | null;
@@ -57,6 +64,9 @@ const SongCommentItem: React.FC<SongCommentItemProps> = ({
     highlighted,
 }) => {
     const [isEditing, setIsEditing] = useState(false);
+    const [menuOpen, setMenuOpen] = useState(false);
+    // Choosing Edit: the edit box keeps the focus, it doesn't go back to the ⋯ button.
+    const editChosen = useRef(false);
     const [editContent, setEditContent] = useState(comment.content);
     const [isPending, startTransition] = useTransition();
     const { toast } = useToast();
@@ -89,6 +99,7 @@ const SongCommentItem: React.FC<SongCommentItemProps> = ({
 
     const handleDelete = () => {
         if (isPending) return;
+        if (!window.confirm(deleteConfirmText(comment, isAuthor))) return;
         startTransition(async () => {
             const result = await deleteTrackCommentAction(comment._id!);
             if (result.success) {
@@ -185,8 +196,21 @@ const SongCommentItem: React.FC<SongCommentItemProps> = ({
             {(isAuthor || canModerate) && !isEditing && (
                 // Always shown on touch screens (no hover there); on devices with a mouse it appears on
                 // hover or keyboard focus, as before (2026-12-13).
-                <div className="relative ml-auto self-start transition-opacity [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:focus-within:opacity-100 [@media(hover:hover)]:group-hover:opacity-100">
-                    <DropdownMenu>
+                // It stays visible while its menu is open: the open menu takes the hover and the focus.
+                <div
+                    className={`relative ml-auto self-start transition-opacity ${
+                        menuOpen
+                            ? ""
+                            : "[@media(hover:hover)]:opacity-0 [@media(hover:hover)]:focus-within:opacity-100 [@media(hover:hover)]:group-hover:opacity-100"
+                    }`}
+                >
+                    <DropdownMenu
+                        open={menuOpen}
+                        onOpenChange={(open) => {
+                            if (open) editChosen.current = false;
+                            setMenuOpen(open);
+                        }}
+                    >
                         <DropdownMenuTrigger asChild>
                             <Button
                                 variant="ghost"
@@ -197,9 +221,21 @@ const SongCommentItem: React.FC<SongCommentItemProps> = ({
                                 <MoreHorizontal className="h-4 w-4" />
                             </Button>
                         </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
+                        <DropdownMenuContent
+                            align="end"
+                            onCloseAutoFocus={(e) => {
+                                if (editChosen.current) e.preventDefault();
+                                editChosen.current = false;
+                            }}
+                        >
                             {isAuthor && (
-                                <DropdownMenuItem onClick={() => setIsEditing(true)}>
+                                <DropdownMenuItem
+                                    onClick={() => {
+                                        editChosen.current = true;
+                                        setMenuOpen(false);
+                                        setIsEditing(true);
+                                    }}
+                                >
                                     <Edit className="mr-2 h-4 w-4" />
                                     <span>Edit</span>
                                 </DropdownMenuItem>
