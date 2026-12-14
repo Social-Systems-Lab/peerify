@@ -4,10 +4,8 @@ import { Heart, Music } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { TrackUploadForm } from "@/components/modules/music/track-upload-form";
 import type { Track } from "@/models/models";
-
-// Mirrors the existing cap in src/components/modules/music/{Music.tsx,actions.ts} — not
-// exported from either, so duplicated here rather than reaching into that module's internals.
-const MAX_TRACKS_PER_ARTIST = 3;
+// The same limit the upload action enforces (lib/peerify/music-limits.ts); here only for the UI.
+import { MAX_SONGS_PER_ARTIST } from "@/lib/peerify/music-limits";
 
 type SongsStepProps = {
     circleId: string;
@@ -24,7 +22,7 @@ type SongsStepProps = {
 // passes a fresh `tracks` prop back down, so the list below updates without any local list
 // state of our own.
 export function SongsStep({ circleId, tracks, onContinue, onSkip }: SongsStepProps) {
-    const atCap = tracks.length >= MAX_TRACKS_PER_ARTIST;
+    const atCap = tracks.length >= MAX_SONGS_PER_ARTIST;
 
     return (
         <div className="space-y-6">
@@ -43,12 +41,12 @@ export function SongsStep({ circleId, tracks, onContinue, onSkip }: SongsStepPro
             ) : null}
 
             <p className="text-xs text-muted-foreground">
-                {tracks.length} of {MAX_TRACKS_PER_ARTIST} songs added
+                {tracks.length} of {MAX_SONGS_PER_ARTIST} songs added
             </p>
 
             {atCap ? (
                 <p className="rounded-lg border p-4 text-sm text-muted-foreground">
-                    You&apos;ve added the max of {MAX_TRACKS_PER_ARTIST} for now — you can swap tracks later from the
+                    You&apos;ve added the max of {MAX_SONGS_PER_ARTIST} for now — you can swap tracks later from the
                     Music tab.
                 </p>
             ) : (

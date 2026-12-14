@@ -34,6 +34,7 @@ const realTrack = await import("@/lib/data/track");
 mock.module("@/lib/data/track", () => ({
     ...realTrack,
     getTracksByCircleId: async () => [],
+    removeTrackIfOverLimit: async () => false,
     createTrack: async (track: Record<string, unknown>) => {
         created.push(track);
         return { ...track, _id: "track-1" };

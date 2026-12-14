@@ -42,6 +42,26 @@ export const getTracksByCircleId = async (circleId: string, featuredTrackId?: st
     return normalized;
 };
 
+// After an upload has been stored: is this song still within the artist's song limit? Two uploads
+// can both pass uploadTrackAction's early count at the same moment, so the action asks again once
+// its song exists. The circle's songs are ranked oldest first (then by id, so every caller ranks
+// them the same way); a song ranked past the limit is deleted, with both its audio files, and
+// true is returned. Of two racing uploads only the later one goes. A song that is already gone
+// returns false.
+export const removeTrackIfOverLimit = async (
+    circleId: string,
+    trackId: string,
+    maxTracks: number,
+): Promise<boolean> => {
+    const rows = await Tracks.find({ artistProfileId: circleId }, { projection: { _id: 1, createdAt: 1 } })
+        .sort({ createdAt: 1, _id: 1 })
+        .toArray();
+    const rank = rows.findIndex((row) => String(row._id) === trackId);
+    if (rank < maxTracks) return false;
+    await deleteTrack(trackId);
+    return true;
+};
+
 // Which of the given artist circles have at least one track. Returns ids only, never track data,
 // so callers can expose it as a plain boolean (e.g. Discover's hasPlayableTracks). Every stored
 // Track is playable: uploadTrackAction only inserts after the preview transcode has succeeded.

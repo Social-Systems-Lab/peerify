@@ -12,8 +12,7 @@ import TrackUploadForm from "@/components/modules/music/track-upload-form";
 import TrackRow from "@/components/modules/music/track-row";
 import { Circle } from "@/models/models";
 import { isPeerifyManagedIdentity } from "@/lib/peerify/artist-profile";
-
-const MAX_TRACKS_PER_ARTIST = 3;
+import { MAX_SONGS_PER_ARTIST } from "@/lib/peerify/music-limits";
 
 type Props = {
     circle: Circle;
@@ -97,15 +96,16 @@ export default async function MusicModule({ circle, openTrackId, openCommentId }
                 <h2 className="text-xl font-semibold">Music</h2>
 
                 {canUpload &&
-                    (tracksWithUrls.length >= MAX_TRACKS_PER_ARTIST ? (
+                    (tracksWithUrls.length >= MAX_SONGS_PER_ARTIST ? (
                         <p className="rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm font-medium text-amber-800">
-                            You&apos;ve reached the {MAX_TRACKS_PER_ARTIST}-track limit. Delete a track to upload another.
+                            You&apos;ve reached the limit of {MAX_SONGS_PER_ARTIST} songs. Delete a song to upload
+                            another.
                         </p>
                     ) : (
                         <>
                             <TrackUploadForm circleId={circleId} />
                             <p className="text-sm font-medium text-gray-600">
-                                {tracksWithUrls.length} of {MAX_TRACKS_PER_ARTIST} tracks used
+                                {tracksWithUrls.length} of {MAX_SONGS_PER_ARTIST} songs used
                             </p>
                         </>
                     ))}

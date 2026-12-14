@@ -8,7 +8,8 @@ import { getAuthenticatedUserDid, isAuthorized } from "@/lib/auth/auth";
 import { features } from "@/lib/data/constants";
 import { getCircleById, updateCircle } from "@/lib/data/circle";
 import { putPrivateObject } from "@/lib/data/storage";
-import { createTrack, getTracksByCircleId, getTrackById, deleteTrack } from "@/lib/data/track";
+import { createTrack, getTracksByCircleId, getTrackById, deleteTrack, removeTrackIfOverLimit } from "@/lib/data/track";
+import { MAX_SONGS_PER_ARTIST, songLimitMessage } from "@/lib/peerify/music-limits";
 import { generateMp3Preview } from "@/lib/audio/ffmpeg";
 import {
     CURRENT_TRACK_RIGHTS_TEXT,
@@ -22,7 +23,6 @@ const ACCEPTED_EXTENSIONS: Record<string, string> = {
 };
 
 const MAX_UPLOAD_BYTES = 20 * 1024 * 1024; // 20 MB
-const MAX_TRACKS_PER_ARTIST = 3;
 
 const uploadSchema = z.object({
     title: z.string().trim().min(1, "Title is required").max(200, "Title is too long"),
@@ -86,13 +86,11 @@ export async function uploadTrackAction(formData: FormData): Promise<UploadTrack
             return { success: false, message: "You are not authorized to upload tracks to this profile" };
         }
 
-        // Enforce the per-artist track cap (pilot limit).
+        // Enforce the per-artist song limit (lib/peerify/music-limits.ts). Checked again after the
+        // song is stored, below, in case another upload passed this check at the same moment.
         const existingTracks = await getTracksByCircleId(circleId);
-        if (existingTracks.length >= MAX_TRACKS_PER_ARTIST) {
-            return {
-                success: false,
-                message: `You can have up to ${MAX_TRACKS_PER_ARTIST} tracks. Delete one to upload another.`,
-            };
+        if (existingTracks.length >= MAX_SONGS_PER_ARTIST) {
+            return { success: false, message: songLimitMessage() };
         }
 
         const buffer = Buffer.from(await file.arrayBuffer());
@@ -137,11 +135,18 @@ export async function uploadTrackAction(formData: FormData): Promise<UploadTrack
             createdBy: userDid,
         });
 
+        // The late re-check: if a concurrent upload got in first and this song is now past the
+        // limit, it is deleted again, audio files included (removeTrackIfOverLimit).
+        const trackId = track._id!.toString();
+        if (await removeTrackIfOverLimit(circleId, trackId, MAX_SONGS_PER_ARTIST)) {
+            return { success: false, message: songLimitMessage() };
+        }
+
         if (circle.handle) {
             revalidatePath(`/circles/${circle.handle}/music`);
         }
 
-        return { success: true, message: "Track uploaded", trackId: track._id?.toString() };
+        return { success: true, message: "Track uploaded", trackId };
     } catch (error) {
         console.error("Error uploading track:", error);
         return { success: false, message: "Failed to upload track" };
