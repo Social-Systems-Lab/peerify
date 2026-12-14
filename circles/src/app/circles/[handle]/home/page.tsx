@@ -218,7 +218,14 @@ export default async function CircleHomePage(props: PageProps) {
               : false;
 
         if (canViewMusic) {
-            profileSongs = await getProfileSongs(circle, viewerDid, { featuredOnly: true });
+            // The ovation counts, for the artist's admins only: the Music tab's gate (music.manage).
+            const canManageMusic = viewerDid
+                ? await isAuthorized(viewerDid, circle._id as string, features.music.manage)
+                : false;
+            profileSongs = await getProfileSongs(circle, viewerDid, {
+                featuredOnly: true,
+                ovationCounts: canManageMusic,
+            });
         }
     }
 

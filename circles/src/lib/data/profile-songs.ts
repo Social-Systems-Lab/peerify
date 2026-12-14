@@ -10,7 +10,7 @@ import { Circle } from "@/models/models";
 import { signAudioToken } from "@/lib/audio/audio-token";
 import { groupSongsByAlbum } from "@/lib/peerify/song-albums";
 import { resolveSongSections } from "@/lib/peerify/song-sections";
-import { getTracksByCircleId } from "./track";
+import { getTrackOvationCount, getTracksByCircleId } from "./track";
 import { getTrackFavoriteState } from "./track-favorites";
 
 export type ProfileSong = {
@@ -23,6 +23,9 @@ export type ProfileSong = {
     // The song star (Playlist, item 73): whether this viewer gets it, and whether they starred it.
     canFavorite: boolean;
     isFavorite: boolean;
+    // The total ovations: only when the caller asked for them, after checking the viewer may manage
+    // the artist's music (the Music tab's gate). Never for anyone else.
+    ovationCount?: number;
 };
 
 export type ProfileSongGroup = { album: string | null; songs: ProfileSong[] };
@@ -36,6 +39,8 @@ export type ProfileSongs = {
 type Options = {
     // Only the Featured songs (compact lists): the others aren't signed or returned at all.
     featuredOnly?: boolean;
+    // Add each song's ovation count. Only for a viewer who may manage the artist's music.
+    ovationCounts?: boolean;
 };
 
 export const getProfileSongs = async (
@@ -67,6 +72,7 @@ export const getProfileSongs = async (
             commentCount: track.commentCount ?? 0,
             canFavorite: favoriteState.canFavorite,
             isFavorite: favoriteState.favoriteIds.includes(id),
+            ...(options.ovationCounts ? { ovationCount: await getTrackOvationCount(id) } : {}),
         });
     }
 

@@ -12,6 +12,16 @@ import { createFakeDb } from "@/lib/testing/fake-db";
 
 const fakeDb = createFakeDb();
 mock.module("@/lib/data/db", () => fakeDb.module);
+// Ovation counts: 4 per song (the real aggregate isn't in the fake DB); records which songs were asked.
+const asked: string[] = [];
+const realTrack = await import("./track");
+mock.module("./track", () => ({
+    ...realTrack,
+    getTrackOvationCount: async (id: string) => {
+        asked.push(id);
+        return 4;
+    },
+}));
 const realAudio = await import("@/lib/audio/audio-token");
 mock.module("@/lib/audio/audio-token", () => ({
     ...realAudio,
@@ -26,6 +36,7 @@ mock.module("next/navigation", () => ({
 }));
 
 const { getProfileSongs } = await import("./profile-songs");
+
 const { default: AboutPage } = await import("@/components/modules/home/AboutPage");
 
 const ARTIST = "aaaaaaaaaaaaaaaaaaaaaaa1";
@@ -154,5 +165,65 @@ describe("the About page (Tim, 2026-12-14: the Featured card only)", () => {
         const songs = await getProfileSongs({ _id: ARTIST }, undefined, { featuredOnly: true });
         expect(songs.featured).toHaveLength(3);
         expect(songs.songCount).toBe(7);
+    });
+});
+
+// Tim, 2026-12-14: the About page's Featured songs use the Music tab's compact rows: play, title (Main
+// marked, album underneath), duration, comments, clap, star; the ovation count for admins; no ⋯ menu.
+describe("the About page's Featured songs as compact rows", () => {
+    const songs = [
+        { title: "A", day: 1 },
+        { title: "B", day: 2, album: "The EP" },
+        { title: "C", day: 3 },
+        { title: "D", day: 4 },
+    ];
+    const render = async (ovationCounts: boolean) => {
+        const result = await getProfileSongs({ _id: ARTIST }, undefined, { featuredOnly: true, ovationCounts });
+        return renderToStaticMarkup(
+            <AboutPage circle={artistCircle} featuredTracks={result.featured} songCount={result.songCount} />,
+        ).replace(/<!-- -->/g, "");
+    };
+
+    test("each Featured song: play, comment count, clap; no large player and no Favorite label", async () => {
+        seed(songs);
+        const html = await render(false);
+        // Never chosen: the 3 oldest songs are Featured, the newest of them Main.
+        for (const t of ["C", "B", "A"]) {
+            expect(html).toContain(`aria-label="Play ${t}"`);
+            expect(html).toContain(`aria-label="Comments on ${t}: 2"`);
+        }
+        expect(html).not.toContain('aria-label="Play D"');
+        expect(html.split('aria-label="Give an ovation"')).toHaveLength(4);
+        expect(html).not.toContain(" controls=");
+        expect(html).not.toContain(">Favorite<");
+    });
+
+    test("Main marked on the first song; the album in small grey text", async () => {
+        seed(songs);
+        const html = await render(false);
+        expect(html.match(/>Main</g)).toHaveLength(1);
+        expect(html.indexOf(">C<") < html.indexOf(">Main<")).toBe(true);
+        expect(html.indexOf(">Main<") < html.indexOf(">B<")).toBe(true);
+        expect(html).toContain('<div class="truncate text-xs text-gray-500">The EP</div>');
+    });
+
+    test("no ⋯ menu, no Edit or Delete, and All songs (N) still under the card", async () => {
+        seed(songs);
+        const html = await render(true);
+        expect(html).not.toContain("Song options");
+        expect(html).not.toContain(">Edit<");
+        expect(html).not.toContain(">Delete<");
+        expect(html).toContain("All songs (4) →");
+        expect(html.lastIndexOf(">A<") < html.indexOf("All songs")).toBe(true);
+    });
+
+    test("ovation counts only when asked for (the artist's admins), and only for the songs shown", async () => {
+        seed(songs);
+        asked.length = 0;
+        expect(await render(false)).not.toContain("ovations");
+        expect(asked).toEqual([]);
+        const html = await render(true);
+        expect(html.split("4 ovations")).toHaveLength(4);
+        expect(asked.sort()).toEqual([ids.get("A"), ids.get("B"), ids.get("C")].sort());
     });
 });

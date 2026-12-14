@@ -50,8 +50,7 @@ import { features } from "@/lib/data/constants";
 import { CommunityParticipationBanner } from "@/components/modules/community/community-participation-banner";
 import OffersCard from "./offers-card";
 import TourTeamOfferingsCard from "./tour-team-offerings-card";
-import AudioPlayer from "@/components/modules/music/audio-player";
-import TrackFavoriteButton from "@/components/modules/music/track-favorite-button";
+import TrackRow from "@/components/modules/music/track-row";
 import VerifiedContributionsPanel, { type VerifiedContributionItem } from "./VerifiedContributionsPanel";
 import { VERIFIED_CONTRIBUTIONS_PANEL_ENABLED } from "./verified-contributions-config";
 import { FundingPanel } from "@/components/modules/funding/funding-panel";
@@ -110,9 +109,12 @@ type FeaturedTrack = {
     album?: string;
     durationSec?: number;
     streamUrl: string;
+    commentCount?: number;
     // The song star (Playlist, item 73), decided on the server for this viewer.
     canFavorite?: boolean;
     isFavorite?: boolean;
+    // Only for the artist's admins (the home page decides), as on the Music tab.
+    ovationCount?: number;
 };
 
 type BookingFormState = {
@@ -754,38 +756,31 @@ export default function AboutPage({
                         )}
                         {isPeerifyArtistProfile && featuredTracks.length > 0 && (
                             <div
-                                className={`bg-white p-6 ${isCompact ? "rounded-none" : "rounded-[15px] border-0 shadow-lg"}`}
+                                className={`bg-white p-4 sm:p-6 ${isCompact ? "rounded-none" : "rounded-[15px] border-0 shadow-lg"}`}
                             >
-                                <ul className="flex flex-col">
-                                    {featuredTracks.map((track) => (
-                                        <li
+                                {/* The Music tab's compact rows (Tim, 2026-12-14): play, title (Main marked, album
+                                    underneath), duration, comments, clap, star; the ovation count for the
+                                    artist's admins. No ⋯ menu here: editing stays on the Music tab. */}
+                                <ul className="flex flex-col gap-1">
+                                    {featuredTracks.map((track, index) => (
+                                        <TrackRow
                                             key={track.id}
-                                            className="flex flex-col gap-2 border-t border-border/60 py-4 first:border-t-0 first:pt-0 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
-                                        >
-                                            <div className="flex min-w-0 items-center gap-1">
-                                                <span className="flex min-w-0 flex-col">
-                                                    <span className="truncate text-[15px] font-medium text-foreground">
-                                                        {track.title}
-                                                    </span>
-                                                    {track.album && (
-                                                        <span className="truncate text-xs text-muted-foreground">
-                                                            {track.album}
-                                                        </span>
-                                                    )}
-                                                </span>
-                                                {track.canFavorite && (
-                                                    <TrackFavoriteButton
-                                                        trackId={track.id}
-                                                        title={track.title}
-                                                        initialIsFavorite={!!track.isFavorite}
-                                                        showLabel
-                                                    />
-                                                )}
-                                            </div>
-                                            <div className="sm:w-64 sm:shrink-0">
-                                                <AudioPlayer src={track.streamUrl} durationSec={track.durationSec} />
-                                            </div>
-                                        </li>
+                                            trackId={track.id}
+                                            title={track.title}
+                                            album={track.album}
+                                            showAlbum
+                                            // Main always comes first (lib/peerify/song-sections.ts).
+                                            isMain={index === 0}
+                                            durationSec={track.durationSec}
+                                            streamUrl={track.streamUrl}
+                                            initialCommentCount={track.commentCount ?? 0}
+                                            ovationCount={track.ovationCount}
+                                            circle={circle}
+                                            user={user ?? null}
+                                            canManage={false}
+                                            canFavorite={track.canFavorite}
+                                            isFavorite={track.isFavorite}
+                                        />
                                     ))}
                                 </ul>
                                 {songCount > featuredTracks.length && circle.handle && (

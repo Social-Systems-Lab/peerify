@@ -68,22 +68,23 @@ describe("the same words everywhere", () => {
 
     const read = (file: string) => readFileSync(join(process.cwd(), "src/components/modules/music", file), "utf8");
 
-    test("Playlist, Music tab and About page player, and the compact rows all use it", () => {
-        for (const file of ["playlist-row.tsx", "audio-player.tsx", "track-preview-row.tsx"]) {
+    // The large player (audio-player.tsx) is gone since 2026-12-14: every list uses compact rows.
+    test("the Playlist, the Music tab and About page rows, and the compact lists all use it", () => {
+        for (const file of ["playlist-row.tsx", "track-row.tsx", "track-preview-row.tsx"]) {
             expect(read(file)).toContain("SONG_UNAVAILABLE_LABEL");
             expect(read(file).includes("not available</span>")).toBe(false);
         }
         expect(read("playlist-row.tsx")).toContain("SONG_UNAVAILABLE_TOAST");
         expect(read("use-song-availability.ts")).toContain("SONG_UNAVAILABLE_TOAST");
-        for (const file of ["audio-player.tsx", "track-preview-row.tsx"]) {
+        for (const file of ["track-row.tsx", "track-preview-row.tsx"]) {
             expect(read(file)).toContain("useSongAvailability(audioRef)");
         }
     });
 
-    test("the Music tab rows watch it too; the About page's Featured card uses that player", () => {
+    test("the Music tab rows watch it too, and the About page's Featured card uses those rows", () => {
         expect(read("track-row.tsx")).toContain("useSongAvailability(audioRef)");
         expect(read("track-row.tsx")).toContain("SONG_UNAVAILABLE_LABEL");
         const about = readFileSync(join(process.cwd(), "src/components/modules/home/AboutPage.tsx"), "utf8");
-        expect(about).toContain("<AudioPlayer src={track.streamUrl}");
+        expect(about).toContain("<TrackRow");
     });
 });
