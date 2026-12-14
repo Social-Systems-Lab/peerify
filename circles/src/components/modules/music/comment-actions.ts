@@ -69,7 +69,11 @@ export async function createTrackCommentAction(
 
         // Attribute to whichever persona the client says is currently active — re-verified
         // server-side, never trusted blindly (see resolveActingAuthor).
-        const { authorDid, actingCircle } = await resolveActingAuthor(userDid, postAsCircleId);
+        const acting = await resolveActingAuthor(userDid, postAsCircleId);
+        if (!acting.ok) {
+            return { success: false, message: acting.message };
+        }
+        const { authorDid, actingCircle } = acting;
         const author = actingCircle ?? user;
 
         const mentions = extractMentions(content);

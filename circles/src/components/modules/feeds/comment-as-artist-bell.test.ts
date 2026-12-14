@@ -143,11 +143,13 @@ describe("as before", () => {
         expect(bell.content.user.name).toBe(ADMIN_NAME);
     });
 
-    test("claiming an artist you don't administer falls back to yourself", async () => {
-        expect((await createCommentAction(FAN_POST_ID, null, "sneaky", OTHER_ARTIST_ID)).success).toBe(true);
-        const [bell] = bellsFor(FAN, "post_comment");
-        expect(bell.content.user.name).toBe(ADMIN_NAME);
-        expect(JSON.stringify(bell)).not.toContain("Other Artist");
+    // Until 2026-12-14 this fell back to commenting as yourself; acting as a circle now never does.
+    test("claiming an artist you don't administer is refused: nothing posted, no bell", async () => {
+        const result = await createCommentAction(FAN_POST_ID, null, "sneaky", OTHER_ARTIST_ID);
+        expect(result.success).toBe(false);
+        expect(result.message).toContain("You're not an admin of Other Artist");
+        expect(bellsFor(FAN)).toEqual([]);
+        expect(fakeDb.col("Comments").docs.filter((c) => c.content === "sneaky")).toEqual([]);
     });
 
     test("the fan commenting on the admin's post still reaches the admin", async () => {

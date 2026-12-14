@@ -153,12 +153,13 @@ describe("song comment notifications name the identity the comment is shown as",
         }
     });
 
-    test("claiming an artist you don't administer falls back to yourself", async () => {
+    // Until 2026-12-14 this fell back to commenting as yourself; acting as a circle now never does.
+    test("claiming an artist you don't administer is refused: nothing posted, no bell", async () => {
         fakeDb.col("Members").docs.length = 0;
         const result = await createTrackCommentAction(TRACK_ID, "hello", ACTING_ARTIST_ID);
-        expect(result.success).toBe(true);
-        expect(result.comment?.createdBy).toBe(ADMIN);
-        expect(calls[0].actor.did).toBe(ADMIN);
+        expect(result.success).toBe(false);
+        expect(result.comment).toBeUndefined();
+        expect(calls).toEqual([]);
     });
 });
 

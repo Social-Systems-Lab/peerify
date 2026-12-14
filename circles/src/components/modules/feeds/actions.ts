@@ -444,7 +444,11 @@ export async function createPostAction(
         // never trusted blindly. Authorization to post into circleId above is still evaluated
         // against the underlying account (userDid): personas have no independent membership
         // of circles other than their own.
-        const { authorDid } = await resolveActingAuthor(userDid, postAsCircleId);
+        const acting = await resolveActingAuthor(userDid, postAsCircleId);
+        if (!acting.ok) {
+            return { success: false, message: acting.message };
+        }
+        const { authorDid } = acting;
 
         let post: Post = {
             title: title.trim() || undefined,
@@ -813,7 +817,11 @@ export async function createCommentAction(
 
         // Attribute to whichever persona the client says is currently active — re-verified
         // server-side, never trusted blindly (see resolveActingAuthor).
-        const { authorDid, actingCircle } = await resolveActingAuthor(userDid, postAsCircleId);
+        const acting = await resolveActingAuthor(userDid, postAsCircleId);
+        if (!acting.ok) {
+            return { success: false, message: acting.message };
+        }
+        const { authorDid, actingCircle } = acting;
         const author = actingCircle ?? user;
 
         let comment: CommentDisplay = {
@@ -1105,7 +1113,11 @@ export async function likeContentAction(
 
         // Attribute the reaction to whichever persona the client says is currently active —
         // re-verified server-side, never trusted blindly (see resolveActingAuthor).
-        const { authorDid, actingCircle } = await resolveActingAuthor(userDid, postAsCircleId);
+        const acting = await resolveActingAuthor(userDid, postAsCircleId);
+        if (!acting.ok) {
+            return { success: false, message: acting.message };
+        }
+        const { authorDid, actingCircle } = acting;
 
         await likeContent(contentId, contentType, authorDid, reactionType);
 
@@ -1146,8 +1158,11 @@ export async function unlikeContentAction(
         // Must match whichever identity actually recorded the reaction (see likeContentAction).
         // Only removes this identity's own reaction; without one, nothing changes (the count used to
         // drop anyway, so anyone could push any post's count down, below zero too).
-        const { authorDid } = await resolveActingAuthor(userDid, postAsCircleId);
-        const removed = await unlikeContent(contentId, contentType, authorDid, reactionType);
+        const acting = await resolveActingAuthor(userDid, postAsCircleId);
+        if (!acting.ok) {
+            return { success: false, message: acting.message };
+        }
+        const removed = await unlikeContent(contentId, contentType, acting.authorDid, reactionType);
         if (!removed) {
             return { success: false, message: "You haven't liked this" };
         }
@@ -1188,8 +1203,12 @@ export async function checkIfLikedAction(
 
     try {
         // Check under whichever identity would actually record the reaction (see likeContentAction).
-        const { authorDid } = await resolveActingAuthor(userDid, postAsCircleId);
-        const isLiked = await checkIfLiked(contentId, contentType, authorDid);
+        // Read-only, but still never answers for the person when asked about a circle.
+        const acting = await resolveActingAuthor(userDid, postAsCircleId);
+        if (!acting.ok) {
+            return { success: false, message: acting.message };
+        }
+        const isLiked = await checkIfLiked(contentId, contentType, acting.authorDid);
 
         return { success: true, isLiked };
     } catch (error) {

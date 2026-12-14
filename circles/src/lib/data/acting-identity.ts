@@ -9,35 +9,51 @@ import { getCircleById, getCircleByDid } from "./circle";
 import { getMember } from "./member";
 import { isPeerifyManagedIdentity } from "@/lib/peerify/artist-profile";
 
-export type ActingAuthor = {
-    authorDid: string;
-    actingCircle?: Circle;
+export type ActingAuthor = { ok: true; authorDid: string; actingCircle?: Circle } | { ok: false; message: string };
+
+// Shown when an account asks to act as a circle it can't act as. Never falls back to the
+// account's own identity (2026-12-14): on prod a band without a did posted in its Community
+// as the person behind it, revealing who runs the band.
+const NOTHING_SENT = "Nothing was sent under your own name.";
+export const actingRefusal = (reason: "missing" | "not-admin" | "not-ready", circleName?: string): string => {
+    const name = circleName?.trim() || "that profile";
+    if (reason === "missing") return `That profile no longer exists. ${NOTHING_SENT}`;
+    if (reason === "not-admin") return `You're not an admin of ${name}, so you can't act as it. ${NOTHING_SENT}`;
+    return `${name} isn't set up for posting as it yet. Please contact Peerify support. ${NOTHING_SENT}`;
 };
 
+// postAsCircleId is the identity the composer shows: omitted or your own circle means you;
+// any other circle must be a managed identity (with a did) you administer, or it's refused.
 export const resolveActingAuthor = async (userDid: string, postAsCircleId?: string): Promise<ActingAuthor> => {
     if (!postAsCircleId) {
-        return { authorDid: userDid };
+        return { ok: true, authorDid: userDid };
     }
 
     const actingCircle = await getCircleById(postAsCircleId);
-    if (!actingCircle || !actingCircle.did) {
-        return { authorDid: userDid };
+    if (!actingCircle) {
+        console.warn(`resolveActingAuthor: refused, circle ${postAsCircleId} not found`);
+        return { ok: false, message: actingRefusal("missing") };
     }
 
     // Acting "as yourself" — your own personal circle's did is your own did.
-    if (actingCircle.did === userDid) {
-        return { authorDid: userDid, actingCircle };
+    if (actingCircle.did && actingCircle.did === userDid) {
+        return { ok: true, authorDid: userDid, actingCircle };
     }
 
     // Acting as a managed identity — only valid if you administer it.
     const membership = await getMember(userDid, postAsCircleId);
     const isAdmin = membership?.userGroups?.includes("admins") ?? false;
-    if (isAdmin && isPeerifyManagedIdentity(actingCircle)) {
-        return { authorDid: actingCircle.did, actingCircle };
+    if (!isAdmin) {
+        console.warn(`resolveActingAuthor: refused, not an admin of circle ${postAsCircleId}`);
+        return { ok: false, message: actingRefusal("not-admin", actingCircle.name) };
     }
-
-    // Unverifiable/invalid claim — fall back to the account's own identity rather than error out.
-    return { authorDid: userDid };
+    if (!isPeerifyManagedIdentity(actingCircle) || !actingCircle.did) {
+        console.warn(
+            `resolveActingAuthor: refused, circle ${postAsCircleId} ${actingCircle.did ? "isn't a managed identity" : "has no did"}`,
+        );
+        return { ok: false, message: actingRefusal("not-ready", actingCircle.name) };
+    }
+    return { ok: true, authorDid: actingCircle.did, actingCircle };
 };
 
 // Reverse of resolveActingAuthor's admin check: given content already attributed to
