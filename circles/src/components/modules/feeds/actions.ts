@@ -449,6 +449,15 @@ export async function createPostAction(
             return { success: false, message: acting.message };
         }
         const { authorDid } = acting;
+        // Acting as a band you may post on any Noticeboard you could post on yourself, as the band
+        // (2026-12-14) — but not on your own personal profile: a band's post there would show who
+        // runs it.
+        if (isOwnProfileFeed && authorDid !== userDid) {
+            return {
+                success: false,
+                message: `You're acting as ${acting.actingCircle?.name ?? "another profile"}. Switch to your own profile to post on it.`,
+            };
+        }
 
         let post: Post = {
             title: title.trim() || undefined,
