@@ -236,7 +236,8 @@ describe("compact rows", () => {
 });
 
 // A notification link (/circles/<artist>/music?track=<id>&comment=<id>) opens that song's comments with
-// the comment in view, and brings the song into view, in either section.
+// the comment in view, and brings the song into view, in either section. A song link alone
+// (?track=<id>, e.g. a shared song; 2026-12-15) only brings it into view and highlights it.
 describe("a song-comment link", () => {
     const songs: SongSeed[] = [
         { title: "Old 1", day: 1 },
@@ -267,10 +268,35 @@ describe("a song-comment link", () => {
         });
     }
 
+    test("a song link without a comment (a shared song): that row highlighted, no comments open", async () => {
+        seed(songs);
+        const id = ids.get("Later")!;
+        const html = await render({ openTrackId: id });
+        expect(rowOf(html, id)).toContain('data-highlighted="true"');
+        expect(html.split('data-highlighted="true"')).toHaveLength(2);
+        expect(html).not.toContain("data-comments-open");
+        expect(html).not.toContain("data-highlight-comment");
+    });
+
+    test("a link with a comment opens the comments and doesn't also highlight", async () => {
+        seed(songs);
+        const id = ids.get("Later")!;
+        const html = await render({ openTrackId: id, openCommentId: COMMENT });
+        expect(html).not.toContain("data-highlighted");
+    });
+
+    test("the highlighted row scrolls into view and fades after a moment", () => {
+        const source = readFileSync(join(process.cwd(), "src/components/modules/music/track-row.tsx"), "utf8");
+        const effect = source.slice(source.indexOf("if (!highlight) return;"));
+        expect(effect.slice(0, 300)).toContain("rowRef.current?.scrollIntoView");
+        expect(effect.slice(0, 300)).toContain("setTimeout(() => setIsHighlighted(false), SONG_HIGHLIGHT_MS)");
+    });
+
     test("no link: no comments open", async () => {
         seed(songs);
         const html = await render();
         expect(html).not.toContain("data-comments-open");
+        expect(html).not.toContain("data-highlighted");
         for (const s of songs) rowOf(html, ids.get(s.title)!);
     });
 

@@ -129,8 +129,11 @@ export default async function MusicModule({ circle, openTrackId, openCommentId }
                 canManage={canEditMusic}
                 canFavorite={favoriteState.canFavorite}
                 isFavorite={favoriteState.favoriteIds.includes(track.id)}
-                openComments={track.id === openTrackId}
+                // A link with a comment opens the comments on it; a song link alone (?track=, e.g. a
+                // shared song) only brings the song into view and highlights it.
+                openComments={track.id === openTrackId && !!openCommentId}
                 highlightCommentId={track.id === openTrackId ? openCommentId : undefined}
+                highlight={track.id === openTrackId && !openCommentId}
             />
         );
     };

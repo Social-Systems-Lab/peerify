@@ -25,6 +25,7 @@ export default async function MusicPage(props: MusicPageProps) {
     // Only what's serialised to client components is shaped; everything above reads the full circle.
     const publicCircle = await getPublicCircleForViewer(circle, viewerDid);
     // ?track=&comment= (from the bell): open that song's comments with the comment in view.
+    // ?track= alone (a shared song): bring that song into view and highlight it.
     const target = readSongCommentTarget(await props.searchParams);
     return <MusicModule circle={publicCircle} openTrackId={target.trackId} openCommentId={target.commentId} />;
 }

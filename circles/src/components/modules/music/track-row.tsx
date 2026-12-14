@@ -48,7 +48,13 @@ type TrackRowProps = {
     // From a song-comment link: open the comments on arrival, with this comment in view.
     openComments?: boolean;
     highlightCommentId?: string;
+    // From a song link without a comment (?track=<id>, e.g. a shared song): bring the row into view
+    // and highlight it for a moment; the comments stay closed.
+    highlight?: boolean;
 };
+
+// How long a linked song stays highlighted.
+export const SONG_HIGHLIGHT_MS = 2500;
 
 const formatDuration = (durationSec?: number): string | null => {
     if (!durationSec || durationSec <= 0) return null;
@@ -79,6 +85,7 @@ export const TrackRow: React.FC<TrackRowProps> = ({
     isFavorite,
     openComments,
     highlightCommentId,
+    highlight,
 }) => {
     const audioRef = useExclusiveAudio();
     const rowRef = useRef<HTMLLIElement>(null);
@@ -97,6 +104,15 @@ export const TrackRow: React.FC<TrackRowProps> = ({
         setShowComments(true);
         rowRef.current?.scrollIntoView({ block: "center" });
     }, [openComments, highlightCommentId]);
+
+    const [isHighlighted, setIsHighlighted] = useState(!!highlight);
+    useEffect(() => {
+        if (!highlight) return;
+        setIsHighlighted(true);
+        rowRef.current?.scrollIntoView({ block: "center" });
+        const timer = setTimeout(() => setIsHighlighted(false), SONG_HIGHLIGHT_MS);
+        return () => clearTimeout(timer);
+    }, [highlight]);
 
     // Opening the comments clears the unread count (and marks those bells read).
     useEffect(() => {
@@ -138,7 +154,11 @@ export const TrackRow: React.FC<TrackRowProps> = ({
             id={songRowId(trackId)}
             data-comments-open={showComments ? "true" : undefined}
             data-highlight-comment={openComments && highlightCommentId ? highlightCommentId : undefined}
-            className="group flex scroll-mt-24 flex-col gap-0.5 rounded-md px-1.5 py-1.5 hover:bg-gray-50 sm:flex-row sm:items-center sm:gap-2"
+            data-highlighted={isHighlighted ? "true" : undefined}
+            className={cn(
+                "group flex scroll-mt-24 flex-col gap-0.5 rounded-md px-1.5 py-1.5 transition-colors duration-700 hover:bg-gray-50 sm:flex-row sm:items-center sm:gap-2",
+                isHighlighted && "bg-orange-50 ring-2 ring-orange-300",
+            )}
         >
             <div className="flex min-w-0 flex-1 items-center gap-3">
                 <button
