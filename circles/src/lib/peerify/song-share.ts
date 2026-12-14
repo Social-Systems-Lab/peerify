@@ -26,6 +26,9 @@ export const getSongShareUrl = (artistHandle: string, trackId: string, siteUrl: 
 /** "<song> · <artist>": the share menu's title and the link preview's title. */
 export const getSongShareTitle = (songTitle: string, artistName: string) => `${songTitle} · ${artistName}`;
 
+/** The link preview's description for a shared song (the Music page's preview tags). */
+export const SONG_PREVIEW_DESCRIPTION = "Listen on Peerify";
+
 export type ShareOutcome = "shared" | "cancelled" | "copied" | "failed";
 
 type NavigatorLike = {
