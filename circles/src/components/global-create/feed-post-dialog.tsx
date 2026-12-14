@@ -4,6 +4,7 @@ import React, { useTransition } from "react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { useAtom } from "jotai";
 import { createPostDialogAtom, userAtom } from "@/lib/data/atoms";
+import { useActingIdentity, postAsCircleIdFor } from "@/lib/utils/acting-identity";
 import { PostForm } from "@/components/modules/feeds/post-form";
 import { UserPrivate } from "@/models/models";
 import { createPostAction } from "@/components/modules/feeds/actions";
@@ -13,6 +14,7 @@ import { useRouter } from "next/navigation";
 export function FeedPostDialog() {
     const [dialogState, setDialogState] = useAtom(createPostDialogAtom);
     const [user] = useAtom(userAtom);
+    const actingIdentity = useActingIdentity();
     const [isPending, startTransition] = useTransition();
     const { toast } = useToast();
     const router = useRouter();
@@ -32,9 +34,10 @@ export function FeedPostDialog() {
         // Ensure circleId is on the formData for createPostAction.
         // PostForm's onSubmit provides the most up-to-date circleId.
         formData.append("circleId", finalCircleId);
-        // Attribute to whichever circle was actually selected as the target — resolveActingAuthor
-        // (server-side) only honors this if the account genuinely administers that circle.
-        formData.append("postAsCircleId", finalCircleId);
+        // Posted as exactly the identity the form shows (see postAsCircleIdFor), not the target
+        // circle; the server refuses rather than posting as you if that can't be honoured.
+        const postAsCircleId = postAsCircleIdFor(user ?? undefined, actingIdentity);
+        if (postAsCircleId) formData.append("postAsCircleId", postAsCircleId);
 
         startTransition(async () => {
             const response = await createPostAction(formData);

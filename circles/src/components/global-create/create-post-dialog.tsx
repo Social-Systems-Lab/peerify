@@ -8,6 +8,7 @@ import { CreatableItemDetail, CreatableItemKey, creatableItemsList } from "./glo
 // CircleSelector is now inside PostForm
 import { useAtom } from "jotai";
 import { userAtom } from "@/lib/data/atoms";
+import { useActingIdentity, postAsCircleIdFor } from "@/lib/utils/acting-identity";
 import { useToast } from "@/components/ui/use-toast";
 import { createPostAction } from "@/components/modules/feeds/actions";
 
@@ -20,6 +21,7 @@ interface CreatePostDialogProps {
 
 export const CreatePostDialog: React.FC<CreatePostDialogProps> = ({ isOpen, onOpenChange, onSuccess, itemKey }) => {
     const [user] = useAtom(userAtom);
+    const actingIdentity = useActingIdentity();
     const { toast } = useToast();
     const [isSubmittingForm, setIsSubmittingForm] = useState(false);
 
@@ -63,10 +65,10 @@ export const CreatePostDialog: React.FC<CreatePostDialogProps> = ({ isOpen, onOp
         // For now, let's add circleId to formData as createPostAction expects.
         // This might need adjustment in createPostAction later if it's to use targetCircleId directly.
         formData.append("circleId", targetCircleId);
-        // Attribute to whichever circle was actually selected as the target — if it's a
-        // managed identity or the account's own profile, resolveActingAuthor (server-side)
-        // attributes the post to it; otherwise it safely falls back to the account itself.
-        formData.append("postAsCircleId", targetCircleId);
+        // Posted as exactly the identity the form shows (see postAsCircleIdFor), not the target
+        // circle; the server refuses rather than posting as you if that can't be honoured.
+        const postAsCircleId = postAsCircleIdFor(user ?? undefined, actingIdentity);
+        if (postAsCircleId) formData.append("postAsCircleId", postAsCircleId);
 
         // feedId is derived by createPostAction from circleId (default feed)
         // So, no need to explicitly add feedId here if createPostAction handles it.

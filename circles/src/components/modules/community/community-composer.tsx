@@ -12,7 +12,7 @@ import { MultiImageUploader, ImageItem } from "@/components/forms/controls/multi
 import { createPostAction } from "@/components/modules/feeds/actions";
 import { useToast } from "@/components/ui/use-toast";
 import { UserPicture } from "@/components/modules/members/user-picture";
-import { useActingIdentity } from "@/lib/utils/acting-identity";
+import { useActingIdentity, postAsCircleIdFor } from "@/lib/utils/acting-identity";
 import { getPeerifyIdentityAvatarUrl, isPeerifyManagedIdentity } from "@/lib/peerify/artist-profile";
 
 type CommunityComposerProps = {
@@ -32,14 +32,10 @@ export function CommunityComposer({ circle, feed, onPostCreated }: CommunityComp
     // useActingIdentity), same as Noticeboard/discussions/comments, rather than
     // whichever circle happens to own the page being viewed.
     const actingIdentity = useActingIdentity();
-    // Community has no cross-circle picker: createPostAction always attributes the
-    // post to *this page's* circle (see resolveActingAuthor(userDid, circle._id) in
-    // src/components/modules/feeds/actions.ts), never to the acting identity chosen
-    // elsewhere. So the acting identity can only genuinely be who ends up posting when
-    // it either IS this circle (acting as this very persona) or is the account's own
-    // profile (posting as yourself) — anything else (some other persona administered
-    // elsewhere) would post as this circle or the account instead of what's displayed,
-    // so composing is disabled rather than letting the avatar lie about the outcome.
+    // Community posts go up as exactly the identity shown (postAsCircleIdFor, 2026-12-14): this
+    // circle when acting as it, or you when acting as yourself. Acting as some *other* persona
+    // administered elsewhere stays disabled here: a band posting in another band's Community isn't
+    // something this composer offers.
     const canPostAsActingIdentity = actingIdentity?._id === circle._id || actingIdentity?._id === user?._id;
     const postingAsCircle = actingIdentity?._id === circle._id ? circle : actingIdentity;
     const [content, setContent] = useState("");
@@ -77,7 +73,9 @@ export function CommunityComposer({ circle, feed, onPostCreated }: CommunityComp
         startTransition(async () => {
             const formData = new FormData();
             formData.append("circleId", circle._id);
-            formData.append("postAsCircleId", circle._id);
+            // Exactly the identity shown (see postAsCircleIdFor): this circle, or you.
+            const postAsCircleId = postAsCircleIdFor(user ?? undefined, actingIdentity);
+            if (postAsCircleId) formData.append("postAsCircleId", postAsCircleId);
             formData.append("postType", "community");
             formData.append("content", content);
             formData.append("userGroups", "everyone");

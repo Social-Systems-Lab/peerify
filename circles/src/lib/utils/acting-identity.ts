@@ -35,6 +35,14 @@ export const useActingIdentity = (): Circle | undefined => {
     return getManagedIdentities(user).find((identity) => identity._id === actingIdentityCircleId) ?? user;
 };
 
+// The postAsCircleId a composer sends: exactly the identity it shows (2026-12-14). Undefined when
+// that's the account itself, so the server posts as you; otherwise the managed identity's id, which
+// the server re-verifies and refuses (never posting as you instead). Never the circle being posted
+// *into*: that used to decide the author, so acting as a band on another circle's Noticeboard
+// showed the band and posted as the person.
+export const postAsCircleIdFor = (user: UserPrivate | undefined, acting: Circle | undefined): string | undefined =>
+    !user || !acting || acting._id === user._id ? undefined : acting._id;
+
 // Sets the persistent "acting as" choice — pass a managed identity to act as it, or
 // the account's own circle (or undefined) to revert to acting as yourself. Doesn't
 // validate against canActAsCircle itself; callers should only offer choices the

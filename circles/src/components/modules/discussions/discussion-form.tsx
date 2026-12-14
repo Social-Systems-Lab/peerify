@@ -55,6 +55,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { userAtom } from "@/lib/data/atoms";
+import { useActingIdentity, postAsCircleIdFor } from "@/lib/utils/acting-identity";
 import {
     getLinkPreviewAction,
     getInternalLinkPreviewData,
@@ -184,6 +185,10 @@ export function DiscussionForm({
     initialSelectedCircleId,
 }: PostFormProps) {
     const [user] = useAtom(userAtom);
+    // The author line shows who the post goes up as: the identity the profile switcher has active
+    // (or the post's own author when editing), never the circle it's posted into (2026-12-14).
+    const actingIdentity = useActingIdentity();
+    const author = initialPost?.author ?? actingIdentity ?? user;
     const [postContent, setPostContent] = useState(initialPost?.content || "");
     const [title, setTitle] = useState(initialPost?.title || "");
     const [showPollCreator, setShowPollCreator] = useState(false);
@@ -573,10 +578,10 @@ export function DiscussionForm({
             } else {
                 // Creating new forum post
                 formData.append("postType", "discussion");
-                // Attribute to whichever circle was actually selected as the target —
-                // resolveActingAuthor (server-side) only honors this if the account
-                // genuinely administers that circle; otherwise it falls back to the account.
-                formData.append("postAsCircleId", targetCircleId);
+                // Posted as exactly the identity the form shows (see postAsCircleIdFor); the
+                // server refuses rather than posting as you if that can't be honoured.
+                const postAsCircleId = postAsCircleIdFor(user, actingIdentity);
+                if (postAsCircleId) formData.append("postAsCircleId", postAsCircleId);
                 const response = await createPostAction(formData);
 
                 if (!response.success) {
@@ -625,13 +630,13 @@ export function DiscussionForm({
                 <div className="mb-[5px] flex items-center justify-between">
                     <div className="flex items-center space-x-2">
                         <UserPicture
-                            name={(selectedCircle || user)?.name}
-                            picture={(selectedCircle || user)?.picture?.url}
+                            name={author?.name}
+                            picture={author?.picture?.url}
                             size="40px"
-                            circleType={(selectedCircle || user)?.circleType}
+                            circleType={author?.circleType}
                         />
                         <div>
-                            <div className="text-sm font-semibold">{(selectedCircle || user)?.name}</div>
+                            <div className="text-sm font-semibold">{author?.name}</div>
                             <div className="mt-1 flex flex-row items-center justify-start gap-2">
                                 {itemDetail && (
                                     <div className="min-w-[150px] flex-shrink">

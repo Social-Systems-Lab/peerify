@@ -15,7 +15,7 @@ import { createPostAction } from "@/components/modules/feeds/actions";
 import { broadcastToCrewAction } from "@/components/modules/crew-applications/actions";
 import { useToast } from "@/components/ui/use-toast";
 import { UserPicture } from "@/components/modules/members/user-picture";
-import { useActingIdentity } from "@/lib/utils/acting-identity";
+import { useActingIdentity, postAsCircleIdFor } from "@/lib/utils/acting-identity";
 import { getPeerifyIdentityAvatarUrl, isPeerifyManagedIdentity } from "@/lib/peerify/artist-profile";
 
 type CrewComposerProps = {
@@ -110,7 +110,9 @@ export function CrewComposer({ circle, feed, onPostCreated }: CrewComposerProps)
                 } else {
                     const formData = new FormData();
                     formData.append("circleId", circle._id);
-                    formData.append("postAsCircleId", circle._id);
+                    // Exactly the identity shown (see postAsCircleIdFor): this circle, or you.
+                    const postAsCircleId = postAsCircleIdFor(user ?? undefined, actingIdentity);
+                    if (postAsCircleId) formData.append("postAsCircleId", postAsCircleId);
                     formData.append("postType", "crew");
                     formData.append("content", content);
                     formData.append("userGroups", "admins");
