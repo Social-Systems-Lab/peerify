@@ -4,7 +4,7 @@ Live at: https://peerify.one  ·  Staging: https://staging.peerify.one
 (This log was migrated from the Kamooni/Circles repo during the 2026-06 split; entries before ~June 2026 describe Kamooni lineage and shared Circles work.)
 
 ## Current Status (2026-12-14)
-- **Item 72, more songs, albums and featured songs (2026-12-14): 12 commits on `staging` after `c5a00698`, NOT pushed yet.** The acting-author fixes (`a76e4283..c5a00698`) are on `staging` too and wait for Tim's staging check; both are checked in one round (`20261214-item72-build.tar.gz`). See the 2026-12-14 entry.
+- **Item 72, more songs, albums and featured songs (2026-12-14): on `staging`, with the fixes from Tim's staging check** (upload size, missing audio: pushed). **Tim's layout change** (About page Featured only, compact rows on the Music tab) **is committed after `0f3dfabe`, NOT pushed yet.** The acting-author fixes (`a76e4283..c5a00698`) are on `staging` too. See the two 2026-12-14 entries.
 - Production: https://peerify.one, on the Cleura server `peerify-prod`. Staging: https://staging.peerify.one, on the Cleura server `peerify-staging`. On both, the app runs from `/srv/peerify/app/circles` as the `peerify` user, under PM2 (`peerify` :3000, `peerify-staging` :3001). Tim deploys.
 - Claude works in `~/work/peerify` on `peerify-staging`, branch `staging`, and pushes to `staging` only. See `CLAUDE.md` for the rules (no edits under `/srv/peerify`, no secrets, no database commands without asking).
 - The old Hetzner box (`peerify-old`) is unreachable and being retired. Entries before 2026-11-02 describe it: `~/apps/...` paths, prod and staging on one box, files in its `~/cc-reports`.
@@ -88,7 +88,36 @@ Live at: https://peerify.one  ·  Staging: https://staging.peerify.one
 
 ---
 
-## 2026-12-14 — Item 72: more songs, albums and featured songs (staging, local commits)
+## 2026-12-14 (cont.) — Item 72 after Tim's staging test: upload size, missing audio, ovations, layout (staging)
+
+**Tim's staging test:** steps 1–10 of the item 72 checklist pass. Four findings, each handled in its own round with its own report.
+
+**Upload size** (`20261214-item72-upload-size.tar.gz`, 4 commits `b181b5e7..b6b97f5f`, pushed):
+- **The crash:** a 13 MB song crashed the Music page (digest 2290465910). Every page request passes through `middleware.ts`, and Next.js 15.5 cuts request bodies off there at 10 MB (`experimental.middlewareClientMaxBodySize`). The server action then failed with "Unexpected end of form". Staging's pm2 log showed it three times.
+- **The fixes:** the middleware limit is now 50 MB (the same as server actions and nginx). The upload form checks size (20 MB) and type when a file is chosen. A failed upload shows a message instead of crashing (`runSongUpload`). The wording is "song", not "track".
+- **Prod** has the same Next.js limit; the fix goes out with the release. Prod nginx is very likely 50m (`OPERATIONS.md`). Tim confirms with a read-only `grep` before the release.
+
+**Missing audio** (`20261214-item72-audio-ovations.tar.gz`, `0f3dfabe`, pushed):
+- Songs with no audio file say "not available" everywhere, in the Playlist's words (`lib/peerify/song-availability.ts`, `useSongAvailability`). Before, the Music tab and About page showed the browser's own player error.
+- **The open question:** should "Choose featured songs" warn when Main has no audio file? Claude recommended no: on prod an upload always stores both files.
+
+**Ovation counts** (same report, read-only):
+- **From the code:** the count is the same for every viewer; only admins see the line. Acting as a band doesn't change it, and item 72 didn't change how it's read.
+- **From staging** (read-only counts as the backup user, with Tim's explicit OK): Gravity 2 and Without You 3, first clapped at 11:38Z, before both of Tim's views; Sidesaddling 1. The nginx log shows no laptop page load of the Music tab at the time of the "0 ovations" view. So no bug.
+- **Noted, not changed:** deleting a song leaves its ovation rows behind. Nothing reads them.
+
+**Layout** (Tim's change; `20261214-item72-music-layout.tar.gz`):
+1. `894b3640` **About page:** the Featured card only. "All songs (N) →" links to the Music tab when there are more songs. `getProfileSongs` returns `songCount`, and the About page asks for the Featured songs only.
+2. `5369b61a` **Music tab:** compact rows for every song (`track-row.tsx` rewritten in the compact design; 40px tap areas; on a phone the buttons go on a second line). Admins get the ovation count and a ⋯ menu (`song-actions-menu.tsx`) with Edit (`TrackEditDialog`) and Delete (`TrackDeleteDialog`, "Delete this song?"). Song-comment links still open the right song's comments and now also scroll its row into view (tests in `music-tab.test.tsx`).
+3. This docs commit (BACKLOG item 72 and this entry).
+
+**Checks:** each commit passed tsc (only the old `peerify-backup.test.ts` error), eslint, prettier on my lines, and its touched tests. The check build passes.
+
+**State:** the layout commits are on local `staging`, NOT pushed yet (Tim's OK needed). Tim deploys.
+
+---
+
+## 2026-12-14 — Item 72: more songs, albums and featured songs (staging, pushed)
 
 **Step 1 (read-only):** investigation and plan in `20261214-item72-plan.tar.gz`. Staging counts (as the read-only backup user, with Tim's brief): 10 songs on 5 artists (1, 1, 2, 3, 3), none over 3; 2 circles with a featured song. Staging audio: 53 MiB, about 9 MB per song. Prod counts and disk: Tim runs `PROD-CHECKS.md` before the release.
 
@@ -110,7 +139,7 @@ Live at: https://peerify.one  ·  Staging: https://staging.peerify.one
 
 **Checks:** per commit tsc (old `peerify-backup.test.ts` error only), eslint, prettier on my lines, touched tests. Full suite, 296 files one at a time with `IS_BUILD=true`: 2,743 tests pass; the only failure is the known `participation-readiness.test.ts` (same message). `bun run build` passes (check build only). No database or storage command in the build round.
 
-**State:** local commits on `staging`, NOT pushed (Tim's OK needed), not deployed. Report: `20261214-item72-build.tar.gz` (commits, deviations from the plan, staging checklist for item 72 plus the acting-author fixes, the two read-only prod checks).
+**State:** pushed to `origin/staging` after Tim's OK; Tim deployed and ran the staging check (see the entry above). Report: `20261214-item72-build.tar.gz` (commits, deviations from the plan, staging checklist for item 72 plus the acting-author fixes, the two read-only prod checks).
 
 ---
 

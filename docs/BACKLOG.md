@@ -17,13 +17,15 @@ Each item can become one GitHub issue: the heading is the issue title, and the r
 - No prod deploys from about 22 December to 2 January.
 - **Week 1: done.** Mobile check of signup and profile setup (item 46); its fixes shipped 12 December (see below). Thumbnails (item 49) only if pages are slow.
 - **Week 3's Playlist module (item 73): done early,** shipped 11 December. **Now listening (item 74) is still to come.**
-- **More songs, albums and featured songs (item 72): built on staging 14 December,** waiting for Tim's staging check. **Next up:** the audio fade between songs (item 76).
+- **More songs, albums and featured songs (item 72): on staging 14 December.** Tim's staging check passed (steps 1–10); the fixes and layout change from that check are on staging too. **Next up:** the audio fade between songs (item 76).
 - **Waiting until 2027:** hosts reply as the venue and identity-safe messaging (items 23 and 24), the venue option at signup (item 28), and the Peerify Billboard (item 75).
 
 ## Recently shipped
 
 - **On staging, 14 December 2026 (waiting for Tim's staging check):**
-  - **More songs, albums and featured songs (item 72):** up to 12 songs per artist; an optional album name per song; "Choose featured songs" (up to 3, one Main) and Edit (title, album) on the Music tab; a "More songs" card on the About page grouped by album. Existing profiles look the same. Upload, Edit, Delete and Choose featured songs show only for the artist's admins.
+  - **More songs, albums and featured songs (item 72):** up to 12 songs per artist; an optional album name per song; "Choose featured songs" (up to 3, one Main) and Edit (title, album) on the Music tab. The Music tab lists every song as a compact row: Featured first, then More songs grouped by album; Edit and Delete are in a ⋯ menu per row. The About page shows the Featured songs and, when there are more, an "All songs (N) →" link to the Music tab. Upload, Edit, Delete and Choose featured songs show only for the artist's admins.
+  - **Song uploads up to 20 MB:** a song over 10 MB crashed the Music page (Next.js cut the upload off at 10 MB). Fixed; the upload form also checks size and type as soon as a file is chosen, and a failed upload shows a message instead of crashing.
+  - **Songs with no audio file** say "not available" everywhere (Music tab, About page, compact lists), as the Playlist does, instead of the browser's own player error.
   - **Acting as a band or venue:** posting as a profile that can't post (no did) is refused instead of silently posting as the person; composers post as the identity they show; the profile switcher only offers profiles that can post.
 
 - **On staging, 13 December 2026 (goes out with the next release):**
@@ -433,6 +435,11 @@ Each item can become one GitHub issue: the heading is the issue title, and the r
   - Existing artists keep their current songs as Featured, with the first as Main.
 - **Done when:** An artist can upload more than 3 songs, group them by album, and choose the Featured and Main songs, and existing profiles look the same as before.
 - **Status:** Built on staging 14 December 2026, waiting for Tim's staging check. Tim's decisions (14 December): limit 12; compact lists keep the Featured songs (up to 3), the Discover play button plays Main; About page "More songs" as compact rows grouped by album, all visible; songs with no album last under "Other songs"; newest album first, upload order inside (no track numbers or reordering yet); Edit = title and album; no automatic fill when a Featured song is deleted; no song length limit; onboarding keeps the "up to three" nudge with a hard cap of 12; editing buttons for admins only; item 82 not included. No data migration: artists who never chose have their 3 oldest songs as Featured.
+- **Staging check, 14 December:** steps 1–10 pass. Follow-ups the same day, all on staging:
+  - **Upload size:** a 13 MB upload crashed the Music page. Next.js cut request bodies off at 10 MB in the middleware; now 50 MB there (songs stay at 20 MB). The form checks size and type when a file is chosen, and a failed upload shows a message.
+  - **Missing audio:** songs with no audio file say "not available" everywhere, in the Playlist's words. Tim's question about a warning in "Choose featured songs" when Main has no audio: Claude recommended no (open).
+  - **Ovation counts that differed between phone and laptop:** no bug found. The count is the same for every viewer; the laptop's page was not a fresh one from staging at that moment.
+  - **Layout (Tim's change, replacing the About page "More songs" decision above):** the About page shows only the Featured card, plus "All songs (N) →" to the Music tab when there are more songs. The Music tab uses compact rows for every song (play, title, duration, comments, clap, star; the ovation count and a ⋯ menu with Edit and Delete for admins).
 
 ### 73. Playlist module on the fan's page
 - **Area:** Music, Profiles · **Type:** Feature · **Priority:** P1 · **Size:** S–M
