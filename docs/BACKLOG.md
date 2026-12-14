@@ -1,6 +1,6 @@
 # Peerify backlog
 
-_Last updated: 14 December 2026_
+_Last updated: 15 December 2026_
 
 Each item can become one GitHub issue: the heading is the issue title, and the rest is the issue body. Sizes are rough guesses (S = under a day, M = 1–3 days, L = more than 3 days). Priorities are suggestions: **P1** means now (the December–January artist onboarding push), **P2** means soon after, **P3** means later.
 
@@ -17,12 +17,17 @@ Each item can become one GitHub issue: the heading is the issue title, and the r
 - No prod deploys from about 22 December to 2 January.
 - **Week 1: done.** Mobile check of signup and profile setup (item 46); its fixes shipped 12 December (see below). Thumbnails (item 49) only if pages are slow.
 - **Week 3's Playlist module (item 73): done early,** shipped 11 December. **Now listening (item 74) is still to come.**
-- **More songs, albums and featured songs (item 72): on staging 14 December.** Tim's staging check passed (steps 1–10); the fixes and layout change from that check are on staging too. **Next up:** the audio fade between songs (item 76).
+- **More songs, albums and featured songs (item 72): shipped** (prod at `6116cfef`). **Share a song (item 85): on staging 15 December.** **Next up:** the audio fade between songs (item 76).
 - **Waiting until 2027:** hosts reply as the venue and identity-safe messaging (items 23 and 24), the venue option at signup (item 28), and the Peerify Billboard (item 75).
 
 ## Recently shipped
 
-- **On staging, 14 December 2026 (waiting for Tim's staging check):**
+- **On staging, 15 December 2026 (waiting for Tim's staging check):**
+  - **Share a song (item 85):** a ⋯ menu on every song row (Music tab, About page, Discover, map popup, Playlist) with "Share song": the system share menu on phones, otherwise "Link copied". The link opens the Music tab at that song; pasted in WhatsApp or Messages it previews as "<song> · <artist>" with the artist's picture. Only for published artist profiles.
+  - **Admin:** links from the admin pages to profiles and other user-facing pages open in a new tab.
+  - **Messages:** the Peerify Announcements conversation has a megaphone icon.
+
+- **Shipped to prod (`6116cfef`), 14–15 December 2026:**
   - **More songs, albums and featured songs (item 72):** up to 12 songs per artist; an optional album name per song; "Choose featured songs" (up to 3, one Main) and Edit (title, album) on the Music tab. The Music tab lists every song as a compact row: Featured first, then More songs grouped by album; Edit and Delete are in a ⋯ menu per row. The About page shows the Featured songs and, when there are more, an "All songs (N) →" link to the Music tab. Upload, Edit, Delete and Choose featured songs show only for the artist's admins.
   - **Song uploads up to 20 MB:** a song over 10 MB crashed the Music page (Next.js cut the upload off at 10 MB). Fixed; the upload form also checks size and type as soon as a file is chosen, and a failed upload shows a message instead of crashing.
   - **Songs with no audio file** say "not available" everywhere (Music tab, About page, compact lists), as the Playlist does, instead of the browser's own player error.
@@ -440,7 +445,7 @@ Each item can become one GitHub issue: the heading is the issue title, and the r
   - The artist ticks up to three Featured songs and one Main song. The rest show under "More songs".
   - Existing artists keep their current songs as Featured, with the first as Main.
 - **Done when:** An artist can upload more than 3 songs, group them by album, and choose the Featured and Main songs, and existing profiles look the same as before.
-- **Status:** Built on staging 14 December 2026, waiting for Tim's staging check. Tim's decisions (14 December): limit 12; compact lists keep the Featured songs (up to 3), the Discover play button plays Main; About page "More songs" as compact rows grouped by album, all visible; songs with no album last under "Other songs"; newest album first, upload order inside (no track numbers or reordering yet); Edit = title and album; no automatic fill when a Featured song is deleted; no song length limit; onboarding keeps the "up to three" nudge with a hard cap of 12; editing buttons for admins only; item 82 not included. No data migration: artists who never chose have their 3 oldest songs as Featured.
+- **Status:** ✓ Shipped (prod at `6116cfef`, December 2026), after Tim's staging checks. Tim's decisions (14 December): limit 12; compact lists keep the Featured songs (up to 3), the Discover play button plays Main; About page "More songs" as compact rows grouped by album, all visible; songs with no album last under "Other songs"; newest album first, upload order inside (no track numbers or reordering yet); Edit = title and album; no automatic fill when a Featured song is deleted; no song length limit; onboarding keeps the "up to three" nudge with a hard cap of 12; editing buttons for admins only; item 82 not included. No data migration: artists who never chose have their 3 oldest songs as Featured.
 - **Staging check, 14 December:** steps 1–10 pass. Follow-ups the same day, all on staging:
   - **Upload size:** a 13 MB upload crashed the Music page. Next.js cut request bodies off at 10 MB in the middleware; now 50 MB there (songs stay at 20 MB). The form checks size and type when a file is chosen, and a failed upload shows a message.
   - **Missing audio:** songs with no audio file say "not available" everywhere, in the Playlist's words. Tim's question about a warning in "Choose featured songs" when Main has no audio: Claude recommended no (open).
@@ -503,6 +508,18 @@ Each item can become one GitHub issue: the heading is the issue title, and the r
 - **Problem:** Compact song rows can't skip within a song. Since 14 December 2026 they are used everywhere a song plays on a profile: the Music tab, the About page and Discover.
 - **Proposal:** Consider a seek bar on the song that's playing, as the Playlist has.
 - **Done when:** Decided, and if yes: the playing song in a compact list can be skipped forward and back.
+
+### 85. Share a song
+- **Area:** Music, Sharing · **Type:** Feature · **Priority:** P1 · **Size:** S–M
+- **Proposal:** A simple way for anyone to share one song: a link that opens the artist's Music tab at that song, with a proper link preview.
+- **Built (15 December 2026):**
+  - A ⋯ menu on every song row (Music tab, About page, Discover's expanded card, the map popup, the Playlist). "Share song" is first; the artist's admins keep Edit and Delete under it on the Music tab.
+  - The link: `https://peerify.one/circles/<handle>/music?track=<song id>`, nothing about who shared it. It scrolls to the song and highlights it; comments open only with a `comment=` too. Works signed out.
+  - Phones (and browsers with a share menu): the system share menu with "<song> · <artist>" and the link. Elsewhere the link is copied ("Link copied"). Closing the share menu shows nothing.
+  - Link previews (WhatsApp, Messages, social): "<song> · <artist>", "Listen on Peerify" and the artist's profile picture. Nothing else; drafts, made-up ids and other artists' songs get the page's usual preview.
+  - Only for published artist profiles whose Music tab is open to everyone. Never on drafts.
+- **Done when:** A fan can share a song from any song row, and the link opens that song and previews well in messaging apps.
+- **Status:** On staging 15 December 2026, waiting for Tim's staging check.
 
 ---
 

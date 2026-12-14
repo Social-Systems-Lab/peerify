@@ -3,8 +3,9 @@
 Live at: https://peerify.one  ·  Staging: https://staging.peerify.one
 (This log was migrated from the Kamooni/Circles repo during the 2026-06 split; entries before ~June 2026 describe Kamooni lineage and shared Circles work.)
 
-## Current Status (2026-12-14)
-- **Item 72, more songs, albums and featured songs (2026-12-14): on `staging`, with the fixes from Tim's staging check** (upload size, missing audio: pushed). **Tim's layout change** (About page Featured only, compact rows on the Music tab) **is committed after `0f3dfabe`, NOT pushed yet.** The acting-author fixes (`a76e4283..c5a00698`) are on `staging` too. See the two 2026-12-14 entries.
+## Current Status (2026-12-15)
+- **Prod is on `6116cfef`** (item 72 with its fixes, the acting-author fixes), working (Tim, 2026-12-15).
+- **Share a song (BACKLOG 85), admin links in a new tab, Announcements megaphone (2026-12-15): commits on `staging` after `6116cfef`, NOT pushed yet.** See the 2026-12-15 entry.
 - Production: https://peerify.one, on the Cleura server `peerify-prod`. Staging: https://staging.peerify.one, on the Cleura server `peerify-staging`. On both, the app runs from `/srv/peerify/app/circles` as the `peerify` user, under PM2 (`peerify` :3000, `peerify-staging` :3001). Tim deploys.
 - Claude works in `~/work/peerify` on `peerify-staging`, branch `staging`, and pushes to `staging` only. See `CLAUDE.md` for the rules (no edits under `/srv/peerify`, no secrets, no database commands without asking).
 - The old Hetzner box (`peerify-old`) is unreachable and being retired. Entries before 2026-11-02 describe it: `~/apps/...` paths, prod and staging on one box, files in its `~/cc-reports`.
@@ -85,6 +86,26 @@ Live at: https://peerify.one  ·  Staging: https://staging.peerify.one
   - The followers/Team card staging checks were run by Tim on 2026-11-07, before the prod release. All passed.
   - **Venue contacts in notifications:** prod count 0 (2026-11-06 07:26Z).
   - **Reports:** `20261107-1225-r3-medium` and `-final`, `20261107-1548-followers-count-only` and `-final`. See the two 2026-11-07 entries.
+
+---
+
+## 2026-12-15 — Share a song; admin links; Announcements icon (staging, local commits)
+
+**Tim's brief:** a simple Share for songs, admin links in a new tab, a megaphone for Announcements; one logical change per commit; stop and ask if anything is riskier or less clear than described (nothing was).
+
+**What "published, public artist profile" means here:** published (or no status: older circles), a managed artist identity, and the Music module on (`isSongShareable`, `lib/peerify/song-share.ts`). These are exactly the profiles whose Music tab signed-out visitors can open. `isPublic` gates nothing (it is about follow approval only).
+
+**Commits (oldest first, on top of `6116cfef`):**
+1. `228ccda5` **Music tab:** `?track=<id>` alone scrolls to the song and highlights it for 2.5 s; comments open only with `&comment=` (the bells always send one).
+2. `ff2e4804` **Share song:** a ⋯ menu on every song row (`SongActionsMenu`: TrackRow on the Music tab and About page, TrackPreviewRow on Discover and the map popup, PlaylistRow). "Share song" is first; Edit and Delete stay for admins on the Music tab. `shareSong` uses `navigator.share` where there is one; otherwise it copies the link ("Link copied"); a cancelled share menu shows nothing. The link is `appConfig.publicUrl` + `/circles/<handle>/music?track=<id>` (the right host on each site; checked against the live `og:url` tags). The Playlist gets `canShare` from the server.
+3. `6962e71b` **Link previews:** the Music page's `generateMetadata` gives "<song> · <artist>", "Listen on Peerify" and the artist's picture (og and twitter summary) for a shareable song of that artist. Anything else returns `{}`, so the layout's usual tags apply (a draft's show only the site name).
+4. `b3799188` **Admin links:** links from the admin pages to user-facing pages open in a new tab, all with `rel="noopener noreferrer"` (Reports, Spaces, Captured emails, Verification requests). `admin-links.test.ts` reads them all.
+5. `061f2fe3` **Messages:** the Announcements conversation (`conversationType: "announcement"`) shows a megaphone in `ChatList`, which is used by both the Messages page and the side panel.
+6. This docs commit: BACKLOG 85 (Share a song), item 72 marked shipped, Recently shipped; this entry.
+
+**Checks:** each commit passed tsc (only the old `peerify-backup.test.ts` error), eslint, prettier on my lines, and its touched tests. Mutation checks: Share shows on drafts → the draft tests fail; another artist's song in the preview → that test fails; the old admin links → that test fails; no megaphone → that test fails. The check build passes. Full suite: see the report (`20261215-share-and-polish.tar.gz`).
+
+**State:** local commits on `staging`, NOT pushed (Tim's OK needed). Tim deploys.
 
 ---
 
