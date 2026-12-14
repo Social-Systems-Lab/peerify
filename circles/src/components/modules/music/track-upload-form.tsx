@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useToast } from "@/components/ui/use-toast";
 import { uploadTrackAction } from "./actions";
+import { runSongUpload } from "./song-upload";
 import { CURRENT_TRACK_RIGHTS_TEXT, CURRENT_TRACK_RIGHTS_VERSION } from "@/lib/peerify/track-rights";
 import { MAX_ALBUM_LENGTH } from "@/lib/peerify/music-limits";
 import { songFileProblem } from "@/lib/peerify/song-file-check";
@@ -30,11 +31,14 @@ export const TrackUploadForm: React.FC<TrackUploadFormProps> = ({ circleId, albu
     // What's wrong with the chosen file (too big, not an MP3), shown under the file field as soon as
     // it's chosen. The upload is blocked until another file is chosen.
     const [fileError, setFileError] = useState<string | null>(null);
+    // Why the last upload failed, shown in the form above the button (also as a toast).
+    const [uploadError, setUploadError] = useState<string | null>(null);
     const fileInputRef = useRef<HTMLInputElement>(null);
 
     const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const chosen = e.target.files?.[0];
         setFileError(chosen ? songFileProblem(chosen) : null);
+        setUploadError(null);
     };
 
     const handleSubmit = (e: React.FormEvent) => {
@@ -72,8 +76,10 @@ export const TrackUploadForm: React.FC<TrackUploadFormProps> = ({ circleId, albu
         formData.append("rightsVersion", CURRENT_TRACK_RIGHTS_VERSION);
         formData.append("audio", file);
 
+        setUploadError(null);
         startTransition(async () => {
-            const result = await uploadTrackAction(formData);
+            // Never throws: a failed or unreadable upload comes back as a message, not a crashed page.
+            const result = await runSongUpload(uploadTrackAction, formData);
             if (result.success) {
                 toast({ title: "Track uploaded", description: "Your track is ready to play." });
                 setTitle("");
@@ -82,9 +88,10 @@ export const TrackUploadForm: React.FC<TrackUploadFormProps> = ({ circleId, albu
                 if (fileInputRef.current) fileInputRef.current.value = "";
                 router.refresh();
             } else {
+                setUploadError(result.message ?? null);
                 toast({
                     title: "Upload failed",
-                    description: result.message || "Something went wrong.",
+                    description: result.message,
                     variant: "destructive",
                 });
             }
@@ -145,6 +152,12 @@ export const TrackUploadForm: React.FC<TrackUploadFormProps> = ({ circleId, albu
                     {CURRENT_TRACK_RIGHTS_TEXT}
                 </Label>
             </div>
+
+            {uploadError && (
+                <p role="alert" className="rounded-md bg-red-50 p-3 text-sm font-medium text-red-700">
+                    {uploadError}
+                </p>
+            )}
 
             <div>
                 <Button type="submit" disabled={isPending || !!fileError}>
