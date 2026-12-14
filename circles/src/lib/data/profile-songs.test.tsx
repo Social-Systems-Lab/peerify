@@ -1,8 +1,8 @@
 // Run: IS_BUILD=true bun test src/lib/data/profile-songs.test.tsx
 // Item 72 (2026-12-14): the About page's songs. getProfileSongs returns the Featured songs (Main first)
 // and the other songs grouped by album, shaped field by field (no storage keys, uploader or rights
-// text). AboutPage shows the Featured card as before and a "More songs" card only when there are
-// other songs, so an artist with up to 3 songs looks exactly as before. In-memory DB; signing stubbed.
+// text). AboutPage shows only the Featured card, plus an "All songs (N) →" link to the Music tab when
+// there are more songs (Tim, 2026-12-14). In-memory DB; signing stubbed.
 
 import { describe, expect, mock, test } from "bun:test";
 import React from "react";
@@ -110,15 +110,16 @@ describe("getProfileSongs", () => {
     });
 });
 
-describe("the About page", () => {
+describe("the About page (Tim, 2026-12-14: the Featured card only)", () => {
     const render = async () => {
-        const songs = await getProfileSongs({ _id: ARTIST }, undefined);
+        const songs = await getProfileSongs({ _id: ARTIST }, undefined, { featuredOnly: true });
         return renderToStaticMarkup(
-            <AboutPage circle={artistCircle} featuredTracks={songs.featured} moreSongGroups={songs.more} />,
+            <AboutPage circle={artistCircle} featuredTracks={songs.featured} songCount={songs.songCount} />,
         );
     };
+    const visible = (html: string) => html.replace(/<!-- -->/g, "");
 
-    test("up to 3 songs: the Featured card only, no More songs card", async () => {
+    test("up to 3 songs: the Featured card only, no link", async () => {
         seed([
             { title: "One", day: 1 },
             { title: "Two", day: 2 },
@@ -127,9 +128,10 @@ describe("the About page", () => {
         expect(html).toContain(">Two<");
         expect(html).toContain(">One<");
         expect(html).not.toContain("More songs");
+        expect(html).not.toContain("All songs");
     });
 
-    test("more songs: a More songs card with album headings, Other songs last", async () => {
+    test("more songs: the 3 Featured ones, no More songs card, and an All songs (N) link to the Music tab", async () => {
         seed([
             { title: "A", day: 1 },
             { title: "B", day: 2 },
@@ -137,18 +139,20 @@ describe("the About page", () => {
             { title: "EP 1", day: 4, album: "First EP" },
             { title: "Single", day: 5 },
         ]);
-        const html = await render();
-        const more = html.slice(html.indexOf("More songs"));
-        expect(html.indexOf(">C<") < html.indexOf("More songs")).toBe(true);
-        expect(more.indexOf("First EP") < more.indexOf("EP 1")).toBe(true);
-        expect(more.indexOf("EP 1") < more.indexOf("Other songs")).toBe(true);
-        expect(more.indexOf("Other songs") < more.indexOf("Single")).toBe(true);
+        const html = visible(await render());
+        expect(html).toContain(">C<");
+        expect(html).not.toContain(">EP 1<");
+        expect(html).not.toContain(">Single<");
+        expect(html).not.toContain("More songs");
+        expect(html).not.toContain("Other songs");
+        expect(/<a [^>]*href="\/circles\/artist-1\/music"[^>]*>All songs \(5\) →<\/a>/.test(html)).toBe(true);
+        expect(html.indexOf(">C<") < html.indexOf("All songs")).toBe(true);
     });
 
-    test("no album anywhere: More songs without sub-headings", async () => {
-        seed(Array.from({ length: 5 }, (_, i) => ({ title: `S${i + 1}`, day: i + 1 })));
-        const html = await render();
-        expect(html).toContain("More songs");
-        expect(html).not.toContain("Other songs");
+    test("the song count comes with featuredOnly too", async () => {
+        seed(Array.from({ length: 7 }, (_, i) => ({ title: `S${i + 1}`, day: i + 1 })));
+        const songs = await getProfileSongs({ _id: ARTIST }, undefined, { featuredOnly: true });
+        expect(songs.featured).toHaveLength(3);
+        expect(songs.songCount).toBe(7);
     });
 });

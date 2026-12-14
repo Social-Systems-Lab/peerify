@@ -205,9 +205,10 @@ export default async function CircleHomePage(props: PageProps) {
         }
     }
 
-    // Item 72: Featured songs (Main first) and More songs grouped by album, shaped for this viewer
-    // (lib/data/profile-songs.ts). Existing artists with up to 3 songs get exactly the old card.
-    let profileSongs: ProfileSongs = { featured: [], more: [] };
+    // Item 72: the Featured songs (Main first), shaped for this viewer (lib/data/profile-songs.ts), and
+    // how many songs the artist has: more than the Featured ones adds an "All songs (N)" link to the
+    // Music tab (Tim, 2026-12-14: the About page shows only the Featured card).
+    let profileSongs: ProfileSongs = { featured: [], more: [], songCount: 0 };
     if (isPeerifyArtistProfile && circle._id) {
         const isPublicPeerifyManagedMusic = !viewerDid && isPeerifyManagedIdentity(circle);
         const canViewMusic = isPublicPeerifyManagedMusic
@@ -217,7 +218,7 @@ export default async function CircleHomePage(props: PageProps) {
               : false;
 
         if (canViewMusic) {
-            profileSongs = await getProfileSongs(circle, viewerDid);
+            profileSongs = await getProfileSongs(circle, viewerDid, { featuredOnly: true });
         }
     }
 
@@ -298,7 +299,7 @@ export default async function CircleHomePage(props: PageProps) {
             viewerOnTeamCard={viewerOnTeamCard}
             proofOfHumanitySummary={proofOfHumanitySummary ? JSON.parse(JSON.stringify(proofOfHumanitySummary)) : null}
             featuredTracks={profileSongs.featured}
-            moreSongGroups={profileSongs.more}
+            songCount={profileSongs.songCount}
             reviewHighlights={reviewHighlights}
         />
     );

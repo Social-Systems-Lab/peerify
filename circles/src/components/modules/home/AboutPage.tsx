@@ -52,7 +52,6 @@ import OffersCard from "./offers-card";
 import TourTeamOfferingsCard from "./tour-team-offerings-card";
 import AudioPlayer from "@/components/modules/music/audio-player";
 import TrackFavoriteButton from "@/components/modules/music/track-favorite-button";
-import { TrackPreviewRow } from "@/components/modules/music/track-preview-row";
 import VerifiedContributionsPanel, { type VerifiedContributionItem } from "./VerifiedContributionsPanel";
 import { VERIFIED_CONTRIBUTIONS_PANEL_ENABLED } from "./verified-contributions-config";
 import { FundingPanel } from "@/components/modules/funding/funding-panel";
@@ -98,8 +97,9 @@ interface AboutPageProps {
     viewerOnTeamCard?: boolean;
     proofOfHumanitySummary?: HumanityVerificationSummary | null;
     featuredTracks?: FeaturedTrack[];
-    // Item 72: the artist's other songs, grouped by album (lib/data/profile-songs.ts). Empty hides the card.
-    moreSongGroups?: { album: string | null; songs: MoreSong[] }[];
+    // Item 72: how many songs the artist has. More than the Featured ones adds an "All songs (N)" link
+    // under the Featured card, to the Music tab (Tim, 2026-12-14: no More songs card here).
+    songCount?: number;
     // Reviews highlights (reviews, step 9): from getReviewHighlights; empty hides the card.
     reviewHighlights?: PublicReview[];
 }
@@ -114,8 +114,6 @@ type FeaturedTrack = {
     canFavorite?: boolean;
     isFavorite?: boolean;
 };
-
-type MoreSong = FeaturedTrack & { commentCount: number };
 
 type BookingFormState = {
     bookerLocation: string;
@@ -179,7 +177,7 @@ export default function AboutPage({
     viewerOnTeamCard = false,
     proofOfHumanitySummary = null,
     featuredTracks = [],
-    moreSongGroups = [],
+    songCount = 0,
     reviewHighlights = [],
 }: AboutPageProps) {
     const isCompact = useIsCompact();
@@ -790,42 +788,16 @@ export default function AboutPage({
                                         </li>
                                     ))}
                                 </ul>
-                            </div>
-                        )}
-                        {/* Item 72: the artist's other songs, compact rows grouped by album. Shown only when
-                            there are songs beyond the Featured ones, so profiles with up to 3 songs look as before. */}
-                        {isPeerifyArtistProfile && moreSongGroups.length > 0 && (
-                            <div
-                                className={`bg-white p-6 ${isCompact ? "rounded-none" : "rounded-[15px] border-0 shadow-lg"}`}
-                            >
-                                <h2 className="mb-3 text-base font-semibold text-foreground">More songs</h2>
-                                <div className="flex flex-col gap-4">
-                                    {moreSongGroups.map((group) => (
-                                        <div key={group.album ?? ""}>
-                                            {moreSongGroups.some((g) => g.album !== null) && (
-                                                <h3 className="mb-1.5 text-xs font-medium uppercase text-gray-500">
-                                                    {group.album ?? "Other songs"}
-                                                </h3>
-                                            )}
-                                            <ul className="flex flex-col gap-0.5">
-                                                {group.songs.map((song) => (
-                                                    <TrackPreviewRow
-                                                        key={song.id}
-                                                        trackId={song.id}
-                                                        title={song.title}
-                                                        durationSec={song.durationSec}
-                                                        streamUrl={song.streamUrl}
-                                                        commentCount={song.commentCount}
-                                                        canFavorite={song.canFavorite}
-                                                        isFavorite={song.isFavorite}
-                                                        circle={circle}
-                                                        user={user ?? null}
-                                                    />
-                                                ))}
-                                            </ul>
-                                        </div>
-                                    ))}
-                                </div>
+                                {songCount > featuredTracks.length && circle.handle && (
+                                    <div className="mt-3 border-t border-border/60 pt-3">
+                                        <Link
+                                            href={`/circles/${circle.handle}/music`}
+                                            className="inline-flex min-h-[44px] items-center text-sm font-medium text-[#FE801B] hover:underline"
+                                        >
+                                            All songs ({songCount}) →
+                                        </Link>
+                                    </div>
+                                )}
                             </div>
                         )}
                         {shouldShowOffersCard && <OffersCard circle={circle} isOwner={isOwner} />}

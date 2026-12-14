@@ -1,7 +1,8 @@
 // An artist's songs as the profile shows them (item 72, 2026-12-14): the Featured songs (Main first)
 // and the other songs grouped by album, each shaped field by field for the viewer, with a signed
-// one-hour play link. Used by the About page and the compact song lists (map popup, slider panel,
-// Discover). The caller has already decided the viewer may see this artist's music.
+// one-hour play link. Used by the About page (Featured only, with the song count for its "All songs"
+// link) and the compact song lists (map popup, slider panel, Discover). The caller has already decided
+// the viewer may see this artist's music.
 //
 // Nothing else of a Track leaves the server: no storage keys, no uploader, no rights text.
 
@@ -28,7 +29,8 @@ export type ProfileSongGroup = { album: string | null; songs: ProfileSong[] };
 
 export type ProfileSongs = {
     featured: ProfileSong[]; // Main first
-    more: ProfileSongGroup[]; // empty when every song is Featured
+    more: ProfileSongGroup[]; // empty when every song is Featured, or with featuredOnly
+    songCount: number; // all the artist's songs, also with featuredOnly
 };
 
 type Options = {
@@ -75,5 +77,5 @@ export const getProfileSongs = async (
               album: group.album,
               songs: group.songs.map((track) => shaped.get(String(track._id))!),
           }));
-    return { featured, more };
+    return { featured, more, songCount: tracks.length };
 };
