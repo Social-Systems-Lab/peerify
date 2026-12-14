@@ -5,9 +5,7 @@ import { getOpenEventsForMap, getOpenEventsForList } from "@/lib/data/event";
 import { getCircleById, getOfferDetailsForMember, getOfferMapPins } from "@/lib/data/circle";
 import { canViewerOpenCircle } from "@/lib/data/event";
 import { getSpaceDetailsForMember, getSpaceMapPins } from "@/lib/data/space";
-import { getTracksByCircleId } from "@/lib/data/track";
-import { getTrackFavoriteState } from "@/lib/data/track-favorites";
-import { signAudioToken } from "@/lib/audio/audio-token";
+import { getProfileSongs } from "@/lib/data/profile-songs";
 import { isPeerifyArtistIdentity, isPeerifyManagedIdentity } from "@/lib/peerify/artist-profile";
 import { features } from "@/lib/data/constants";
 import { EventDisplay, OfferMapPin, OfferMemberDetails, SpaceMapPin, SpaceMemberDetails } from "@/models/models";
@@ -156,12 +154,11 @@ export type TrackPreview = {
     isFavorite: boolean;
 };
 
-const MAX_PREVIEW_TRACKS = 3;
-
 /**
- * Fetch a small set of signed, streamable tracks for an artist circle, for use
- * in the map pin preview panel. Returns [] for non-artist circles or when the
- * viewer isn't allowed to view the circle's music.
+ * The artist's Featured songs (up to 3, Main first; lib/peerify/song-sections.ts), signed and
+ * streamable, for the compact song lists: the map pin preview panel, the slider panel, Discover's
+ * expanded card, and Discover's play button (which plays the first, the Main song). Returns [] for
+ * non-artist circles or when the viewer isn't allowed to view the circle's music.
  */
 export async function getTracksForCirclePreviewAction(circleId: string): Promise<TrackPreview[]> {
     try {
@@ -181,25 +178,16 @@ export async function getTracksForCirclePreviewAction(circleId: string): Promise
               : false;
         if (!canViewMusic) return [];
 
-        const tracks = (await getTracksByCircleId(circleId, circle.featuredTrackId)).slice(0, MAX_PREVIEW_TRACKS);
-        const favoriteState = await getTrackFavoriteState(
-            userDid || undefined,
-            circleId,
-            tracks.map((track) => track._id!.toString()),
-        );
-        return await Promise.all(
-            tracks.map(async (track) => ({
-                id: track._id!.toString(),
-                title: track.title,
-                durationSec: track.durationSec,
-                commentCount: track.commentCount ?? 0,
-                canFavorite: favoriteState.canFavorite,
-                isFavorite: favoriteState.favoriteIds.includes(track._id!.toString()),
-                streamUrl: `/api/peerify/audio?t=${encodeURIComponent(
-                    await signAudioToken({ trackId: track._id!.toString(), previewKey: track.previewKey }),
-                )}`,
-            })),
-        );
+        const { featured } = await getProfileSongs(circle, userDid || undefined, { featuredOnly: true });
+        return featured.map((song) => ({
+            id: song.id,
+            title: song.title,
+            durationSec: song.durationSec,
+            commentCount: song.commentCount,
+            canFavorite: song.canFavorite,
+            isFavorite: song.isFavorite,
+            streamUrl: song.streamUrl,
+        }));
     } catch (err) {
         console.error("getTracksForCirclePreviewAction error:", err);
         return [];
