@@ -7,7 +7,7 @@ import { ChatRoomDisplay } from "@/models/models";
 import { CirclePicture } from "@/components/modules/circles/circle-picture";
 import { latestMessagesAtom, unreadCountsAtom, chatSettingsModalAtom } from "@/lib/data/atoms";
 import { useRouter, useParams } from "next/navigation";
-import { Settings } from "lucide-react";
+import { Megaphone, Settings } from "lucide-react";
 import { useIsMobile } from "@/components/utils/use-is-mobile";
 import clsx from "clsx";
 import { ChatEmptyState } from "./chat-empty-state";
@@ -20,6 +20,10 @@ interface ChatListProps {
     totalChatsCount?: number;
     onChatClick?: (chat: ChatRoomDisplay) => void | Promise<void>;
 }
+
+// The platform's Announcements conversation (the only conversation of type "announcement").
+export const isAnnouncementChat = (chat: ChatRoomDisplay): boolean =>
+    (chat as ChatRoomDisplay & { conversationType?: string }).conversationType === "announcement";
 
 export const ChatList: React.FC<ChatListProps> = ({ chats, isLoading = false, searchTerm, totalChatsCount = chats.length, onChatClick }) => {
     const [latestMessages] = useAtom(latestMessagesAtom);
@@ -101,15 +105,27 @@ export const ChatList: React.FC<ChatListProps> = ({ chats, isLoading = false, se
                             }}
                         >
                             <div className="relative">
-                                <CirclePicture
-                                    circle={{
-                                        name: chat.name,
-                                        picture: chat.picture,
-                                        circleType: chat.circle?.circleType || "circle",
-                                    }}
-                                    size="40px"
-                                    showTypeIndicator={chat.circle?.circleType !== "user" && !!chat.circle}
-                                />
+                                {/* Peerify Announcements: a megaphone, not a sender's picture (2026-12-15). Here and
+                                    in the side panel's Messages tab, which uses this list too. */}
+                                {isAnnouncementChat(chat) ? (
+                                    <span
+                                        data-announcement-icon
+                                        aria-hidden="true"
+                                        className="flex h-10 w-10 items-center justify-center rounded-full bg-orange-100 text-[#FE801B]"
+                                    >
+                                        <Megaphone className="h-5 w-5" />
+                                    </span>
+                                ) : (
+                                    <CirclePicture
+                                        circle={{
+                                            name: chat.name,
+                                            picture: chat.picture,
+                                            circleType: chat.circle?.circleType || "circle",
+                                        }}
+                                        size="40px"
+                                        showTypeIndicator={chat.circle?.circleType !== "user" && !!chat.circle}
+                                    />
+                                )}
                                 {unreadCount > 0 && (
                                     <span className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-red-500 text-xs text-white">
                                         {unreadCount}
