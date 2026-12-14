@@ -13,7 +13,7 @@ import TrackRow from "@/components/modules/music/track-row";
 import { Circle } from "@/models/models";
 import { isPeerifyManagedIdentity } from "@/lib/peerify/artist-profile";
 import { MAX_SONGS_PER_ARTIST } from "@/lib/peerify/music-limits";
-import { albumSuggestions } from "@/lib/peerify/song-albums";
+import { albumSuggestions, groupSongsByAlbum } from "@/lib/peerify/song-albums";
 import { resolveSongSections } from "@/lib/peerify/song-sections";
 import { getCircleById } from "@/lib/data/circle";
 import FeaturedSongsButton from "@/components/modules/music/featured-songs-button";
@@ -50,8 +50,11 @@ export default async function MusicModule({ circle, openTrackId, openCommentId }
         }
     }
 
-    const canUpload = userDid
-        ? await isAuthorized(userDid, circle._id!.toString(), features.music.upload)
+    // Upload, Edit, Delete and "Choose featured songs": the artist's admins only, the same check the
+    // server actions make (settings.edit_about). Moderators have music.upload but the actions refuse
+    // them, so they don't see the buttons either (item 72, Tim's answer 10).
+    const canEditMusic = userDid
+        ? await isAuthorized(userDid, circle._id!.toString(), features.settings.edit_about)
         : false;
     // Owner/admin-only gate for the ovation aggregate view — deliberately the same
     // feature deleteTrackCommentAction uses for moderation, not the looser upload
@@ -100,25 +103,44 @@ export default async function MusicModule({ circle, openTrackId, openCommentId }
         })),
     );
 
+    const rowById = new Map(tracksWithUrls.map((track) => [track.id, track]));
+    const mainId = sections.main?._id?.toString() ?? null;
+    const moreGroups = groupSongsByAlbum(sections.more);
+    const anyAlbum = moreGroups.some((group) => group.album !== null);
+
+    const renderRow = (trackId: string, showAlbum: boolean) => {
+        const track = rowById.get(trackId)!;
+        return (
+            <TrackRow
+                key={track.id}
+                trackId={track.id}
+                title={track.title}
+                album={track.album}
+                albums={albums}
+                showAlbum={showAlbum}
+                isMain={track.id === mainId}
+                durationSec={track.durationSec}
+                streamUrl={track.streamUrl}
+                initialCommentCount={track.commentCount}
+                unreadCommentCount={track.unreadCommentCount}
+                ovationCount={track.ovationCount}
+                circle={circle}
+                user={user}
+                canManage={canEditMusic}
+                canFavorite={favoriteState.canFavorite}
+                isFavorite={favoriteState.favoriteIds.includes(track.id)}
+                openComments={track.id === openTrackId}
+                highlightCommentId={track.id === openTrackId ? openCommentId : undefined}
+            />
+        );
+    };
+
     return (
         <div className="space-y-4 p-2 md:p-4">
             <div className="mx-auto flex w-full max-w-2xl flex-col gap-6">
                 <h2 className="text-xl font-semibold">Music</h2>
 
-                {canUpload && (
-                    <FeaturedSongsButton
-                        circleId={circleId}
-                        songs={tracks.map((track) => ({
-                            id: track._id!.toString(),
-                            title: track.title,
-                            album: track.album,
-                        }))}
-                        featuredIds={sections.featured.map((track) => track._id!.toString())}
-                        mainId={sections.main?._id?.toString() ?? null}
-                    />
-                )}
-
-                {canUpload &&
+                {canEditMusic &&
                     (tracksWithUrls.length >= MAX_SONGS_PER_ARTIST ? (
                         <p className="rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm font-medium text-amber-800">
                             You&apos;ve reached the limit of {MAX_SONGS_PER_ARTIST} songs. Delete a song to upload
@@ -134,31 +156,52 @@ export default async function MusicModule({ circle, openTrackId, openCommentId }
                     ))}
 
                 {tracksWithUrls.length === 0 ? (
-                    <p className="text-sm text-gray-500">No tracks yet.</p>
+                    <p className="text-sm text-gray-500">No songs yet.</p>
                 ) : (
-                    <ul className="flex flex-col gap-4">
-                        {tracksWithUrls.map((track) => (
-                            <TrackRow
-                                key={track.id}
-                                trackId={track.id}
-                                title={track.title}
-                                album={track.album}
-                                albums={albums}
-                                durationSec={track.durationSec}
-                                streamUrl={track.streamUrl}
-                                initialCommentCount={track.commentCount}
-                                unreadCommentCount={track.unreadCommentCount}
-                                ovationCount={track.ovationCount}
-                                circle={circle}
-                                user={user}
-                                canManage={canUpload}
-                                canFavorite={favoriteState.canFavorite}
-                                isFavorite={favoriteState.favoriteIds.includes(track.id)}
-                                openComments={track.id === openTrackId}
-                                highlightCommentId={track.id === openTrackId ? openCommentId : undefined}
-                            />
-                        ))}
-                    </ul>
+                    <>
+                        <section className="flex flex-col gap-3" aria-labelledby="music-featured">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                <h3 id="music-featured" className="text-lg font-semibold">
+                                    Featured
+                                </h3>
+                                {canEditMusic && (
+                                    <FeaturedSongsButton
+                                        circleId={circleId}
+                                        songs={tracks.map((track) => ({
+                                            id: track._id!.toString(),
+                                            title: track.title,
+                                            album: track.album,
+                                        }))}
+                                        featuredIds={sections.featured.map((track) => track._id!.toString())}
+                                        mainId={mainId}
+                                    />
+                                )}
+                            </div>
+                            <ul className="flex flex-col gap-4">
+                                {sections.featured.map((track) => renderRow(track._id!.toString(), true))}
+                            </ul>
+                        </section>
+
+                        {moreGroups.length > 0 && (
+                            <section className="flex flex-col gap-3" aria-labelledby="music-more">
+                                <h3 id="music-more" className="text-lg font-semibold">
+                                    More songs
+                                </h3>
+                                {moreGroups.map((group) => (
+                                    <div key={group.album ?? ""} className="flex flex-col gap-3">
+                                        {anyAlbum && (
+                                            <h4 className="text-sm font-semibold uppercase tracking-wide text-gray-500">
+                                                {group.album ?? "Other songs"}
+                                            </h4>
+                                        )}
+                                        <ul className="flex flex-col gap-4">
+                                            {group.songs.map((track) => renderRow(track._id!.toString(), false))}
+                                        </ul>
+                                    </div>
+                                ))}
+                            </section>
+                        )}
+                    </>
                 )}
             </div>
         </div>

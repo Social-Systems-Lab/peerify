@@ -19,6 +19,10 @@ type TrackRowProps = {
     // Item 72: the song's album, and the artist's album names (for the Edit dialog's suggestions).
     album?: string;
     albums?: string[];
+    // Item 72: show the album under the title (Featured songs; More songs have album headings), and
+    // mark the Main song.
+    showAlbum?: boolean;
+    isMain?: boolean;
     durationSec?: number;
     streamUrl: string;
     initialCommentCount: number;
@@ -44,6 +48,8 @@ export const TrackRow: React.FC<TrackRowProps> = ({
     title,
     album,
     albums = [],
+    showAlbum,
+    isMain,
     durationSec,
     streamUrl,
     initialCommentCount,
@@ -75,9 +81,19 @@ export const TrackRow: React.FC<TrackRowProps> = ({
 
     return (
         <li className="flex flex-col gap-2 rounded-lg border p-4">
-            <span className="font-medium">{title}</span>
+            <div className="flex min-w-0 flex-col">
+                <span className="flex items-center gap-2 font-medium">
+                    <span className="min-w-0 break-words">{title}</span>
+                    {isMain && (
+                        <span className="shrink-0 rounded bg-orange-100 px-1.5 py-0.5 text-[11px] font-semibold text-orange-700">
+                            Main
+                        </span>
+                    )}
+                </span>
+                {showAlbum && album && <span className="text-xs text-gray-500">{album}</span>}
+            </div>
             <AudioPlayer src={streamUrl} durationSec={durationSec} />
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                 <Button
                     variant="ghost"
                     size="sm"
