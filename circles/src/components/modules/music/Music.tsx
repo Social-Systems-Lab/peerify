@@ -14,6 +14,9 @@ import { Circle } from "@/models/models";
 import { isPeerifyManagedIdentity } from "@/lib/peerify/artist-profile";
 import { MAX_SONGS_PER_ARTIST } from "@/lib/peerify/music-limits";
 import { albumSuggestions } from "@/lib/peerify/song-albums";
+import { resolveSongSections } from "@/lib/peerify/song-sections";
+import { getCircleById } from "@/lib/data/circle";
+import FeaturedSongsButton from "@/components/modules/music/featured-songs-button";
 
 type Props = {
     circle: Circle;
@@ -78,6 +81,9 @@ export default async function MusicModule({ circle, openTrackId, openCommentId }
             : {};
 
     const albums = albumSuggestions(tracks);
+    // Featured and Main as every page shows them (item 72). Read from the stored circle: the circle
+    // passed in is shaped for the viewer and doesn't carry the featured fields.
+    const sections = resolveSongSections(tracks, await getCircleById(circleId));
 
     const tracksWithUrls = await Promise.all(
         tracks.map(async (track) => ({
@@ -98,6 +104,19 @@ export default async function MusicModule({ circle, openTrackId, openCommentId }
         <div className="space-y-4 p-2 md:p-4">
             <div className="mx-auto flex w-full max-w-2xl flex-col gap-6">
                 <h2 className="text-xl font-semibold">Music</h2>
+
+                {canUpload && (
+                    <FeaturedSongsButton
+                        circleId={circleId}
+                        songs={tracks.map((track) => ({
+                            id: track._id!.toString(),
+                            title: track.title,
+                            album: track.album,
+                        }))}
+                        featuredIds={sections.featured.map((track) => track._id!.toString())}
+                        mainId={sections.main?._id?.toString() ?? null}
+                    />
+                )}
 
                 {canUpload &&
                     (tracksWithUrls.length >= MAX_SONGS_PER_ARTIST ? (

@@ -6,7 +6,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getAuthenticatedUserDid, isAuthorized } from "@/lib/auth/auth";
 import { features } from "@/lib/data/constants";
-import { getCircleById, updateCircle } from "@/lib/data/circle";
+import { getCircleById } from "@/lib/data/circle";
 import { putPrivateObject } from "@/lib/data/storage";
 import {
     createTrack,
@@ -15,8 +15,15 @@ import {
     deleteTrack,
     removeTrackIfOverLimit,
     updateTrackDetails,
+    setCircleFeaturedSongs,
+    addTrackToFeaturedIfRoom,
 } from "@/lib/data/track";
-import { MAX_ALBUM_LENGTH, MAX_SONGS_PER_ARTIST, songLimitMessage } from "@/lib/peerify/music-limits";
+import {
+    MAX_ALBUM_LENGTH,
+    MAX_FEATURED_SONGS,
+    MAX_SONGS_PER_ARTIST,
+    songLimitMessage,
+} from "@/lib/peerify/music-limits";
 import { normalizeAlbum } from "@/lib/peerify/song-albums";
 import { generateMp3Preview } from "@/lib/audio/ffmpeg";
 import {
@@ -160,6 +167,8 @@ export async function uploadTrackAction(formData: FormData): Promise<UploadTrack
         if (await removeTrackIfOverLimit(circleId, trackId, MAX_SONGS_PER_ARTIST)) {
             return { success: false, message: songLimitMessage() };
         }
+        // Joins the artist's chosen Featured songs while there's room (fewer than 3).
+        await addTrackToFeaturedIfRoom(circleId, trackId);
 
         if (circle.handle) {
             revalidatePath(`/circles/${circle.handle}/music`);
@@ -247,12 +256,26 @@ export async function updateSongDetailsAction(
     }
 }
 
-// Pass trackId: null to un-feature (falls back to newest-first — see getTracksByCircleId).
-// Circle.featuredTrackId is a single field, so pinning a different track silently replaces
-// whatever was featured before — there's never a second one to explicitly clear.
-export async function setFeaturedTrackAction(
+// "Choose featured songs" (item 72): the artist's Featured songs (1 to 3) and the Main song, saved
+// together. Only the circle's admins (settings.edit_about, as for upload, edit and delete). Every id
+// must be one of THIS circle's songs, so nobody can feature another artist's song, and Main must be
+// one of the Featured songs.
+const featuredSongsSchema = z
+    .object({
+        circleId: z.string().min(1),
+        featuredIds: z
+            .array(z.string().min(1))
+            .min(1, "Pick at least one featured song")
+            .max(MAX_FEATURED_SONGS, `You can feature up to ${MAX_FEATURED_SONGS} songs`)
+            .refine((ids) => new Set(ids).size === ids.length, "A song is listed twice"),
+        mainId: z.string().min(1, "Pick a Main song"),
+    })
+    .refine((input) => input.featuredIds.includes(input.mainId), "The Main song must be one of the featured songs");
+
+export async function setFeaturedSongsAction(
     circleId: string,
-    trackId: string | null,
+    featuredIds: string[],
+    mainId: string,
 ): Promise<{ success: boolean; message?: string }> {
     const userDid = await getAuthenticatedUserDid();
     if (!userDid) {
@@ -260,30 +283,31 @@ export async function setFeaturedTrackAction(
     }
 
     try {
-        const authorized = await isAuthorized(userDid, circleId, features.settings.edit_about);
+        const parsed = featuredSongsSchema.safeParse({ circleId, featuredIds, mainId });
+        if (!parsed.success) {
+            return { success: false, message: parsed.error.errors.map((e) => e.message).join(", ") };
+        }
+
+        const authorized = await isAuthorized(userDid, parsed.data.circleId, features.settings.edit_about);
         if (!authorized) {
             return { success: false, message: "You are not authorized to edit this profile's music" };
         }
 
-        if (trackId) {
-            // Confirm the track actually belongs to this circle before pinning it — without this,
-            // a caller could feature an arbitrary trackId belonging to a different artist profile.
-            const track = await getTrackById(trackId);
-            if (!track || track.artistProfileId !== circleId) {
-                return { success: false, message: "Track not found on this profile" };
-            }
+        const ownIds = new Set((await getTracksByCircleId(parsed.data.circleId)).map((track) => String(track._id)));
+        if (!parsed.data.featuredIds.every((id) => ownIds.has(id))) {
+            return { success: false, message: "Song not found on this profile" };
         }
 
-        await updateCircle({ _id: circleId, featuredTrackId: trackId }, userDid);
+        await setCircleFeaturedSongs(parsed.data.circleId, parsed.data.featuredIds, parsed.data.mainId);
 
-        const circle = await getCircleById(circleId);
+        const circle = await getCircleById(parsed.data.circleId);
         if (circle?.handle) {
             revalidatePath(`/circles/${circle.handle}/music`);
         }
 
         return { success: true };
     } catch (error) {
-        console.error("Error setting featured track:", error);
-        return { success: false, message: "Failed to update featured track" };
+        console.error("Error setting featured songs:", error);
+        return { success: false, message: "Failed to update the featured songs" };
     }
 }

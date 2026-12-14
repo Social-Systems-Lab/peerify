@@ -5,6 +5,7 @@ import { ObjectId } from "mongodb";
 import { ArtistCommentReaction, ArtistReply, Comment, CommentDisplay, Track } from "@/models/models";
 import { Circles, Comments, Reactions, Tracks } from "./db";
 import { removePrivateObject } from "./storage";
+import { MAX_FEATURED_SONGS } from "@/lib/peerify/music-limits";
 
 export const createTrack = async (trackData: Omit<Track, "_id">): Promise<Track> => {
     try {
@@ -60,6 +61,31 @@ export const removeTrackIfOverLimit = async (
     if (rank < maxTracks) return false;
     await deleteTrack(trackId);
     return true;
+};
+
+// The artist's choice of Featured songs and Main song (item 72), written together in one update.
+// The caller (setFeaturedSongsAction) has checked the admin and that every id is one of this
+// circle's songs, with mainId among them.
+export const setCircleFeaturedSongs = async (circleId: string, featuredIds: string[], mainId: string) => {
+    await Circles.updateOne(
+        { _id: new ObjectId(circleId) },
+        { $set: { featuredTrackIds: featuredIds, featuredTrackId: mainId } },
+    );
+};
+
+// A new upload joins the artist's chosen Featured songs while there are fewer than 3 (item 72). One
+// conditional update, so two uploads can't both take the last place. An artist who never chose (no
+// list) or whose chosen songs are all gone (empty list) is left alone: song-sections.ts' default
+// rule already features their oldest songs, and starting a list here would change what shows.
+export const addTrackToFeaturedIfRoom = async (circleId: string, trackId: string) => {
+    await Circles.updateOne(
+        {
+            _id: new ObjectId(circleId),
+            "featuredTrackIds.0": { $exists: true },
+            [`featuredTrackIds.${MAX_FEATURED_SONGS - 1}`]: { $exists: false },
+        },
+        { $push: { featuredTrackIds: trackId } },
+    );
 };
 
 // Which of the given artist circles have at least one track. Returns ids only, never track data,

@@ -67,8 +67,8 @@ const PUBLIC_CIRCLE_FIELDS = [
     // Group definitions (name/handle/title/description/accessLevel), not memberships — post,
     // discussion and event audience labels and the members table's role names read them.
     "userGroups",
-    // The music page marks the featured track with it.
-    "featuredTrackId",
+    // featuredTrackId / featuredTrackIds (item 72's Main and Featured songs) are not sent: the
+    // server resolves them (lib/peerify/song-sections.ts) and the pages get plain per-song flags.
     // A venue's default event feature tags (not personal data): the event form pre-fills a new
     // event's tags from the host circle picked in global create (Tim, 2026-10-19).
     "defaultEventTags",
