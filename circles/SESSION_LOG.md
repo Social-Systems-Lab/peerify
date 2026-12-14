@@ -3,7 +3,8 @@
 Live at: https://peerify.one  ·  Staging: https://staging.peerify.one
 (This log was migrated from the Kamooni/Circles repo during the 2026-06 split; entries before ~June 2026 describe Kamooni lineage and shared Circles work.)
 
-## Current Status (2026-12-12)
+## Current Status (2026-12-14)
+- **Item 72, more songs, albums and featured songs (2026-12-14): 12 commits on `staging` after `c5a00698`, NOT pushed yet.** The acting-author fixes (`a76e4283..c5a00698`) are on `staging` too and wait for Tim's staging check; both are checked in one round (`20261214-item72-build.tar.gz`). See the 2026-12-14 entry.
 - Production: https://peerify.one, on the Cleura server `peerify-prod`. Staging: https://staging.peerify.one, on the Cleura server `peerify-staging`. On both, the app runs from `/srv/peerify/app/circles` as the `peerify` user, under PM2 (`peerify` :3000, `peerify-staging` :3001). Tim deploys.
 - Claude works in `~/work/peerify` on `peerify-staging`, branch `staging`, and pushes to `staging` only. See `CLAUDE.md` for the rules (no edits under `/srv/peerify`, no secrets, no database commands without asking).
 - The old Hetzner box (`peerify-old`) is unreachable and being retired. Entries before 2026-11-02 describe it: `~/apps/...` paths, prod and staging on one box, files in its `~/cc-reports`.
@@ -84,6 +85,32 @@ Live at: https://peerify.one  ·  Staging: https://staging.peerify.one
   - The followers/Team card staging checks were run by Tim on 2026-11-07, before the prod release. All passed.
   - **Venue contacts in notifications:** prod count 0 (2026-11-06 07:26Z).
   - **Reports:** `20261107-1225-r3-medium` and `-final`, `20261107-1548-followers-count-only` and `-final`. See the two 2026-11-07 entries.
+
+---
+
+## 2026-12-14 — Item 72: more songs, albums and featured songs (staging, local commits)
+
+**Step 1 (read-only):** investigation and plan in `20261214-item72-plan.tar.gz`. Staging counts (as the read-only backup user, with Tim's brief): 10 songs on 5 artists (1, 1, 2, 3, 3), none over 3; 2 circles with a featured song. Staging audio: 53 MiB, about 9 MB per song. Prod counts and disk: Tim runs `PROD-CHECKS.md` before the release.
+
+**Tim's answers (all recommendations):** limit 12; compact lists keep Featured (up to 3), the Discover play button plays Main; About "More songs" as compact rows grouped by album, all visible; no album = last, "Other songs"; newest album first, upload order inside; Edit = title and album; no automatic fill; no length limit; onboarding nudge "up to three", hard cap 12; editing buttons for admins only; item 82 not included.
+
+**Built, one commit each, on top of `c5a00698` (the acting-author commits `a76e4283..c5a00698` are unchanged and still wait for Tim's staging check):**
+1. `76cd24dd` read-only song count script (`scripts/item72-song-counts.mongosh.js`).
+2. `2b57c7f4` shared limit `MAX_SONGS_PER_ARTIST = 12` (`lib/peerify/music-limits.ts`); the upload re-checks after storing and deletes a song past the limit with both audio files.
+3. `1fac8c57` `resolveSongSections` (`lib/peerify/song-sections.ts`): `featuredTrackIds` (new, optional) = the artist's choice; `featuredTrackId` = Main. Never chosen = the 3 oldest songs, so existing artists look the same. No migration.
+4. `8c24b2c7` song deletion and account erasure drop the song from `featuredTrackIds`.
+5. `89f1480c` `Track.album` (optional, max 100), suggestions in the upload form; grouping in `lib/peerify/song-albums.ts`.
+6. `7f6c5bed` Edit song dialog (title, album), `settings.edit_about` on the song's circle.
+7. `d9992770` "Choose featured songs" dialog and `setFeaturedSongsAction`; new uploads join a chosen list while it has room; the old Feature switch goes; `featuredTrackId` off `PUBLIC_CIRCLE_FIELDS`.
+8. `fee04291` Music tab: Featured and More songs grouped by album; Upload/Edit/Delete/Choose only for admins (moderators saw buttons the server refused).
+9. `7f06ae70` About page via `getProfileSongs` (`lib/data/profile-songs.ts`), new More songs card.
+10. `bb4a6ad7` map popup, slider panel and Discover use the Featured songs (Main first).
+11. `851b5e50` onboarding uses the shared limit, sends only song ids and titles.
+12. This docs commit (BACKLOG item 72, this entry).
+
+**Checks:** per commit tsc (old `peerify-backup.test.ts` error only), eslint, prettier on my lines, touched tests. Full suite, 296 files one at a time with `IS_BUILD=true`: 2,743 tests pass; the only failure is the known `participation-readiness.test.ts` (same message). `bun run build` passes (check build only). No database or storage command in the build round.
+
+**State:** local commits on `staging`, NOT pushed (Tim's OK needed), not deployed. Report: `20261214-item72-build.tar.gz` (commits, deviations from the plan, staging checklist for item 72 plus the acting-author fixes, the two read-only prod checks).
 
 ---
 

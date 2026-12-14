@@ -1,6 +1,6 @@
 # Peerify backlog
 
-_Last updated: 13 December 2026_
+_Last updated: 14 December 2026_
 
 Each item can become one GitHub issue: the heading is the issue title, and the rest is the issue body. Sizes are rough guesses (S = under a day, M = 1–3 days, L = more than 3 days). Priorities are suggestions: **P1** means now (the December–January artist onboarding push), **P2** means soon after, **P3** means later.
 
@@ -17,10 +17,14 @@ Each item can become one GitHub issue: the heading is the issue title, and the r
 - No prod deploys from about 22 December to 2 January.
 - **Week 1: done.** Mobile check of signup and profile setup (item 46); its fixes shipped 12 December (see below). Thumbnails (item 49) only if pages are slow.
 - **Week 3's Playlist module (item 73): done early,** shipped 11 December. **Now listening (item 74) is still to come.**
-- **Next up:** more songs, albums and featured songs (item 72), then the audio fade between songs (item 76).
+- **More songs, albums and featured songs (item 72): built on staging 14 December,** waiting for Tim's staging check. **Next up:** the audio fade between songs (item 76).
 - **Waiting until 2027:** hosts reply as the venue and identity-safe messaging (items 23 and 24), the venue option at signup (item 28), and the Peerify Billboard (item 75).
 
 ## Recently shipped
+
+- **On staging, 14 December 2026 (waiting for Tim's staging check):**
+  - **More songs, albums and featured songs (item 72):** up to 12 songs per artist; an optional album name per song; "Choose featured songs" (up to 3, one Main) and Edit (title, album) on the Music tab; a "More songs" card on the About page grouped by album. Existing profiles look the same. Upload, Edit, Delete and Choose featured songs show only for the artist's admins.
+  - **Acting as a band or venue:** posting as a profile that can't post (no did) is refused instead of silently posting as the person; composers post as the identity they show; the profile switcher only offers profiles that can post.
 
 - **On staging, 13 December 2026 (goes out with the next release):**
   - **Song comments:** the artist replies and reacts (❤️ 🙏 🔥 😂) as the artist; the commenter gets a bell that opens the comment. Fans edit and delete their own comments. Admins see "N new" on each song. "Comment as <profile>" above the comment box, and "Reply as <Artist>" as a green button. Quote & reply removed on song comments.
@@ -428,6 +432,7 @@ Each item can become one GitHub issue: the heading is the issue title, and the r
   - The artist ticks up to three Featured songs and one Main song. The rest show under "More songs".
   - Existing artists keep their current songs as Featured, with the first as Main.
 - **Done when:** An artist can upload more than 3 songs, group them by album, and choose the Featured and Main songs, and existing profiles look the same as before.
+- **Status:** Built on staging 14 December 2026, waiting for Tim's staging check. Tim's decisions (14 December): limit 12; compact lists keep the Featured songs (up to 3), the Discover play button plays Main; About page "More songs" as compact rows grouped by album, all visible; songs with no album last under "Other songs"; newest album first, upload order inside (no track numbers or reordering yet); Edit = title and album; no automatic fill when a Featured song is deleted; no song length limit; onboarding keeps the "up to three" nudge with a hard cap of 12; editing buttons for admins only; item 82 not included. No data migration: artists who never chose have their 3 oldest songs as Featured.
 
 ### 73. Playlist module on the fan's page
 - **Area:** Music, Profiles · **Type:** Feature · **Priority:** P1 · **Size:** S–M
