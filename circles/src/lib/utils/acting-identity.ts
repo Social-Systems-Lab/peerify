@@ -10,11 +10,14 @@ import { isPeerifyManagedIdentity } from "@/lib/peerify/artist-profile";
 // The account's own artist/venue identities it administers — the same set the
 // profile switcher lists as persona choices. An account only ever "acts as"
 // one of these or its own personal profile; it never acts as a circle it's
-// merely a member/follower of.
+// merely a member/follower of. Only identities with a did (2026-12-14): the server
+// refuses to post as one without, so the switcher doesn't offer it until it has one
+// (scripts/backfill-managed-identity-dids.ts gives old ones a did).
 export const getManagedIdentities = (user?: UserPrivate): Circle[] =>
     user?.memberships
         ?.filter((membership) => isPeerifyManagedIdentity(membership.circle))
         .filter((membership) => membership.userGroups?.includes("admins"))
+        .filter((membership) => typeof membership.circle?.did === "string" && membership.circle.did.trim() !== "")
         .map((membership) => membership.circle) ?? [];
 
 export const getCircleHandleFromPath = (pathname?: string | null): string | undefined => {
