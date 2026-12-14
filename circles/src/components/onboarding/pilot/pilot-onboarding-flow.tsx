@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useAtom } from "jotai";
 import { userAtom, PILOT_ONBOARDING_COMPLETED_STORAGE_KEY } from "@/lib/data/atoms";
 import { getUserPrivateAction } from "@/components/modules/home/actions";
-import { Circle, Media, Track, UserPrivate } from "@/models/models";
+import { Circle, Media, UserPrivate } from "@/models/models";
 import {
     getPilotStepAfterGuidelines,
     hasAcceptedGuidelines,
@@ -36,7 +36,7 @@ import { OffersStep } from "./frames/fan/offers-step";
 import { FanDoneStep } from "./frames/fan/fan-done-step";
 import { ArtistTypeStep } from "./frames/artist/artist-type-step";
 import { WhatYouDoStep } from "./frames/artist/what-you-do-step";
-import { SongsStep } from "./frames/artist/songs-step";
+import { SongsStep, type OnboardingSong } from "./frames/artist/songs-step";
 import { ArtistReadyStep, getArtistReadyCopy } from "./frames/artist/artist-ready-step";
 
 // Known stock avatars a fresh circle can carry before any real upload — createPilotArtistCircle
@@ -97,7 +97,7 @@ type PilotOnboardingFlowProps = {
     personalCircle: UserPrivate;
     artistCircle: Circle | null;
     initialArtistReadiness: VerificationReadiness | null;
-    initialArtistTracks: Track[];
+    initialArtistTracks: OnboardingSong[];
     // Where the flow starts on this page load — "photo" (Frame 1a) by default, or
     // "artist-solo-band" (Frame A2) when page.tsx has determined the shared Personal profile
     // phase is already fully complete and an artist phase is still ahead. See page.tsx for the

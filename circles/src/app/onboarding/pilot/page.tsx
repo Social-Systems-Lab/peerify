@@ -76,7 +76,7 @@ export default async function PilotOnboardingPage(props: { searchParams: Promise
             personalCircle={personalCircle}
             artistCircle={artistCircle}
             initialArtistReadiness={artistReadiness}
-            initialArtistTracks={artistTracks}
+            initialArtistTracks={artistTracks.map((track) => ({ id: String(track._id), title: track.title }))}
             initialStep={initialStep as Exclude<typeof initialStep, "done">}
             guidelinesMode={guidelinesMode}
             artistSetupDone={artistSetupDone}
