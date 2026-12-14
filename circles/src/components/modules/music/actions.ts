@@ -9,7 +9,8 @@ import { features } from "@/lib/data/constants";
 import { getCircleById, updateCircle } from "@/lib/data/circle";
 import { putPrivateObject } from "@/lib/data/storage";
 import { createTrack, getTracksByCircleId, getTrackById, deleteTrack, removeTrackIfOverLimit } from "@/lib/data/track";
-import { MAX_SONGS_PER_ARTIST, songLimitMessage } from "@/lib/peerify/music-limits";
+import { MAX_ALBUM_LENGTH, MAX_SONGS_PER_ARTIST, songLimitMessage } from "@/lib/peerify/music-limits";
+import { normalizeAlbum } from "@/lib/peerify/song-albums";
 import { generateMp3Preview } from "@/lib/audio/ffmpeg";
 import {
     CURRENT_TRACK_RIGHTS_TEXT,
@@ -26,6 +27,12 @@ const MAX_UPLOAD_BYTES = 20 * 1024 * 1024; // 20 MB
 
 const uploadSchema = z.object({
     title: z.string().trim().min(1, "Title is required").max(200, "Title is too long"),
+    // Optional (item 72). Empty or only spaces = no album.
+    album: z
+        .string()
+        .optional()
+        .transform(normalizeAlbum)
+        .refine((album) => !album || album.length <= MAX_ALBUM_LENGTH, "Album name is too long"),
     circleId: z.string().min(1, "Missing artist profile"),
     rightsConfirmed: z.literal(true, {
         errorMap: () => ({ message: "You must confirm you own or control the rights to this audio" }),
@@ -48,6 +55,7 @@ export async function uploadTrackAction(formData: FormData): Promise<UploadTrack
     try {
         const parsed = uploadSchema.safeParse({
             title: formData.get("title"),
+            album: formData.get("album") ?? undefined,
             circleId: formData.get("circleId"),
             rightsConfirmed: formData.get("rightsConfirmed") === "true",
             rightsVersion: formData.get("rightsVersion"),
@@ -55,7 +63,7 @@ export async function uploadTrackAction(formData: FormData): Promise<UploadTrack
         if (!parsed.success) {
             return { success: false, message: parsed.error.errors.map((e) => e.message).join(", ") };
         }
-        const { title, circleId } = parsed.data;
+        const { title, album, circleId } = parsed.data;
 
         const file = formData.get("audio");
         if (!(file instanceof File) || file.size === 0) {
@@ -122,6 +130,7 @@ export async function uploadTrackAction(formData: FormData): Promise<UploadTrack
         const track = await createTrack({
             artistProfileId: circleId,
             title,
+            ...(album ? { album } : {}),
             originalKey,
             previewKey,
             durationSec,

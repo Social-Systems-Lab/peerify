@@ -13,6 +13,7 @@ import TrackRow from "@/components/modules/music/track-row";
 import { Circle } from "@/models/models";
 import { isPeerifyManagedIdentity } from "@/lib/peerify/artist-profile";
 import { MAX_SONGS_PER_ARTIST } from "@/lib/peerify/music-limits";
+import { albumSuggestions } from "@/lib/peerify/song-albums";
 
 type Props = {
     circle: Circle;
@@ -103,7 +104,7 @@ export default async function MusicModule({ circle, openTrackId, openCommentId }
                         </p>
                     ) : (
                         <>
-                            <TrackUploadForm circleId={circleId} />
+                            <TrackUploadForm circleId={circleId} albums={albumSuggestions(tracks)} />
                             <p className="text-sm font-medium text-gray-600">
                                 {tracksWithUrls.length} of {MAX_SONGS_PER_ARTIST} songs used
                             </p>

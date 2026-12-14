@@ -1,8 +1,8 @@
 // Run: IS_BUILD=true bun test src/components/modules/music/track-rights.test.ts
 // Track rights wording (2026-10-27): uploadTrackAction stores which rights statement was ticked
 // (version key and full text, lib/peerify/track-rights.ts) and refuses a form showing any other
-// wording. Session, permission check, storage, ffmpeg and the track store are stubbed, so nothing
-// is uploaded or transcoded.
+// wording. Also the optional album name (item 72, 2026-12-14). Session, permission check, storage,
+// ffmpeg and the track store are stubbed, so nothing is uploaded or transcoded.
 
 import { beforeEach, describe, expect, mock, test } from "bun:test";
 
@@ -121,5 +121,29 @@ describe("uploadTrackAction rights attestation", () => {
         const result = await uploadTrackAction(form());
         expect(result.success).toBe(false);
         expect(created).toHaveLength(0);
+    });
+});
+
+// Item 72 (2026-12-14): an optional album name, stored trimmed; empty means no album field at all.
+describe("uploadTrackAction album", () => {
+    test("stores the album name, trimmed", async () => {
+        expect((await uploadTrackAction(form({ album: "  Live   at Home " }))).success).toBe(true);
+        expect(created[0].album).toBe("Live at Home");
+    });
+
+    test("no album, or only spaces: no album field", async () => {
+        for (const album of [null, "", "   "]) {
+            created.length = 0;
+            expect((await uploadTrackAction(form({ album }))).success).toBe(true);
+            expect("album" in created[0]).toBe(false);
+        }
+    });
+
+    test("over 100 characters is refused before anything is stored", async () => {
+        const result = await uploadTrackAction(form({ album: "x".repeat(101) }));
+        expect(result).toEqual({ success: false, message: "Album name is too long" });
+        expect(created).toHaveLength(0);
+        expect(stored).toHaveLength(0);
+        expect((await uploadTrackAction(form({ album: "x".repeat(100) }))).success).toBe(true);
     });
 });

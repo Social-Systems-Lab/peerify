@@ -9,3 +9,6 @@ export const MAX_SONGS_PER_ARTIST = 12;
 export const MAX_FEATURED_SONGS = 3;
 
 export const songLimitMessage = () => `You can have up to ${MAX_SONGS_PER_ARTIST} songs. Delete one to upload another.`;
+
+// An optional album name per song (item 72): plain text, trimmed, at most this many characters.
+export const MAX_ALBUM_LENGTH = 100;

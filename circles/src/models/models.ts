@@ -298,6 +298,8 @@ export const trackSchema = z.object({
     _id: z.any().optional(),
     artistProfileId: z.string(), // circle _id of the artist/band this track belongs to
     title: z.string(),
+    // Optional album name (item 72): plain text, normalised by lib/peerify/song-albums.ts; absent = none.
+    album: z.string().optional(),
     originalKey: z.string(), // private storage key for the uploaded original (never served publicly)
     previewKey: z.string(), // private storage key for the generated web-playable MP3 derivative
     durationSec: z.number().optional(), // best-effort, read from ffmpeg if cheap
