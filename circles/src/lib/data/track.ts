@@ -71,6 +71,20 @@ export const getCircleIdsWithTracks = async (circleIds: string[]): Promise<Set<s
     return new Set(ids);
 };
 
+// A song's title and album (item 72's Edit song dialog). album undefined = no album: the field is
+// removed. The caller has checked who may edit and validated both values.
+export const updateTrackDetails = async (
+    trackId: string,
+    details: { title: string; album?: string },
+): Promise<boolean> => {
+    if (!ObjectId.isValid(trackId)) return false;
+    const update = details.album
+        ? { $set: { title: details.title, album: details.album } }
+        : { $set: { title: details.title }, $unset: { album: "" as const } };
+    const result = await Tracks.updateOne({ _id: new ObjectId(trackId) }, update);
+    return result.matchedCount > 0;
+};
+
 export const getTrackById = async (trackId: string): Promise<Track | null> => {
     if (!ObjectId.isValid(trackId)) {
         return null;

@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import { Circle, UserPrivate } from "@/models/models";
 import AudioPlayer from "./audio-player";
 import TrackDeleteButton from "./track-delete-button";
+import TrackEditButton from "./track-edit-button";
 import TrackFeaturedToggle from "./track-featured-toggle";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -16,6 +17,9 @@ import { TrackFavoriteButton } from "./track-favorite-button";
 type TrackRowProps = {
     trackId: string;
     title: string;
+    // Item 72: the song's album, and the artist's album names (for the Edit dialog's suggestions).
+    album?: string;
+    albums?: string[];
     durationSec?: number;
     streamUrl: string;
     initialCommentCount: number;
@@ -39,6 +43,8 @@ type TrackRowProps = {
 export const TrackRow: React.FC<TrackRowProps> = ({
     trackId,
     title,
+    album,
+    albums = [],
     durationSec,
     streamUrl,
     initialCommentCount,
@@ -104,6 +110,7 @@ export const TrackRow: React.FC<TrackRowProps> = ({
                         isFeatured={circle.featuredTrackId === trackId}
                     />
                 )}
+                {canManage && <TrackEditButton trackId={trackId} title={title} album={album} albums={albums} />}
                 {canManage && <TrackDeleteButton trackId={trackId} title={title} />}
             </div>
             <Dialog open={showComments} onOpenChange={setShowComments}>

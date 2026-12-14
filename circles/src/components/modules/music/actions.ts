@@ -8,7 +8,14 @@ import { getAuthenticatedUserDid, isAuthorized } from "@/lib/auth/auth";
 import { features } from "@/lib/data/constants";
 import { getCircleById, updateCircle } from "@/lib/data/circle";
 import { putPrivateObject } from "@/lib/data/storage";
-import { createTrack, getTracksByCircleId, getTrackById, deleteTrack, removeTrackIfOverLimit } from "@/lib/data/track";
+import {
+    createTrack,
+    getTracksByCircleId,
+    getTrackById,
+    deleteTrack,
+    removeTrackIfOverLimit,
+    updateTrackDetails,
+} from "@/lib/data/track";
 import { MAX_ALBUM_LENGTH, MAX_SONGS_PER_ARTIST, songLimitMessage } from "@/lib/peerify/music-limits";
 import { normalizeAlbum } from "@/lib/peerify/song-albums";
 import { generateMp3Preview } from "@/lib/audio/ffmpeg";
@@ -25,14 +32,17 @@ const ACCEPTED_EXTENSIONS: Record<string, string> = {
 
 const MAX_UPLOAD_BYTES = 20 * 1024 * 1024; // 20 MB
 
+const titleField = z.string().trim().min(1, "Title is required").max(200, "Title is too long");
+// Optional (item 72). Empty or only spaces = no album.
+const albumField = z
+    .string()
+    .optional()
+    .transform(normalizeAlbum)
+    .refine((album) => !album || album.length <= MAX_ALBUM_LENGTH, "Album name is too long");
+
 const uploadSchema = z.object({
-    title: z.string().trim().min(1, "Title is required").max(200, "Title is too long"),
-    // Optional (item 72). Empty or only spaces = no album.
-    album: z
-        .string()
-        .optional()
-        .transform(normalizeAlbum)
-        .refine((album) => !album || album.length <= MAX_ALBUM_LENGTH, "Album name is too long"),
+    title: titleField,
+    album: albumField,
     circleId: z.string().min(1, "Missing artist profile"),
     rightsConfirmed: z.literal(true, {
         errorMap: () => ({ message: "You must confirm you own or control the rights to this audio" }),
@@ -193,6 +203,47 @@ export async function deleteTrackAction(trackId: string): Promise<{ success: boo
     } catch (error) {
         console.error("Error deleting track:", error);
         return { success: false, message: "Failed to delete track" };
+    }
+}
+
+// The Edit song dialog (item 72): a song's title and album. Only the admins of the song's own artist
+// circle (settings.edit_about, the same check as upload and delete), checked here on the server.
+const songDetailsSchema = z.object({ title: titleField, album: albumField });
+
+export async function updateSongDetailsAction(
+    trackId: string,
+    input: { title: string; album?: string },
+): Promise<{ success: boolean; message?: string }> {
+    const userDid = await getAuthenticatedUserDid();
+    if (!userDid) {
+        return { success: false, message: "You need to be logged in" };
+    }
+
+    try {
+        const parsed = songDetailsSchema.safeParse({ title: input?.title, album: input?.album ?? undefined });
+        if (!parsed.success) {
+            return { success: false, message: parsed.error.errors.map((e) => e.message).join(", ") };
+        }
+
+        const track = typeof trackId === "string" ? await getTrackById(trackId) : null;
+        if (!track) {
+            return { success: false, message: "Song not found" };
+        }
+        const circleId = track.artistProfileId;
+        if (!(await isAuthorized(userDid, circleId, features.settings.edit_about))) {
+            return { success: false, message: "You are not authorized to edit this song" };
+        }
+
+        await updateTrackDetails(trackId, parsed.data);
+
+        const circle = await getCircleById(circleId);
+        if (circle?.handle) {
+            revalidatePath(`/circles/${circle.handle}/music`);
+        }
+        return { success: true };
+    } catch (error) {
+        console.error("Error updating song details:", error);
+        return { success: false, message: "Failed to update the song" };
     }
 }
 

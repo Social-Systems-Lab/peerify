@@ -77,10 +77,13 @@ export default async function MusicModule({ circle, openTrackId, openCommentId }
               )
             : {};
 
+    const albums = albumSuggestions(tracks);
+
     const tracksWithUrls = await Promise.all(
         tracks.map(async (track) => ({
             id: track._id!.toString(),
             title: track.title,
+            album: track.album,
             durationSec: track.durationSec,
             commentCount: track.commentCount ?? 0,
             unreadCommentCount: canManageMusic ? (unreadCommentCounts[track._id!.toString()] ?? 0) : undefined,
@@ -104,7 +107,7 @@ export default async function MusicModule({ circle, openTrackId, openCommentId }
                         </p>
                     ) : (
                         <>
-                            <TrackUploadForm circleId={circleId} albums={albumSuggestions(tracks)} />
+                            <TrackUploadForm circleId={circleId} albums={albums} />
                             <p className="text-sm font-medium text-gray-600">
                                 {tracksWithUrls.length} of {MAX_SONGS_PER_ARTIST} songs used
                             </p>
@@ -120,6 +123,8 @@ export default async function MusicModule({ circle, openTrackId, openCommentId }
                                 key={track.id}
                                 trackId={track.id}
                                 title={track.title}
+                                album={track.album}
+                                albums={albums}
                                 durationSec={track.durationSec}
                                 streamUrl={track.streamUrl}
                                 initialCommentCount={track.commentCount}
