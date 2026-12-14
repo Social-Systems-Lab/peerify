@@ -48,7 +48,7 @@ Investigation only. Based on `staging` at `8c391b13`.
 | Where | Component | Notes |
 |---|---|---|
 | Playlist | `playlist-row.tsx` | hidden `<audio>`, own button, fetches the stream URL on tap |
-| Music tab, About page | `track-row.tsx` / `AboutPage.tsx` → `audio-player.tsx` | native `<audio controls>` |
+| Music tab, About page | `track-row.tsx` (also used by `AboutPage.tsx`) | hidden `<audio>`, own button (compact rows since 2026-12-14) |
 | Discover expanded card, map popup | `track-preview-row.tsx` (via `content-preview.tsx`) | hidden `<audio>`, own button |
 | Discover compact row | `discover/artist-card.tsx` | hidden `<audio>`, fetches the track list, then `play()` |
 

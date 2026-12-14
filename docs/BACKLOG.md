@@ -421,6 +421,12 @@ Each item can become one GitHub issue: the heading is the issue title, and the r
 - **Proposal:** When the name is close to an existing artist profile, show it with "Is this you? Ask to join instead."
 - **Done when:** Creating an artist profile with a name like an existing one shows that profile and a way to ask to join it.
 
+### 83. Crash guard for photo and attachment uploads
+- **Area:** Profiles, Uploads · **Type:** Bug · **Priority:** P2 · **Size:** S
+- **Problem:** A failed photo or attachment upload can crash the page ("Application error") instead of showing an error. Found 14 December 2026 with the song upload, whose form now catches it (item 72).
+- **Proposal:** Give the photo and attachment forms the same guard as the song upload (`runSongUpload`): any failure becomes a friendly error in the form.
+- **Done when:** A failed photo or attachment upload shows an error in the form, and the page keeps working.
+
 ---
 
 ## Music and listening
@@ -491,6 +497,12 @@ Each item can become one GitHub issue: the heading is the issue title, and the r
 - **Problem:** Compact song lists (Discover, map popups) hold signed play links that expire after an hour, so a page left open stops playing.
 - **Proposal:** Fetch a fresh play link when play is pressed, as the Playlist does.
 - **Done when:** A song in a compact list plays after the page has been open for more than an hour.
+
+### 84. Seek bar for the playing song in compact song lists
+- **Area:** Music, Player · **Type:** UX · **Priority:** P3 · **Size:** S
+- **Problem:** Compact song rows can't skip within a song. Since 14 December 2026 they are used everywhere a song plays on a profile: the Music tab, the About page and Discover.
+- **Proposal:** Consider a seek bar on the song that's playing, as the Playlist has.
+- **Done when:** Decided, and if yes: the playing song in a compact list can be skipped forward and back.
 
 ---
 

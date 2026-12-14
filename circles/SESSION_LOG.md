@@ -113,7 +113,9 @@ Live at: https://peerify.one  ·  Staging: https://staging.peerify.one
 
 **Checks:** each commit passed tsc (only the old `peerify-backup.test.ts` error), eslint, prettier on my lines, and its touched tests. The check build passes.
 
-**State:** the layout commits are on local `staging`, NOT pushed yet (Tim's OK needed). Tim deploys.
+**State:** the layout commits were pushed after Tim's OK, and his staging check passed (About page, Music tab as fan and admin, notification links, iPhone).
+
+**About page rows** (`20261214-item72-about-rows.tar.gz`, `77d2171a`): the About page's Featured songs now use the Music tab's compact rows (`TrackRow`, no ⋯ menu), so fans can comment there. Admins see the ovation count, which the home page asks for only after the `music.manage` check (`about-song-ovations.test.ts`). The large player `audio-player.tsx` is unused and removed. New BACKLOG items: 83 (crash guard for photo and attachment uploads) and 84 (seek bar in compact rows, P3). Not pushed yet (Tim's OK needed).
 
 ---
 
