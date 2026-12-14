@@ -12,6 +12,8 @@ import { OvateButton } from "./ovate-button";
 import { TrackFavoriteButton } from "./track-favorite-button";
 import { SONG_UNAVAILABLE_LABEL } from "@/lib/peerify/song-availability";
 import { useSongAvailability } from "./use-song-availability";
+import { SongActionsMenu } from "./song-actions-menu";
+import { isSongShareable } from "@/lib/peerify/song-share";
 
 type TrackPreviewRowProps = {
     trackId: string;
@@ -122,6 +124,14 @@ export const TrackPreviewRow: React.FC<TrackPreviewRowProps> = ({
             </Button>
             <OvateButton trackId={trackId} circle={circle} user={user} />
             {canFavorite && <TrackFavoriteButton trackId={trackId} title={title} initialIsFavorite={!!isFavorite} />}
+            {isSongShareable(circle) && (
+                <SongActionsMenu
+                    trackId={trackId}
+                    title={title}
+                    share={{ artistHandle: circle.handle!, artistName: circle.name ?? circle.handle! }}
+                    triggerClassName="h-8 w-8"
+                />
+            )}
             <audio
                 ref={audioRef}
                 src={streamUrl}

@@ -229,6 +229,7 @@ describe("only the owner gets the Playlist page", () => {
                 durationSec: 201,
                 artistName: ARTIST_NAME,
                 artistHandle: "playlist-test-artist",
+                canShare: true, // published, managed artist identity, Music on (Share song, 2026-12-15)
             },
             {
                 trackId: OTHER_SONG,
@@ -236,6 +237,7 @@ describe("only the owner gets the Playlist page", () => {
                 durationSec: 201,
                 artistName: "Other Artist",
                 artistHandle: "other-artist",
+                canShare: true,
             },
         ]);
         expect(payloadOf(tree)).not.toContain("/api/peerify/audio");

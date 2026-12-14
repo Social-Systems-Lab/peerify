@@ -17,6 +17,7 @@ import { signAudioToken } from "@/lib/audio/audio-token";
 import { statPrivateObject } from "@/lib/data/storage";
 import { Circles, Members, Reactions, Tracks } from "./db";
 import { isCirclePublished, SAFE_CIRCLE_PROJECTION } from "./circle";
+import { isSongShareable } from "@/lib/peerify/song-share";
 
 export const FAVORITE_REACTION = "favorite";
 export const PLAYLIST_LIMIT = 200;
@@ -181,6 +182,8 @@ export type PlaylistItem = {
     durationSec?: number;
     artistName: string;
     artistHandle: string;
+    // "Share song" in the row's ⋯ menu (lib/peerify/song-share.ts): a published, public artist profile.
+    canShare: boolean;
 };
 
 /**
@@ -229,6 +232,7 @@ export const getPlaylistForOwner = async (viewerDid: string): Promise<PlaylistIt
             durationSec: track.durationSec,
             artistName: circle.name ?? circle.handle,
             artistHandle: circle.handle,
+            canShare: isSongShareable(circle),
         });
     }
     return items;

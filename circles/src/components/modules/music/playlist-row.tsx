@@ -17,6 +17,7 @@ import { SONG_UNAVAILABLE_LABEL, SONG_UNAVAILABLE_TOAST } from "@/lib/peerify/so
 import type { PlaylistItem } from "@/lib/data/track-favorites";
 import { TrackFavoriteButton } from "./track-favorite-button";
 import { getPlaylistStreamUrlAction } from "./favorite-actions";
+import { SongActionsMenu } from "./song-actions-menu";
 
 type PlaylistRowProps = {
     item: PlaylistItem;
@@ -200,6 +201,13 @@ export const PlaylistRow: React.FC<PlaylistRowProps> = ({ item, onRemoved, onRes
                     className="h-11 w-11"
                     onChange={(isFavorite) => (isFavorite ? onRestored() : onRemoved())}
                 />
+                {item.canShare && (
+                    <SongActionsMenu
+                        trackId={item.trackId}
+                        title={item.title}
+                        share={{ artistHandle: item.artistHandle, artistName: item.artistName }}
+                    />
+                )}
             </div>
             {isActive && (
                 <div className="flex items-center gap-2 pl-[52px] pr-1">

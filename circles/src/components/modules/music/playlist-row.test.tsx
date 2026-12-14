@@ -20,6 +20,7 @@ const ITEM = {
     durationSec: 125,
     artistName: "An Artist",
     artistHandle: "an-artist",
+    canShare: true,
 };
 const noop = () => undefined;
 

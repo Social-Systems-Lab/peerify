@@ -19,6 +19,7 @@ import { OvateButton } from "./ovate-button";
 import { TrackFavoriteButton } from "./track-favorite-button";
 import { SongActionsMenu } from "./song-actions-menu";
 import { useSongAvailability } from "./use-song-availability";
+import { isSongShareable } from "@/lib/peerify/song-share";
 
 type TrackRowProps = {
     trackId: string;
@@ -223,7 +224,16 @@ export const TrackRow: React.FC<TrackRowProps> = ({
                         {ovationCount} {ovationCount === 1 ? "ovation" : "ovations"}
                     </span>
                 )}
-                {canManage && <SongActionsMenu trackId={trackId} title={title} album={album} albums={albums} />}
+                <SongActionsMenu
+                    trackId={trackId}
+                    title={title}
+                    share={
+                        isSongShareable(circle)
+                            ? { artistHandle: circle.handle!, artistName: circle.name ?? circle.handle! }
+                            : undefined
+                    }
+                    manage={canManage ? { album, albums } : undefined}
+                />
             </div>
             <audio
                 ref={audioRef}
