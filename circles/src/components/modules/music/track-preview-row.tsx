@@ -10,6 +10,8 @@ import { Button } from "@/components/ui/button";
 import { SongCommentsPanel } from "./song-comments-panel";
 import { OvateButton } from "./ovate-button";
 import { TrackFavoriteButton } from "./track-favorite-button";
+import { SONG_UNAVAILABLE_LABEL } from "@/lib/peerify/song-availability";
+import { useSongAvailability } from "./use-song-availability";
 
 type TrackPreviewRowProps = {
     trackId: string;
@@ -44,8 +46,9 @@ export const TrackPreviewRow: React.FC<TrackPreviewRowProps> = ({
 }) => {
     const audioRef = useExclusiveAudio();
     const [isPlaying, setIsPlaying] = useState(false);
-    // The audio wouldn't load (missing file, refused or expired link): the only time the button is grey.
-    const [isUnavailable, setIsUnavailable] = useState(false);
+    // The audio wouldn't load (missing file, refused or expired link): the only time the button is grey,
+    // and the row says "not available" as the Playlist does (with a toast after a tap on play).
+    const isUnavailable = useSongAvailability(audioRef);
     const [showComments, setShowComments] = useState(false);
     const [liveCommentCount, setLiveCommentCount] = useState(commentCount);
     const duration = formatDuration(durationSec);
@@ -55,19 +58,15 @@ export const TrackPreviewRow: React.FC<TrackPreviewRowProps> = ({
         if (!el) return;
         const onPlay = () => setIsPlaying(true);
         const onPauseOrEnd = () => setIsPlaying(false);
-        const onError = () => {
-            setIsPlaying(false);
-            setIsUnavailable(true);
-        };
         el.addEventListener("play", onPlay);
         el.addEventListener("pause", onPauseOrEnd);
         el.addEventListener("ended", onPauseOrEnd);
-        el.addEventListener("error", onError);
+        el.addEventListener("error", onPauseOrEnd);
         return () => {
             el.removeEventListener("play", onPlay);
             el.removeEventListener("pause", onPauseOrEnd);
             el.removeEventListener("ended", onPauseOrEnd);
-            el.removeEventListener("error", onError);
+            el.removeEventListener("error", onPauseOrEnd);
         };
     }, [audioRef]);
 
@@ -103,7 +102,10 @@ export const TrackPreviewRow: React.FC<TrackPreviewRowProps> = ({
             >
                 {isPlaying ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4 pl-0.5" />}
             </button>
-            <span className="flex-1 truncate text-sm text-gray-700">{title}</span>
+            <span className="flex-1 truncate text-sm text-gray-700">
+                {title}
+                {isUnavailable && <span className="text-gray-500"> · {SONG_UNAVAILABLE_LABEL}</span>}
+            </span>
             {duration && <span className="flex-shrink-0 text-xs text-gray-500">{duration}</span>}
             <Button
                 type="button"

@@ -13,6 +13,7 @@ import { Loader2, Pause, Play } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useExclusiveAudio } from "@/lib/audio/use-exclusive-audio";
 import { useToast } from "@/components/ui/use-toast";
+import { SONG_UNAVAILABLE_LABEL, SONG_UNAVAILABLE_TOAST } from "@/lib/peerify/song-availability";
 import type { PlaylistItem } from "@/lib/data/track-favorites";
 import { TrackFavoriteButton } from "./track-favorite-button";
 import { getPlaylistStreamUrlAction } from "./favorite-actions";
@@ -141,11 +142,7 @@ export const PlaylistRow: React.FC<PlaylistRowProps> = ({ item, onRemoved, onRes
             if (isUnplayableSource(error, el)) {
                 // The server said yes but the file wouldn't load: don't offer "try again" for it.
                 setIsUnavailable(true);
-                toast({
-                    title: "Can't play this song",
-                    description: "This song isn't available right now.",
-                    variant: "destructive",
-                });
+                toast({ ...SONG_UNAVAILABLE_TOAST, variant: "destructive" });
                 return;
             }
             toast({ title: "Can't play this song", description: "Please try again.", variant: "destructive" });
@@ -192,7 +189,7 @@ export const PlaylistRow: React.FC<PlaylistRowProps> = ({ item, onRemoved, onRes
                             {item.artistName}
                         </Link>
                         {durationLabel && <span> · {durationLabel}</span>}
-                        {isUnavailable && <span> · not available</span>}
+                        {isUnavailable && <span> · {SONG_UNAVAILABLE_LABEL}</span>}
                     </p>
                 </div>
                 <TrackFavoriteButton
