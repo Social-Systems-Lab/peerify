@@ -5,6 +5,10 @@
 // still play and delete their songs, but can't upload until they're under it).
 export const MAX_SONGS_PER_ARTIST = 12;
 
+// One song file, checked by the upload action and, before anything is sent, by the upload form.
+// Every layer the upload passes (nginx, Next.js middleware and server actions) allows more.
+export const MAX_SONG_FILE_BYTES = 20 * 1024 * 1024; // 20 MB
+
 // Featured songs: up to 3, one of them the Main song (lib/peerify/song-sections.ts).
 export const MAX_FEATURED_SONGS = 3;
 

@@ -21,6 +21,7 @@ import {
 import {
     MAX_ALBUM_LENGTH,
     MAX_FEATURED_SONGS,
+    MAX_SONG_FILE_BYTES,
     MAX_SONGS_PER_ARTIST,
     songLimitMessage,
 } from "@/lib/peerify/music-limits";
@@ -36,8 +37,6 @@ import {
 const ACCEPTED_EXTENSIONS: Record<string, string> = {
     ".mp3": "audio/mpeg",
 };
-
-const MAX_UPLOAD_BYTES = 20 * 1024 * 1024; // 20 MB
 
 const titleField = z.string().trim().min(1, "Title is required").max(200, "Title is too long");
 // Optional (item 72). Empty or only spaces = no album.
@@ -86,7 +85,7 @@ export async function uploadTrackAction(formData: FormData): Promise<UploadTrack
         if (!(file instanceof File) || file.size === 0) {
             return { success: false, message: "Please choose an audio file" };
         }
-        if (file.size > MAX_UPLOAD_BYTES) {
+        if (file.size > MAX_SONG_FILE_BYTES) {
             return { success: false, message: "File is too large (max 20MB)" };
         }
 

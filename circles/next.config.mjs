@@ -54,6 +54,11 @@ const nextConfig = {
         serverActions: {
             bodySizeLimit: "50mb",
         },
+        // Request bodies pass through middleware.ts on every page, and Next.js cuts them off at 10 MB
+        // there by default: a 13 MB song upload arrived truncated, the server action failed with
+        // "Unexpected end of form" and the page crashed (2026-12-14). Same ceiling as server actions
+        // and nginx (50m); the real per-file limits are checked by each action (songs: 20 MB).
+        middlewareClientMaxBodySize: "50mb",
     },
 };
 
