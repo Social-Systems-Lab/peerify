@@ -159,7 +159,7 @@ describe("more songs and albums", () => {
 });
 
 describe("who sees the editing buttons", () => {
-    const controls = ["Choose featured songs", "Upload track", ">Edit<", ">Delete<"];
+    const controls = ["Choose featured songs", "Upload song", ">Edit<", ">Delete<"];
 
     test("the artist's admin sees Upload, Edit, Delete and Choose featured songs, and N of 12", async () => {
         viewer = ADMIN;
@@ -193,6 +193,6 @@ describe("who sees the editing buttons", () => {
         seed(Array.from({ length: 12 }, (_, i) => ({ title: `S${i}`, day: i + 1 })));
         const html = await render();
         expect(html).toContain("reached the limit of 12 songs");
-        expect(html).not.toContain("Upload track");
+        expect(html).not.toContain("Upload song");
     });
 });

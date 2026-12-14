@@ -81,7 +81,7 @@ export const TrackUploadForm: React.FC<TrackUploadFormProps> = ({ circleId, albu
             // Never throws: a failed or unreadable upload comes back as a message, not a crashed page.
             const result = await runSongUpload(uploadTrackAction, formData);
             if (result.success) {
-                toast({ title: "Track uploaded", description: "Your track is ready to play." });
+                toast({ title: "Song uploaded", description: "Your song is ready to play." });
                 setTitle("");
                 setAlbum("");
                 setRightsConfirmed(false);
@@ -102,7 +102,7 @@ export const TrackUploadForm: React.FC<TrackUploadFormProps> = ({ circleId, albu
         <form onSubmit={handleSubmit} className="flex flex-col gap-4 rounded-lg border p-4">
             <div className="flex items-center gap-2 font-semibold">
                 <Music className="h-4 w-4" />
-                Upload a track
+                Upload a song
             </div>
 
             <div className="flex flex-col gap-1.5">
@@ -111,7 +111,7 @@ export const TrackUploadForm: React.FC<TrackUploadFormProps> = ({ circleId, albu
                     id="track-title"
                     value={title}
                     onChange={(e) => setTitle(e.target.value)}
-                    placeholder="Track title"
+                    placeholder="Song title"
                     disabled={isPending}
                 />
             </div>
@@ -162,7 +162,7 @@ export const TrackUploadForm: React.FC<TrackUploadFormProps> = ({ circleId, albu
             <div>
                 <Button type="submit" disabled={isPending || !!fileError}>
                     {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                    {isPending ? "Uploading…" : "Upload track"}
+                    {isPending ? "Uploading…" : "Upload song"}
                 </Button>
             </div>
         </form>

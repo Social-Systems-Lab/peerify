@@ -22,7 +22,7 @@ export const TrackDeleteButton: React.FC<TrackDeleteButtonProps> = ({ trackId, t
         startTransition(async () => {
             const result = await deleteTrackAction(trackId);
             if (result.success) {
-                toast({ title: "Track deleted", description: `"${title}" was removed.` });
+                toast({ title: "Song deleted", description: `"${title}" was removed.` });
                 router.refresh();
             } else {
                 toast({
@@ -53,7 +53,7 @@ export const TrackDeleteButton: React.FC<TrackDeleteButtonProps> = ({ trackId, t
 
     return (
         <div className="flex items-center gap-2 self-start">
-            <span className="text-sm text-gray-600">Delete this track?</span>
+            <span className="text-sm text-gray-600">Delete this song?</span>
             <Button type="button" variant="destructive" size="sm" onClick={handleDelete} disabled={isPending}>
                 {isPending && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />}
                 Yes, delete

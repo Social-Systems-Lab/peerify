@@ -45,7 +45,7 @@ describe("runSongUpload", () => {
     });
 
     test("success passes through", async () => {
-        const ok = { success: true, message: "Track uploaded", trackId: "t1" };
+        const ok = { success: true, message: "Song uploaded", trackId: "t1" };
         expect(await runSongUpload(async () => ok, form)).toEqual(ok);
     });
 });

@@ -18,4 +18,11 @@ describe("the song upload form", () => {
         expect(html).toContain('accept=".mp3,audio/mpeg"');
         expect(html).not.toContain('role="alert"');
     });
+
+    test("speaks of songs, not tracks", () => {
+        const html = renderToStaticMarkup(<TrackUploadForm circleId="c1" />);
+        for (const text of ["Upload a song", 'placeholder="Song title"', "Upload song"]) expect(html).toContain(text);
+        const visibleText = html.replace(/<[^>]*>/g, " ").toLowerCase();
+        expect(visibleText).not.toContain("track");
+    });
 });

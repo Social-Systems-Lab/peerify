@@ -20,7 +20,7 @@ const render = (count: number) =>
 describe("onboarding songs step", () => {
     test("after 3 songs the upload form is still there", () => {
         const html = render(3);
-        expect(html).toContain("Upload track");
+        expect(html).toContain("Upload song");
         expect(html).toContain("3 songs added. Your first three are featured on");
         expect(html).toContain("you can have up to 12");
         expect(html).not.toContain("max of");
@@ -33,7 +33,7 @@ describe("onboarding songs step", () => {
     test("at 12 songs: the limit, no upload form", () => {
         const html = render(12);
         expect(html).toContain("You&#x27;ve added the max of 12");
-        expect(html).not.toContain("Upload track");
+        expect(html).not.toContain("Upload song");
     });
 
     test("the titles are listed", () => {

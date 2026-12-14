@@ -171,7 +171,7 @@ export async function uploadTrackAction(formData: FormData): Promise<UploadTrack
             revalidatePath(`/circles/${circle.handle}/music`);
         }
 
-        return { success: true, message: "Track uploaded", trackId };
+        return { success: true, message: "Song uploaded", trackId };
     } catch (error) {
         console.error("Error uploading track:", error);
         return { success: false, message: "Failed to upload track" };
