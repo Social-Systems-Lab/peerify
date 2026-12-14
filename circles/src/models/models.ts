@@ -898,12 +898,16 @@ export const circleSchema = z.object({
     description: z.string().optional(),
     content: z.string().optional(),
     mission: z.string().optional(),
-    // Artist-chosen Track._id (see trackSchema) to play first wherever a single representative
-    // track is shown (ArtistCard's play button, CirclePreview's song list, the circle home page),
-    // overriding the otherwise-newest-first default from getTracksByCircleId. null/absent, or a
-    // ref to a track that no longer exists (e.g. deleted), both fall back to that default — see
-    // getTracksByCircleId's featuredTrackId param.
+    // The artist's Main song (item 72): a Track._id that plays first wherever one song stands for the
+    // artist (Discover's play button) and leads the Featured songs. Kept under its pre-item-72 name,
+    // which always meant "plays first". null/absent, or a song that isn't Featured or no longer exists,
+    // both mean "the newest Featured song" (lib/peerify/song-sections.ts).
     featuredTrackId: z.string().nullable().optional(),
+    // The artist's chosen Featured songs (item 72): 1 to 3 Track._ids. Absent = never chosen, and then
+    // the 3 oldest songs are Featured (lib/peerify/song-sections.ts), so profiles from before item 72
+    // look as they did without any stored change. Written only by setFeaturedSongsAction and the upload
+    // action (a new song joins while there's room); deleting a song removes its id.
+    featuredTrackIds: z.array(z.string()).nullable().optional(),
     // Shown to fans in join-crew-dialog.tsx before they apply to Crew. Falls back to a generic
     // default message when unset — see JOIN_CREW_DEFAULT_WELCOME_MESSAGE.
     crewWelcomeMessage: z.string().optional(),
