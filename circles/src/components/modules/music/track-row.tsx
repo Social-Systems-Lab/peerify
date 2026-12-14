@@ -1,17 +1,24 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+// One song on the artist's Music tab (Tim, 2026-12-14): the compact row design of the song lists (play
+// button, title, duration, comment count, clap, star) instead of the large player cards. The Featured
+// songs also show their album, and Main is marked. The artist's admins also see the ovation count
+// (never shown to anyone else) and a ⋯ menu with Edit and Delete. On a phone the buttons go on a second
+// line under the title, each with a 40px tap area; from the sm breakpoint everything is on one line.
+
+import React, { useEffect, useRef, useState } from "react";
+import { MessageCircle, Pause, Play } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { Circle, UserPrivate } from "@/models/models";
-import AudioPlayer from "./audio-player";
-import TrackDeleteButton from "./track-delete-button";
-import TrackEditButton from "./track-edit-button";
+import { useExclusiveAudio } from "@/lib/audio/use-exclusive-audio";
+import { SONG_UNAVAILABLE_LABEL } from "@/lib/peerify/song-availability";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
-import { Button } from "@/components/ui/button";
-import { MessageCircle } from "lucide-react";
 import { SongCommentsPanel } from "./song-comments-panel";
 import { markSongCommentsSeenAction } from "./comment-actions";
 import { OvateButton } from "./ovate-button";
 import { TrackFavoriteButton } from "./track-favorite-button";
+import { SongActionsMenu } from "./song-actions-menu";
+import { useSongAvailability } from "./use-song-availability";
 
 type TrackRowProps = {
     trackId: string;
@@ -43,6 +50,16 @@ type TrackRowProps = {
     highlightCommentId?: string;
 };
 
+const formatDuration = (durationSec?: number): string | null => {
+    if (!durationSec || durationSec <= 0) return null;
+    const mins = Math.floor(durationSec / 60);
+    const secs = Math.floor(durationSec % 60);
+    return `${mins}:${secs.toString().padStart(2, "0")}`;
+};
+
+// The row's element id, so a song-comment link can bring it into view.
+export const songRowId = (trackId: string) => `song-${trackId}`;
+
 export const TrackRow: React.FC<TrackRowProps> = ({
     trackId,
     title,
@@ -63,14 +80,23 @@ export const TrackRow: React.FC<TrackRowProps> = ({
     openComments,
     highlightCommentId,
 }) => {
+    const audioRef = useExclusiveAudio();
+    const rowRef = useRef<HTMLLIElement>(null);
+    const [isPlaying, setIsPlaying] = useState(false);
+    // The audio won't load (e.g. its file is missing): grey button and "not available", as everywhere.
+    const isUnavailable = useSongAvailability(audioRef);
     const [showComments, setShowComments] = useState(!!openComments);
-
-    // Following another link to this song while already on the page.
-    useEffect(() => {
-        if (openComments) setShowComments(true);
-    }, [openComments, highlightCommentId]);
     const [commentCount, setCommentCount] = useState(initialCommentCount);
     const [unread, setUnread] = useState(unreadCommentCount ?? 0);
+    const duration = formatDuration(durationSec);
+
+    // From a song-comment link (also when following another link while already on the page): bring
+    // this song into view and open its comments; the panel scrolls to the comment.
+    useEffect(() => {
+        if (!openComments) return;
+        setShowComments(true);
+        rowRef.current?.scrollIntoView({ block: "center" });
+    }, [openComments, highlightCommentId]);
 
     // Opening the comments clears the unread count (and marks those bells read).
     useEffect(() => {
@@ -79,47 +105,118 @@ export const TrackRow: React.FC<TrackRowProps> = ({
         void markSongCommentsSeenAction(trackId);
     }, [showComments, unread, trackId]);
 
+    useEffect(() => {
+        const el = audioRef.current;
+        if (!el) return;
+        const onPlay = () => setIsPlaying(true);
+        const onStop = () => setIsPlaying(false);
+        el.addEventListener("play", onPlay);
+        el.addEventListener("pause", onStop);
+        el.addEventListener("ended", onStop);
+        el.addEventListener("error", onStop);
+        return () => {
+            el.removeEventListener("play", onPlay);
+            el.removeEventListener("pause", onStop);
+            el.removeEventListener("ended", onStop);
+            el.removeEventListener("error", onStop);
+        };
+    }, [audioRef]);
+
+    const togglePlay = () => {
+        const el = audioRef.current;
+        if (!el || isUnavailable) return;
+        // Cut short by another song (AbortError) is fine; a load failure fires "error" (useSongAvailability).
+        if (el.paused) el.play().catch(() => undefined);
+        else el.pause();
+    };
+
+    const details = [duration, isUnavailable ? SONG_UNAVAILABLE_LABEL : null].filter(Boolean).join(" · ");
+
     return (
-        <li className="flex flex-col gap-2 rounded-lg border p-4">
-            <div className="flex min-w-0 flex-col">
-                <span className="flex items-center gap-2 font-medium">
-                    <span className="min-w-0 break-words">{title}</span>
-                    {isMain && (
-                        <span className="shrink-0 rounded bg-orange-100 px-1.5 py-0.5 text-[11px] font-semibold text-orange-700">
-                            Main
-                        </span>
+        <li
+            ref={rowRef}
+            id={songRowId(trackId)}
+            data-comments-open={showComments ? "true" : undefined}
+            data-highlight-comment={openComments && highlightCommentId ? highlightCommentId : undefined}
+            className="group flex scroll-mt-24 flex-col gap-0.5 rounded-md px-1.5 py-1.5 hover:bg-gray-50 sm:flex-row sm:items-center sm:gap-2"
+        >
+            <div className="flex min-w-0 flex-1 items-center gap-3">
+                <button
+                    type="button"
+                    onClick={togglePlay}
+                    disabled={isUnavailable}
+                    aria-label={
+                        isUnavailable ? `${title} isn't available` : isPlaying ? `Pause ${title}` : `Play ${title}`
+                    }
+                    // The compact rows' colours: pale orange, solid orange on hover and while playing, grey
+                    // only when the song can't be played. 40px here, for a thumb.
+                    className={cn(
+                        "flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full transition-colors",
+                        isUnavailable
+                            ? "cursor-not-allowed bg-gray-300 text-gray-500"
+                            : isPlaying
+                              ? "bg-[#FE801B] text-white"
+                              : "bg-orange-100 text-orange-700 hover:bg-[#FE801B] hover:text-white group-hover:bg-[#FE801B] group-hover:text-white",
                     )}
-                </span>
-                {showAlbum && album && <span className="text-xs text-gray-500">{album}</span>}
+                >
+                    {isPlaying ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4 pl-0.5" />}
+                </button>
+                <div className="min-w-0 flex-1">
+                    <div className="flex min-w-0 items-center gap-2">
+                        <span className="truncate text-sm font-medium text-gray-800">{title}</span>
+                        {isMain && (
+                            <span className="shrink-0 rounded bg-orange-100 px-1.5 py-0.5 text-[11px] font-semibold text-orange-700">
+                                Main
+                            </span>
+                        )}
+                    </div>
+                    {showAlbum && album && <div className="truncate text-xs text-gray-500">{album}</div>}
+                </div>
+                {details && <span className="flex-shrink-0 text-xs text-gray-500">{details}</span>}
             </div>
-            <AudioPlayer src={streamUrl} durationSec={durationSec} />
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                <Button
-                    variant="ghost"
-                    size="sm"
+            <div className="flex flex-wrap items-center gap-x-1 pl-[52px] sm:flex-nowrap sm:pl-0">
+                <button
+                    type="button"
                     onClick={() => setShowComments(true)}
-                    className="flex items-center gap-1 px-2 text-gray-600 hover:text-gray-900"
+                    aria-label={`Comments on ${title}: ${commentCount}`}
+                    className="flex h-10 min-w-[40px] flex-shrink-0 items-center justify-center gap-1 rounded-full px-2 text-gray-500 hover:bg-gray-100 hover:text-gray-900"
                 >
                     <MessageCircle className="h-4 w-4" />
                     <span className="text-xs">{commentCount}</span>
                     {unread > 0 && (
-                        <span className="ml-1 rounded-full bg-red-600 px-1.5 py-0.5 text-[10px] font-semibold leading-none text-white">
+                        <span className="ml-0.5 rounded-full bg-red-600 px-1.5 py-0.5 text-[10px] font-semibold leading-none text-white">
                             {unread} new<span className="sr-only"> unread {unread === 1 ? "comment" : "comments"}</span>
                         </span>
                     )}
-                </Button>
-                <OvateButton trackId={trackId} circle={circle} user={user} />
+                </button>
+                <OvateButton trackId={trackId} circle={circle} user={user} className="h-10 w-10" />
                 {canFavorite && (
-                    <TrackFavoriteButton trackId={trackId} title={title} initialIsFavorite={!!isFavorite} showLabel />
+                    <TrackFavoriteButton
+                        trackId={trackId}
+                        title={title}
+                        initialIsFavorite={!!isFavorite}
+                        className="h-10 w-10"
+                    />
                 )}
                 {typeof ovationCount === "number" && (
-                    <span className="text-xs text-gray-400" title="Total ovations — visible only to you">
+                    <span className="px-1 text-xs text-gray-400" title="Total ovations — visible only to you">
                         {ovationCount} {ovationCount === 1 ? "ovation" : "ovations"}
                     </span>
                 )}
-                {canManage && <TrackEditButton trackId={trackId} title={title} album={album} albums={albums} />}
-                {canManage && <TrackDeleteButton trackId={trackId} title={title} />}
+                {canManage && <SongActionsMenu trackId={trackId} title={title} album={album} albums={albums} />}
             </div>
+            <audio
+                ref={audioRef}
+                src={streamUrl}
+                // Song details load with the page, so a missing file says "not available" straight away
+                // on desktop (as the Music tab did before). iPhones load nothing until a tap.
+                preload="metadata"
+                className="hidden"
+                controlsList="nodownload noplaybackrate"
+                onContextMenu={(e) => e.preventDefault()}
+            >
+                Your browser does not support the audio element.
+            </audio>
             <Dialog open={showComments} onOpenChange={setShowComments}>
                 <DialogContent className="max-h-[90vh] w-full max-w-lg overflow-y-auto">
                     <div className="hidden">

@@ -1,28 +1,40 @@
 "use client";
 
-import React, { useState, useTransition } from "react";
+import React, { useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Loader2, Trash2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import {
+    AlertDialog,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { useToast } from "@/components/ui/use-toast";
 import { deleteTrackAction } from "./actions";
 
-type TrackDeleteButtonProps = {
+type TrackDeleteDialogProps = {
     trackId: string;
     title: string;
+    open: boolean;
+    onOpenChange: (open: boolean) => void;
 };
 
-export const TrackDeleteButton: React.FC<TrackDeleteButtonProps> = ({ trackId, title }) => {
+// "Delete this song?", opened from a song row's ⋯ menu on the Music tab (the artist's admins only; the
+// server checks again). Stays open while deleting.
+export const TrackDeleteDialog: React.FC<TrackDeleteDialogProps> = ({ trackId, title, open, onOpenChange }) => {
     const { toast } = useToast();
     const router = useRouter();
     const [isPending, startTransition] = useTransition();
-    const [confirming, setConfirming] = useState(false);
 
     const handleDelete = () => {
         startTransition(async () => {
             const result = await deleteTrackAction(trackId);
             if (result.success) {
                 toast({ title: "Song deleted", description: `"${title}" was removed.` });
+                onOpenChange(false);
                 router.refresh();
             } else {
                 toast({
@@ -30,45 +42,31 @@ export const TrackDeleteButton: React.FC<TrackDeleteButtonProps> = ({ trackId, t
                     description: result.message || "Something went wrong.",
                     variant: "destructive",
                 });
-                setConfirming(false);
             }
         });
     };
 
-    if (!confirming) {
-        return (
-            <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                className="self-start text-red-600 hover:text-red-700"
-                onClick={() => setConfirming(true)}
-                disabled={isPending}
-            >
-                <Trash2 className="mr-1.5 h-4 w-4" />
-                Delete
-            </Button>
-        );
-    }
-
     return (
-        <div className="flex items-center gap-2 self-start">
-            <span className="text-sm text-gray-600">Delete this song?</span>
-            <Button type="button" variant="destructive" size="sm" onClick={handleDelete} disabled={isPending}>
-                {isPending && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />}
-                Yes, delete
-            </Button>
-            <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => setConfirming(false)}
-                disabled={isPending}
-            >
-                Cancel
-            </Button>
-        </div>
+        <AlertDialog open={open} onOpenChange={(next) => !isPending && onOpenChange(next)}>
+            <AlertDialogContent className="w-full max-w-md">
+                <AlertDialogHeader>
+                    <AlertDialogTitle>Delete this song?</AlertDialogTitle>
+                    <AlertDialogDescription>
+                        &ldquo;{title}&rdquo; and its audio will be removed. This can&apos;t be undone.
+                    </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter className="gap-2">
+                    <Button type="button" variant="ghost" onClick={() => onOpenChange(false)} disabled={isPending}>
+                        Cancel
+                    </Button>
+                    <Button type="button" variant="destructive" onClick={handleDelete} disabled={isPending}>
+                        {isPending && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />}
+                        Yes, delete
+                    </Button>
+                </AlertDialogFooter>
+            </AlertDialogContent>
+        </AlertDialog>
     );
 };
 
-export default TrackDeleteButton;
+export default TrackDeleteDialog;

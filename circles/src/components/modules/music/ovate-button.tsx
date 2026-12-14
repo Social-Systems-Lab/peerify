@@ -24,13 +24,15 @@ type OvateButtonProps = {
     trackId: string;
     circle: Circle;
     user: UserPrivate | null;
+    // A bigger tap area where there is room (the Music tab's rows: 40px).
+    className?: string;
 };
 
 // Fan-facing ovation ("clap") tap. Repeatable and uncapped — every tap replays the
 // burst animation and fires the increment; the fan never sees a count, their own or
 // aggregate, before or after tapping. That animation (plus the persistent size bump
 // and tick sound once active) is the entire feedback loop.
-export const OvateButton: React.FC<OvateButtonProps> = ({ trackId, circle, user }) => {
+export const OvateButton: React.FC<OvateButtonProps> = ({ trackId, circle, user, className }) => {
     const [tapCount, setTapCount] = useState(0);
     // Persistent active/enlarged look — separate from tapCount, which only
     // drives the transient per-tap burst replay. Restored from prior history on
@@ -100,7 +102,10 @@ export const OvateButton: React.FC<OvateButtonProps> = ({ trackId, circle, user 
                         onClick={handleTap}
                         disabled={!canReact}
                         aria-label="Give an ovation"
-                        className="relative flex h-7 w-7 flex-shrink-0 items-center justify-center text-gray-500 transition-colors hover:text-[#FE801B] disabled:cursor-not-allowed disabled:opacity-40"
+                        className={cn(
+                            "relative flex h-7 w-7 flex-shrink-0 items-center justify-center text-gray-500 transition-colors hover:text-[#FE801B] disabled:cursor-not-allowed disabled:opacity-40",
+                            className,
+                        )}
                     >
                         <motion.div
                             key={tapCount}

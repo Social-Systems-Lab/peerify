@@ -110,8 +110,9 @@ describe("the star on the artist's Music tab", () => {
         expect(row({ canFavorite: false, isFavorite: true })).not.toContain("Favorite");
     });
 
-    test('shown with the word "Favorite", or "Favorited" when starred', () => {
-        expect(row({ canFavorite: true, isFavorite: false })).toContain(">Favorite<");
-        expect(row({ canFavorite: true, isFavorite: true })).toContain(">Favorited<");
+    // The Music tab's rows are compact since 2026-12-14: the star alone, its name for screen readers.
+    test('shown as a star, "Favorite" or "Favorited" when starred', () => {
+        expect(row({ canFavorite: true, isFavorite: false })).toContain(`aria-label="Favorite: ${ITEM.title}"`);
+        expect(row({ canFavorite: true, isFavorite: true })).toContain(`aria-label="Favorited: ${ITEM.title}"`);
     });
 });

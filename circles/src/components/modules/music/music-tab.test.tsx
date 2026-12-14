@@ -3,12 +3,15 @@
 // songs, grouped by album (newest album first, upload order inside, "Other songs" last; no headings
 // when no song has an album). Upload, Edit, Delete and "Choose featured songs" only for the artist's
 // admins (settings.edit_about, as the server actions check): not for moderators or fans (Tim's answer
-// 10). Renders the real server component on an in-memory DB; session, permissions, signing stubbed.
+// 10). Compact rows for every song, and song-comment links open the right song (Tim, 2026-12-14).
+// Renders the real server component on an in-memory DB; session, permissions, signing stubbed.
 
 import { beforeEach, describe, expect, mock, test } from "bun:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { ObjectId } from "mongodb";
+import { readFileSync } from "fs";
+import { join } from "path";
 import { createFakeDb } from "@/lib/testing/fake-db";
 
 const fakeDb = createFakeDb();
@@ -70,8 +73,10 @@ const seed = (songs: SongSeed[], circleFields: Record<string, unknown> = {}) => 
         }),
     });
 };
-const render = async () =>
-    renderToStaticMarkup(await MusicModule({ circle: { _id: ARTIST, handle: "artist", name: "Artist" } as any }));
+const render = async (link: { openTrackId?: string; openCommentId?: string } = {}) =>
+    renderToStaticMarkup(
+        await MusicModule({ circle: { _id: ARTIST, handle: "artist", name: "Artist" } as any, ...link }),
+    );
 // The titles in the order they appear, from a list of candidates.
 const order = (html: string, titles: string[]) =>
     titles.filter((t) => html.includes(`>${t}<`)).sort((a, b) => html.indexOf(`>${a}<`) - html.indexOf(`>${b}<`));
@@ -159,9 +164,10 @@ describe("more songs and albums", () => {
 });
 
 describe("who sees the editing buttons", () => {
-    const controls = ["Choose featured songs", "Upload song", ">Edit<", ">Delete<"];
+    // Edit and Delete are in each row's ⋯ menu ("Song options: <title>"), rendered when it opens.
+    const controls = ["Choose featured songs", "Upload song", "Song options: "];
 
-    test("the artist's admin sees Upload, Edit, Delete and Choose featured songs, and N of 12", async () => {
+    test("the artist's admin sees Upload, the ⋯ menu (Edit, Delete) and Choose featured songs, and N of 12", async () => {
         viewer = ADMIN;
         seed([
             { title: "One", day: 1 },
@@ -194,5 +200,91 @@ describe("who sees the editing buttons", () => {
         const html = await render();
         expect(html).toContain("reached the limit of 12 songs");
         expect(html).not.toContain("Upload song");
+    });
+});
+
+// Tim, 2026-12-14: every song is a compact row (play, title, duration, comments, clap, star), not a
+// large player card.
+describe("compact rows", () => {
+    test("each song: a 40px play button, a comment count and a clap; no browser player on show", async () => {
+        seed([
+            { title: "One", day: 1 },
+            { title: "Two", day: 2 },
+            { title: "Three", day: 3 },
+            { title: "Four", day: 4 },
+        ]);
+        const html = await render();
+        for (const t of ["One", "Two", "Three", "Four"]) {
+            expect(html).toContain(`aria-label="Play ${t}"`);
+            expect(html).toContain(`aria-label="Comments on ${t}: 0"`);
+        }
+        expect(html.split('aria-label="Give an ovation"')).toHaveLength(5);
+        expect(html).not.toContain("<audio controls");
+        expect(html).not.toContain(" controls=");
+        const play = /<button[^>]*aria-label="Play One"[^>]*>/.exec(html)![0];
+        expect(play).toContain("h-10 w-10");
+    });
+
+    test("ovation counts only for the artist's admin", async () => {
+        seed([{ title: "One", day: 1 }]);
+        viewer = ADMIN;
+        expect(await render()).toContain("ovations");
+        viewer = FAN;
+        expect(await render()).not.toContain("ovation<");
+        expect(await render()).not.toContain("0 ovations");
+    });
+});
+
+// A notification link (/circles/<artist>/music?track=<id>&comment=<id>) opens that song's comments with
+// the comment in view, and brings the song into view, in either section.
+describe("a song-comment link", () => {
+    const songs: SongSeed[] = [
+        { title: "Old 1", day: 1 },
+        { title: "Old 2", day: 2 },
+        { title: "Old 3", day: 3 },
+        { title: "Later", day: 4, album: "An EP" },
+    ];
+    const COMMENT = "bbbbbbbbbbbbbbbbbbbbbbb1";
+    const rowOf = (html: string, id: string) => {
+        const start = html.indexOf(`<li id="song-${id}"`);
+        expect(start).toBeGreaterThan(-1);
+        return html.slice(start, html.indexOf(">", start) + 1);
+    };
+
+    for (const [where, title] of [
+        ["More songs", "Later"],
+        ["Featured", "Old 2"],
+    ] as const) {
+        test(`a song under ${where}: its row opens its comments, with that comment, and only that row`, async () => {
+            seed(songs);
+            const id = ids.get(title)!;
+            const html = await render({ openTrackId: id, openCommentId: COMMENT });
+            const row = rowOf(html, id);
+            expect(row).toContain('data-comments-open="true"');
+            expect(row).toContain(`data-highlight-comment="${COMMENT}"`);
+            expect(html.split('data-comments-open="true"')).toHaveLength(2);
+            expect(html.split("data-highlight-comment=")).toHaveLength(2);
+        });
+    }
+
+    test("no link: no comments open", async () => {
+        seed(songs);
+        const html = await render();
+        expect(html).not.toContain("data-comments-open");
+        for (const s of songs) rowOf(html, ids.get(s.title)!);
+    });
+
+    test("a link to a song that isn't this artist's: nothing opens", async () => {
+        seed(songs);
+        const html = await render({ openTrackId: "cccccccccccccccccccccccc", openCommentId: COMMENT });
+        expect(html).not.toContain("data-comments-open");
+    });
+
+    test("the row scrolls into view when its comments open from a link", () => {
+        const source = readFileSync(join(process.cwd(), "src/components/modules/music/track-row.tsx"), "utf8");
+        const effect = source.slice(source.indexOf("if (!openComments) return;"));
+        expect(effect.slice(0, 200)).toContain("setShowComments(true)");
+        expect(effect.slice(0, 200)).toContain("rowRef.current?.scrollIntoView");
+        expect(source).toContain("id={songRowId(trackId)}");
     });
 });

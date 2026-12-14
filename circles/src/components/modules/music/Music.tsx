@@ -177,7 +177,7 @@ export default async function MusicModule({ circle, openTrackId, openCommentId }
                                     />
                                 )}
                             </div>
-                            <ul className="flex flex-col gap-4">
+                            <ul className="flex flex-col gap-1">
                                 {sections.featured.map((track) => renderRow(track._id!.toString(), true))}
                             </ul>
                         </section>
@@ -188,13 +188,13 @@ export default async function MusicModule({ circle, openTrackId, openCommentId }
                                     More songs
                                 </h3>
                                 {moreGroups.map((group) => (
-                                    <div key={group.album ?? ""} className="flex flex-col gap-3">
+                                    <div key={group.album ?? ""} className="flex flex-col gap-1.5">
                                         {anyAlbum && (
                                             <h4 className="text-sm font-semibold uppercase tracking-wide text-gray-500">
                                                 {group.album ?? "Other songs"}
                                             </h4>
                                         )}
-                                        <ul className="flex flex-col gap-4">
+                                        <ul className="flex flex-col gap-1">
                                             {group.songs.map((track) => renderRow(track._id!.toString(), false))}
                                         </ul>
                                     </div>

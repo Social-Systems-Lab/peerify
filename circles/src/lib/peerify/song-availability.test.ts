@@ -80,10 +80,10 @@ describe("the same words everywhere", () => {
         }
     });
 
-    test("the Music tab rows and the About page's Featured card use that player", () => {
-        expect(read("track-row.tsx")).toContain("<AudioPlayer src={streamUrl}");
+    test("the Music tab rows watch it too; the About page's Featured card uses that player", () => {
+        expect(read("track-row.tsx")).toContain("useSongAvailability(audioRef)");
+        expect(read("track-row.tsx")).toContain("SONG_UNAVAILABLE_LABEL");
         const about = readFileSync(join(process.cwd(), "src/components/modules/home/AboutPage.tsx"), "utf8");
         expect(about).toContain("<AudioPlayer src={track.streamUrl}");
-        expect(about).toContain("<TrackPreviewRow");
     });
 });
