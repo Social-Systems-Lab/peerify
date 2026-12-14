@@ -148,3 +148,31 @@ describe("uploadTrackAction album", () => {
         expect((await uploadTrackAction(form({ album: "x".repeat(100) }))).success).toBe(true);
     });
 });
+
+// 2026-12-14: the server refuses a file the form should already have stopped, with the same message.
+describe("uploadTrackAction file checks", () => {
+    const withFile = (file: File) => {
+        const data = form();
+        data.set("audio", file);
+        return data;
+    };
+
+    test("over 20 MB: refused with the size message, nothing stored", async () => {
+        const big = new File([new Uint8Array(21 * 1024 * 1024)], "big.mp3", { type: "audio/mpeg" });
+        const result = await uploadTrackAction(withFile(big));
+        expect(result).toEqual({
+            success: false,
+            message: "This file is 21 MB. Songs can be up to 20 MB. Try exporting it as a 192 or 256 kbps MP3.",
+        });
+        expect(stored).toHaveLength(0);
+        expect(created).toHaveLength(0);
+    });
+
+    test("not an MP3: refused with the MP3 message", async () => {
+        const wav = new File([new Uint8Array(100)], "song.wav", { type: "audio/wav" });
+        const result = await uploadTrackAction(withFile(wav));
+        expect(result.success).toBe(false);
+        expect(result.message).toContain("This file isn't an MP3.");
+        expect(stored).toHaveLength(0);
+    });
+});

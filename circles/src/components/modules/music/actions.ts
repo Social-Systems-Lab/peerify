@@ -21,11 +21,11 @@ import {
 import {
     MAX_ALBUM_LENGTH,
     MAX_FEATURED_SONGS,
-    MAX_SONG_FILE_BYTES,
     MAX_SONGS_PER_ARTIST,
     songLimitMessage,
 } from "@/lib/peerify/music-limits";
 import { normalizeAlbum } from "@/lib/peerify/song-albums";
+import { songFileProblem } from "@/lib/peerify/song-file-check";
 import { generateMp3Preview } from "@/lib/audio/ffmpeg";
 import {
     CURRENT_TRACK_RIGHTS_TEXT,
@@ -85,19 +85,17 @@ export async function uploadTrackAction(formData: FormData): Promise<UploadTrack
         if (!(file instanceof File) || file.size === 0) {
             return { success: false, message: "Please choose an audio file" };
         }
-        if (file.size > MAX_SONG_FILE_BYTES) {
-            return { success: false, message: "File is too large (max 20MB)" };
+        // Size (20 MB) and MP3 (name and browser-reported type): the same check the form makes as soon
+        // as a file is chosen (lib/peerify/song-file-check.ts), with the same message.
+        const problem = songFileProblem(file);
+        if (problem) {
+            return { success: false, message: problem };
         }
 
         const ext = path.extname(file.name).toLowerCase();
         const originalMimeType = ACCEPTED_EXTENSIONS[ext];
         if (!originalMimeType) {
-            return { success: false, message: "Unsupported format. MP3 only for now." };
-        }
-
-        // Defense-in-depth: the browser-reported type should also be MP3.
-        if (file.type && file.type !== "audio/mpeg" && file.type !== "audio/mp3") {
-            return { success: false, message: "Unsupported format. MP3 only for now." };
+            return { success: false, message: "Songs need to be MP3 files." }; // not reached: checked above
         }
 
         // Must own/administer this artist profile (same check the profile editor uses).

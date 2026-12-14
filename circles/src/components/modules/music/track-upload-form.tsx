@@ -11,6 +11,7 @@ import { useToast } from "@/components/ui/use-toast";
 import { uploadTrackAction } from "./actions";
 import { CURRENT_TRACK_RIGHTS_TEXT, CURRENT_TRACK_RIGHTS_VERSION } from "@/lib/peerify/track-rights";
 import { MAX_ALBUM_LENGTH } from "@/lib/peerify/music-limits";
+import { songFileProblem } from "@/lib/peerify/song-file-check";
 
 type TrackUploadFormProps = {
     circleId: string;
@@ -26,7 +27,15 @@ export const TrackUploadForm: React.FC<TrackUploadFormProps> = ({ circleId, albu
     const [title, setTitle] = useState("");
     const [album, setAlbum] = useState("");
     const [rightsConfirmed, setRightsConfirmed] = useState(false);
+    // What's wrong with the chosen file (too big, not an MP3), shown under the file field as soon as
+    // it's chosen. The upload is blocked until another file is chosen.
+    const [fileError, setFileError] = useState<string | null>(null);
     const fileInputRef = useRef<HTMLInputElement>(null);
+
+    const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+        const chosen = e.target.files?.[0];
+        setFileError(chosen ? songFileProblem(chosen) : null);
+    };
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
@@ -40,8 +49,10 @@ export const TrackUploadForm: React.FC<TrackUploadFormProps> = ({ circleId, albu
             toast({ title: "Error", description: "Please choose an audio file.", variant: "destructive" });
             return;
         }
-        if (file.size > 20 * 1024 * 1024) {
-            toast({ title: "File too large", description: "Maximum size is 20MB.", variant: "destructive" });
+        const problem = songFileProblem(file);
+        if (problem) {
+            setFileError(problem);
+            toast({ title: "Can't upload this file", description: problem, variant: "destructive" });
             return;
         }
         if (!rightsConfirmed) {
@@ -102,8 +113,25 @@ export const TrackUploadForm: React.FC<TrackUploadFormProps> = ({ circleId, albu
 
             <div className="flex flex-col gap-1.5">
                 <Label htmlFor="track-file">Audio file</Label>
-                <Input id="track-file" ref={fileInputRef} type="file" accept=".mp3,audio/mpeg" disabled={isPending} />
-                <span className="text-xs text-gray-500">mp3 only (max 20MB)</span>
+                <Input
+                    id="track-file"
+                    ref={fileInputRef}
+                    type="file"
+                    accept=".mp3,audio/mpeg"
+                    onChange={handleFileChange}
+                    aria-invalid={!!fileError}
+                    aria-describedby="track-file-hint"
+                    disabled={isPending}
+                />
+                {fileError ? (
+                    <p id="track-file-hint" role="alert" className="text-sm font-medium text-red-600">
+                        {fileError}
+                    </p>
+                ) : (
+                    <span id="track-file-hint" className="text-xs text-gray-500">
+                        MP3 only, up to 20 MB
+                    </span>
+                )}
             </div>
 
             <div className="flex items-start gap-2">
@@ -119,7 +147,7 @@ export const TrackUploadForm: React.FC<TrackUploadFormProps> = ({ circleId, albu
             </div>
 
             <div>
-                <Button type="submit" disabled={isPending}>
+                <Button type="submit" disabled={isPending || !!fileError}>
                     {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                     {isPending ? "Uploading…" : "Upload track"}
                 </Button>
