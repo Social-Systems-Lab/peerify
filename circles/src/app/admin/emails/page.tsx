@@ -35,7 +35,12 @@ export default async function CapturedEmailsPage() {
                                 <ul className="mt-2 space-y-1">
                                     {email.links.map((link) => (
                                         <li key={link} className="break-all">
-                                            <a href={link} className="text-blue-700 underline" rel="noreferrer">
+                                            <a
+                                                href={link}
+                                                className="text-blue-700 underline"
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                            >
                                                 {link}
                                             </a>
                                         </li>

@@ -230,6 +230,7 @@ export default function VerificationRequestsTab({ initialCircleId }: { initialCi
                                                                 href={`/circles/${item.targetCircle.handle}`}
                                                                 className={profileLinkClass}
                                                                 target="_blank"
+                                                                rel="noopener noreferrer"
                                                             >
                                                                 {item.targetCircle.name}
                                                             </Link>
@@ -243,6 +244,7 @@ export default function VerificationRequestsTab({ initialCircleId }: { initialCi
                                                                 href={`/circles/${item.targetCircle.handle}`}
                                                                 className={`font-medium ${profileLinkClass}`}
                                                                 target="_blank"
+                                                                rel="noopener noreferrer"
                                                             >
                                                                 @{item.targetCircle.handle}
                                                             </Link>
@@ -259,6 +261,7 @@ export default function VerificationRequestsTab({ initialCircleId }: { initialCi
                                                             href={getApplicantProfileHref(item)!}
                                                             className={`text-xs font-medium ${profileLinkClass}`}
                                                             target="_blank"
+                                                            rel="noopener noreferrer"
                                                         >
                                                             Open submitted profile
                                                         </Link>
@@ -279,6 +282,7 @@ export default function VerificationRequestsTab({ initialCircleId }: { initialCi
                                                                 href={getApplicantProfileHref(item)!}
                                                                 className={profileLinkClass}
                                                                 target="_blank"
+                                                                rel="noopener noreferrer"
                                                             >
                                                                 {item.applicant.name}
                                                             </Link>
@@ -292,6 +296,7 @@ export default function VerificationRequestsTab({ initialCircleId }: { initialCi
                                                                 href={getApplicantProfileHref(item)!}
                                                                 className={`font-medium ${profileLinkClass}`}
                                                                 target="_blank"
+                                                                rel="noopener noreferrer"
                                                             >
                                                                 @{item.applicant.handle}
                                                             </Link>
@@ -352,6 +357,7 @@ export default function VerificationRequestsTab({ initialCircleId }: { initialCi
                                             <Link
                                                 href={`/circles/${detail.applicant.handle}`}
                                                 target="_blank"
+                                                rel="noopener noreferrer"
                                                 className="underline"
                                             >
                                                 @{detail.applicant.handle}
@@ -366,6 +372,7 @@ export default function VerificationRequestsTab({ initialCircleId }: { initialCi
                                             <Link
                                                 href={`/circles/${detail.targetCircle.handle}`}
                                                 target="_blank"
+                                                rel="noopener noreferrer"
                                                 className="underline"
                                             >
                                                 View circle
@@ -425,7 +432,7 @@ export default function VerificationRequestsTab({ initialCircleId }: { initialCi
                                             <a
                                                 href={detail.targetCircle.organizationClaimReview.websiteUrl}
                                                 target="_blank"
-                                                rel="noreferrer"
+                                                rel="noopener noreferrer"
                                                 className="underline"
                                             >
                                                 {detail.targetCircle.organizationClaimReview.websiteUrl}

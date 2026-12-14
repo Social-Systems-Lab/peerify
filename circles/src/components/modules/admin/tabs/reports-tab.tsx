@@ -77,7 +77,12 @@ export default function ReportsTab() {
                         <CardTitle className="flex flex-wrap items-center gap-2 text-base">
                             Review of{" "}
                             {item.subject?.handle ? (
-                                <Link href={`/circles/${item.subject.handle}/reviews`} className="hover:underline">
+                                <Link
+                                    href={`/circles/${item.subject.handle}/reviews`}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="hover:underline"
+                                >
                                     {item.subject.name || item.subject.handle}
                                 </Link>
                             ) : (
@@ -100,6 +105,8 @@ export default function ReportsTab() {
                                 {item.author?.handle ? (
                                     <Link
                                         href={`/circles/${item.author.handle}`}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
                                         className="font-medium hover:underline"
                                     >
                                         {item.author.name || item.author.handle}

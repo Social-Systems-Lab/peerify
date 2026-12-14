@@ -94,7 +94,12 @@ export default async function AdminSpacesPage() {
                                         {space.owner.handle ? (
                                             <>
                                                 {" · "}
-                                                <Link href={`/circles/${space.owner.handle}`} className="text-blue-700 underline">
+                                                <Link
+                                                    href={`/circles/${space.owner.handle}`}
+                                                    target="_blank"
+                                                    rel="noopener noreferrer"
+                                                    className="text-blue-700 underline"
+                                                >
                                                     @{space.owner.handle}
                                                 </Link>
                                             </>
@@ -118,7 +123,12 @@ export default async function AdminSpacesPage() {
                                 {space.type === "private" && space.photos?.length ? (
                                     <div className="mt-2 flex flex-wrap gap-2">
                                         {space.photos.map((photo) => (
-                                            <a key={photo.url} href={photo.url} target="_blank" rel="noreferrer">
+                                            <a
+                                                key={photo.url}
+                                                href={photo.url}
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                            >
                                                 {/* eslint-disable-next-line @next/next/no-img-element */}
                                                 <img src={photo.url} alt="" className="h-20 w-20 rounded object-cover" />
                                             </a>
