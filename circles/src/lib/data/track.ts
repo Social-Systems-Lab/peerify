@@ -98,6 +98,12 @@ export const deleteTrack = async (trackId: string): Promise<void> => {
         { _id: new ObjectId(track.artistProfileId), featuredTrackId: trackId },
         { $set: { featuredTrackId: null } },
     );
+    // The artist's chosen Featured songs (item 72): this one drops out, the others stay; nothing is
+    // filled in (lib/peerify/song-sections.ts decides what shows when fewer, or none, are left).
+    await Circles.updateOne(
+        { _id: new ObjectId(track.artistProfileId), featuredTrackIds: trackId },
+        { $pull: { featuredTrackIds: trackId } },
+    );
 };
 
 // Ovation ("clap") taps are repeatable and uncapped: a single (userDid, trackId,

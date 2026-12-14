@@ -155,7 +155,7 @@ function seed() {
             metadata: { peerify: { autoProvisionedFromSignup: true } },
             picture: { url: `/storage/${s(ART_ID)}/picture1700.png` },
         },
-        { _id: CO_ID, did: "did:co:1", handle: "bob-and-alice", circleType: "circle", createdBy: B, featuredTrackId: s(id("coTrack")), members: 2 },
+        { _id: CO_ID, did: "did:co:1", handle: "bob-and-alice", circleType: "circle", createdBy: B, featuredTrackId: s(id("coTrack")), featuredTrackIds: [s(id("coTrack")), s(id("artTrack"))], members: 2 },
         { _id: B_ID, did: B, handle: "bob", email: "bob@example.test", circleType: "user", bookmarkedCircles: [s(A_ID), s(V_ID)], pinnedCircles: [s(A_ID)] },
         { _id: V_ID, did: "did:venue:1", handle: "venue", circleType: "circle", createdBy: B, verifiedBy: A, members: 3 },
     );
@@ -498,6 +498,8 @@ describe("eraseAccount", () => {
         expect(find("reactions", id("cFavoriteArt"))).toBeUndefined();
         expect(find("reactions", id("cFavoriteCo"))).not.toBeUndefined();
         expect(find("circles", CO_ID)!.featuredTrackId).toBe(s(id("coTrack")));
+        // Featured songs (item 72): the deleted song drops out of the list, the kept one stays.
+        expect(find("circles", CO_ID)!.featuredTrackIds).toEqual([s(id("coTrack"))]);
 
         // Chat: the DM with other messages stays without her; her reaction and grant go.
         const dm = find("chatConversations", id("dm"))!;

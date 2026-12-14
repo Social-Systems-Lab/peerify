@@ -652,6 +652,7 @@ export async function planAccountErasure(did: string): Promise<ErasurePlan> {
             { createdBy: inDids },
             { verifiedBy: inDids },
             { featuredTrackId: { $in: idVariants(trackIds) } },
+            { featuredTrackIds: { $in: trackIds } },
             { parentCircleId: inOwn },
         ],
     })) {
@@ -664,6 +665,10 @@ export async function planAccountErasure(did: string): Promise<ErasurePlan> {
         if (didSet.has(c.createdBy)) set.createdBy = DELETED_USER_DID;
         if (didSet.has(c.verifiedBy)) set.verifiedBy = DELETED_USER_DID;
         if (c.featuredTrackId && trackIds.includes(str(c.featuredTrackId))) unset.push("featuredTrackId");
+        // The artist's chosen Featured songs (item 72): only the deleted ones drop out.
+        if (Array.isArray(c.featuredTrackIds) && c.featuredTrackIds.some((t: unknown) => trackIds.includes(str(t)))) {
+            set.featuredTrackIds = c.featuredTrackIds.filter((t: unknown) => !trackIds.includes(str(t)));
+        }
         if (c.parentCircleId && ownSet.has(str(c.parentCircleId))) unset.push("parentCircleId");
         update("circles", c, set, unset);
     }
