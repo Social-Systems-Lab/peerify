@@ -23,7 +23,8 @@ Each item can become one GitHub issue: the heading is the issue title, and the r
 ## Recently shipped
 
 - **On staging, 15 December 2026 (waiting for Tim's staging check):**
-  - **Share a song (item 85):** a ⋯ menu on every song row (Music tab, About page, Discover, map popup, Playlist) with "Share song": the system share menu on phones, otherwise "Link copied". The link opens the Music tab at that song; pasted in WhatsApp or Messages it previews as "<song> · <artist>" with the artist's picture. Only for published artist profiles.
+  - **Share a song (item 85):** a ⋯ menu on every song row (Music tab, About page, Discover, map popup, Playlist) with "Share song": the system share menu on phones and tablets, "Link copied" on laptops and desktops. The link opens the Music tab at that song, highlighted until the visitor taps, clicks or scrolls; pasted in WhatsApp or Messages it previews as "<song> · <artist>" with the artist's picture. Only for published artist profiles.
+  - **Admin → Circles and Users:** names link to the profile in a new tab; the panel's Open does too inside /admin.
   - **Admin:** links from the admin pages to profiles and other user-facing pages open in a new tab.
   - **Messages:** the Peerify Announcements conversation has a megaphone icon.
 
@@ -514,12 +515,12 @@ Each item can become one GitHub issue: the heading is the issue title, and the r
 - **Proposal:** A simple way for anyone to share one song: a link that opens the artist's Music tab at that song, with a proper link preview.
 - **Built (15 December 2026):**
   - A ⋯ menu on every song row (Music tab, About page, Discover's expanded card, the map popup, the Playlist). "Share song" is first; the artist's admins keep Edit and Delete under it on the Music tab.
-  - The link: `https://peerify.one/circles/<handle>/music?track=<song id>`, nothing about who shared it. It scrolls to the song and highlights it; comments open only with a `comment=` too. Works signed out.
-  - Phones (and browsers with a share menu): the system share menu with "<song> · <artist>" and the link. Elsewhere the link is copied ("Link copied"). Closing the share menu shows nothing.
+  - The link: `https://peerify.one/circles/<handle>/music?track=<song id>`, nothing about who shared it. It scrolls to the song and highlights it until the visitor first taps, clicks or scrolls; comments open only with a `comment=` too. Works signed out.
+  - Phones and tablets: the system share menu with "<song> · <artist>" and the link. Laptops and desktops always copy the link ("Link copied"), even where the browser has a share menu. Closing the share menu shows nothing.
   - Link previews (WhatsApp, Messages, social): "<song> · <artist>", "Listen on Peerify" and the artist's profile picture. Nothing else; drafts, made-up ids and other artists' songs get the page's usual preview.
   - Only for published artist profiles whose Music tab is open to everyone. Never on drafts.
 - **Done when:** A fan can share a song from any song row, and the link opens that song and previews well in messaging apps.
-- **Status:** On staging 15 December 2026, waiting for Tim's staging check.
+- **Status:** On staging 15 December 2026. Tim's staging check passed (iPhone share sheet, WhatsApp preview, the link landing on the song); his tweaks (highlight until the first tap or scroll, share menu on touch devices only) are on staging too.
 
 ---
 
@@ -565,6 +566,12 @@ Each item can become one GitHub issue: the heading is the issue title, and the r
 - **Problem:** Some empty states still use Kamooni-era pictures, such as `empty-feed.png` on the Following tab.
 - **Proposal:** Use Peerify line drawings, like the one now on "No Messages Yet". Tim may draw his own empty-state illustrations.
 - **Done when:** No Kamooni-era illustrations are left in the app.
+
+### 86. Custom Announcements icon
+- **Area:** Branding, Messages · **Type:** Chore · **Priority:** P3 · **Size:** S
+- **Problem:** The Peerify Announcements conversation shows a placeholder megaphone (an orange circle with a stock icon) in the Messages list and the side panel.
+- **Proposal:** Replace it with a custom icon in the style of the Welcome to Peerify logo. Tim may draw it.
+- **Done when:** Peerify Announcements shows the custom icon in the Messages list and the side panel.
 
 ### 69. Reporting and account pausing
 - **Area:** Trust, Moderation · **Type:** Feature · **Priority:** P3 · **Size:** L

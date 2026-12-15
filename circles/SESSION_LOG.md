@@ -5,7 +5,7 @@ Live at: https://peerify.one  ·  Staging: https://staging.peerify.one
 
 ## Current Status (2026-12-15)
 - **Prod is on `6116cfef`** (item 72 with its fixes, the acting-author fixes), working (Tim, 2026-12-15).
-- **Share a song (BACKLOG 85), admin links in a new tab, Announcements megaphone (2026-12-15): commits on `staging` after `6116cfef`, NOT pushed yet.** See the 2026-12-15 entry.
+- **Share a song (BACKLOG 85), admin links in a new tab, Announcements megaphone (2026-12-15): on `staging` (`1ba698b3`), Tim's staging check passed.** **Share tweaks (2026-12-15, cont.): commits after `1ba698b3`, NOT pushed yet.** See the two 2026-12-15 entries.
 - Production: https://peerify.one, on the Cleura server `peerify-prod`. Staging: https://staging.peerify.one, on the Cleura server `peerify-staging`. On both, the app runs from `/srv/peerify/app/circles` as the `peerify` user, under PM2 (`peerify` :3000, `peerify-staging` :3001). Tim deploys.
 - Claude works in `~/work/peerify` on `peerify-staging`, branch `staging`, and pushes to `staging` only. See `CLAUDE.md` for the rules (no edits under `/srv/peerify`, no secrets, no database commands without asking).
 - The old Hetzner box (`peerify-old`) is unreachable and being retired. Entries before 2026-11-02 describe it: `~/apps/...` paths, prod and staging on one box, files in its `~/cc-reports`.
@@ -89,7 +89,13 @@ Live at: https://peerify.one  ·  Staging: https://staging.peerify.one
 
 ---
 
-## 2026-12-15 — Share a song; admin links; Announcements icon (staging, local commits)
+## 2026-12-15 (cont.) — Share tweaks after Tim's staging check (staging, local commits)
+
+Tim tested Share on staging (iPhone share sheet, WhatsApp preview, the link landing on the song: all work) and asked for four small changes: `8e26076f` a shared song stays highlighted until the visitor first taps, clicks or scrolls (pointerdown, wheel, touchmove or keydown; not the page's own scroll events); `44d7261d` the system share menu only on touch devices (`(pointer: coarse)`), laptops always copy; `de0cb64b` Admin → Circles and Users: names link to the profile in a new tab, and the panel's Open opens a new tab inside /admin; and this docs commit (BACKLOG 86, custom Announcements icon, P3). Not pushed yet. Report: `20261215-share-tweaks.tar.gz`.
+
+---
+
+## 2026-12-15 — Share a song; admin links; Announcements icon (staging, now pushed)
 
 **Tim's brief:** a simple Share for songs, admin links in a new tab, a megaphone for Announcements; one logical change per commit; stop and ask if anything is riskier or less clear than described (nothing was).
 
