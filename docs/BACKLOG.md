@@ -17,7 +17,7 @@ Each item can become one GitHub issue: the heading is the issue title, and the r
 - No prod deploys from about 22 December to 2 January.
 - **Week 1: done.** Mobile check of signup and profile setup (item 46); its fixes shipped 12 December (see below). Thumbnails (item 49) only if pages are slow.
 - **Week 3's Playlist module (item 73): done early,** shipped 11 December. **Now listening (item 74) is still to come.**
-- **More songs, albums and featured songs (item 72): shipped** (prod at `6116cfef`). **Share a song (item 85): shipped** (prod at `d12a3602`). **On staging 15 December:** the Main tag for admins only, fresh play links (item 82), the upload crash guard (item 83). **Item 64 (invite followers as admins): plan written, waiting for Tim.** **Next up:** the audio fade between songs (item 76).
+- **More songs, albums and featured songs (item 72): shipped** (prod at `6116cfef`). **Share a song (item 85): shipped** (prod at `d12a3602`). **On staging 15 December:** the Main tag for admins only, fresh play links (item 82), the upload crash guard (item 83), and inviting existing followers as admins (item 64, built locally after Tim's go-ahead). **Next up:** the audio fade between songs (item 76).
 - **Waiting until 2027:** hosts reply as the venue and identity-safe messaging (items 23 and 24), the venue option at signup (item 28), and the Peerify Billboard (item 75).
 
 ## Recently shipped
@@ -26,6 +26,7 @@ Each item can become one GitHub issue: the heading is the issue title, and the r
   - **"Main" tag:** shown only to the artist's admins (Music tab and About page). Everyone sees the same order, Main first.
   - **Fresh play links (item 82):** Play in compact song lists (Music tab, About page, Discover, map popup) fetches a fresh link, so songs still play after a page has been open for more than an hour.
   - **Upload crash guard (item 83):** a failed photo or attachment upload shows an error in the form instead of crashing the page (posts, Community composer, spaces, funding requests, profile pictures, verification replies, onboarding photo).
+  - **Invite existing followers as admins (item 64):** Invite Admin works for followers and moderators; accepting adds the role to their membership (Follower and Crew kept). Refused only if they already hold every offered role. Invitations are cancelled when the person loses Admin or Moderator or stops following, and expire after 30 days. Still accepted connections only.
 
 - **Shipped to prod (`d12a3602`), 15 December 2026:**
   - **Share a song (item 85):** a ⋯ menu on every song row (Music tab, About page, Discover, map popup, Playlist) with "Share song": the system share menu on phones and tablets, "Link copied" on laptops and desktops. The link opens the Music tab at that song, highlighted until the visitor taps, clicks or scrolls; pasted in WhatsApp or Messages it previews as "<song> · <artist>" with the artist's picture. Only for published artist profiles.
@@ -368,7 +369,7 @@ Each item can become one GitHub issue: the heading is the issue title, and the r
 - **Problem:** Invite Admin refuses anyone who already follows the circle ("use Edit User Groups on their row instead"). Being a follower says nothing about whether someone should be an admin, and the roundabout route frustrates users.
 - **Proposal:** Drop the follower block in both places it exists. Inviting a follower sends the normal invitation, and accepting it adds the offered roles to their existing ones. Editing roles from the Followers list stays as a second option.
 - **Done when:** A follower can be invited as admin or moderator from Invite Admin, and gets the role after accepting.
-- **Status:** Read-only plan written 15 December 2026 (`20261215-week-items.tar.gz`), waiting for Tim's answer before building.
+- **Status:** Built 15 December 2026 after Tim's go-ahead (30-day expiry: yes; accepted connections only: kept). On staging, waiting for Tim's staging check (`20261215-item64.tar.gz`).
 
 ### 65. Transfer creatorship
 - **Area:** Circles, Admins · **Type:** Feature · **Priority:** P2 · **Size:** M

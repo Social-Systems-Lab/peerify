@@ -5,7 +5,8 @@ Live at: https://peerify.one  ·  Staging: https://staging.peerify.one
 
 ## Current Status (2026-12-15)
 - **Prod is on `d12a3602`** (Share a song and its tweaks, admin links, Announcements megaphone), working (Tim, 2026-12-15).
-- **Week items (2026-12-15, cont. 2): commits after `d12a3602`, NOT pushed yet:** the Main tag for admins only, fresh play links (item 82), the upload crash guard (item 83). Items 1 and 2 were already live; item 64 is a read-only plan waiting for Tim. See the 2026-12-15 (cont. 2) entry.
+- **Week items (2026-12-15, cont. 2): pushed to `staging` (`d12a3602..3891b863`):** the Main tag for admins only, fresh play links (item 82), the upload crash guard (item 83). Items 1 and 2 were already live. See the 2026-12-15 (cont. 2) entry.
+- **Item 64 (2026-12-15, cont. 3): built after Tim's go-ahead, local commits, NOT pushed yet.** Existing followers can be invited as Admin or Moderator; invitations expire after 30 days and are cancelled on demotion or removal. See the 2026-12-15 (cont. 3) entry.
 - Production: https://peerify.one, on the Cleura server `peerify-prod`. Staging: https://staging.peerify.one, on the Cleura server `peerify-staging`. On both, the app runs from `/srv/peerify/app/circles` as the `peerify` user, under PM2 (`peerify` :3000, `peerify-staging` :3001). Tim deploys.
 - Claude works in `~/work/peerify` on `peerify-staging`, branch `staging`, and pushes to `staging` only. See `CLAUDE.md` for the rules (no edits under `/srv/peerify`, no secrets, no database commands without asking).
 - The old Hetzner box (`peerify-old`) is unreachable and being retired. Entries before 2026-11-02 describe it: `~/apps/...` paths, prod and staging on one box, files in its `~/cc-reports`.
@@ -89,7 +90,25 @@ Live at: https://peerify.one  ·  Staging: https://staging.peerify.one
 
 ---
 
-## 2026-12-15 (cont. 2) — Week items: Main tag, items 82 and 83; items 1 and 2 already live; item 64 plan (staging, local commits)
+## 2026-12-15 (cont. 3) — Item 64: invite existing followers as admins (staging, local commits)
+
+**Tim's answers to the plan:** go ahead; pending invitations expire after 30 days; keep "accepted connections only".
+
+**Commit `3e047542`:**
+- `inviteUserToAdminAction` and `createPendingAdminInvitation` no longer refuse a member. They refuse only when the person already holds every offered role ("They already have this role."); the offer is trimmed to the permitted roles they don't hold yet (`rolesStillToGrant`, `safeModifyMemberUserGroups` from their current groups).
+- `acceptAdminInvitation` reads membership at accept time: a member gets the roles by `$addToSet` + `$each` in one update (Follower, Crew, chats, follower count kept); a non-member goes through `addMember` as before. Owner-only check against their existing groups.
+- `cancelPendingAdminInvitationsFor` (member.ts): called by `updateMemberUserGroups` when Admin or Moderator is lost (Edit User Groups, an approved removal request) and by `removeMember` (removed, unfollowed). Leaving Crew alone doesn't cancel.
+- Expiry: `lib/data/admin-invitation-expiry.ts` (30 days from `createdAt`). Accept refuses an expired one; the invitation page shows "This invitation has expired. Ask an admin to send a new one."; every pending lookup (settings list, Followers banner and page access, notification Accept state, duplicate check) uses `activeAdminInvitationFilter`. A new invite closes an expired pending one first. **Note:** invitations already older than 30 days on staging/prod stop working when this deploys.
+- Accept message: "You're now an admin of <circle>." / "a moderator of".
+- `addMember` no longer stores `questionnaireAnswers: null` when there are none (readers only check truthiness).
+- Fake DB: `$addToSet` with `$each`. Two fixtures got a `createdAt`.
+- Tests: `members/admin-invite-followers.test.ts` (19). Mutation checks: removing the demotion cancel, the accept expiry check, or the merge each fails tests.
+
+**State:** local commits on `staging`, NOT pushed (Tim's OK needed). Tim deploys.
+
+---
+
+## 2026-12-15 (cont. 2) — Week items: Main tag, items 82 and 83; items 1 and 2 already live; item 64 plan (staging, pushed)
 
 **Tim's brief:** six items, one logical change per commit; stop and ask if anything is riskier or less clear than described; item 64 read-only.
 
@@ -103,7 +122,7 @@ Live at: https://peerify.one  ·  Staging: https://staging.peerify.one
 
 **Item 64 (invite followers as admins):** read-only plan in the report (`20261215-week-items.tar.gz`). Main points: the block is in `inviteUserToAdminAction` and `createPendingAdminInvitation`, and `acceptAdminInvitation` calls `addMember`, which refuses an existing member; accepting must merge roles into the existing membership; a stale invitation must not re-promote someone demoted after it was sent. Not built.
 
-**State:** local commits on `staging`, NOT pushed (Tim's OK needed). Tim deploys.
+**State:** pushed to `staging` (`d12a3602..3891b863`, Tim said yes). Tim deploys.
 
 ---
 
