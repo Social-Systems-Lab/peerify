@@ -4,8 +4,8 @@ Live at: https://peerify.one  ·  Staging: https://staging.peerify.one
 (This log was migrated from the Kamooni/Circles repo during the 2026-06 split; entries before ~June 2026 describe Kamooni lineage and shared Circles work.)
 
 ## Current Status (2026-12-15)
-- **Prod is on `6116cfef`** (item 72 with its fixes, the acting-author fixes), working (Tim, 2026-12-15).
-- **Share a song (BACKLOG 85), admin links in a new tab, Announcements megaphone (2026-12-15): on `staging` (`1ba698b3`), Tim's staging check passed.** **Share tweaks (2026-12-15, cont.): commits after `1ba698b3`, NOT pushed yet.** See the two 2026-12-15 entries.
+- **Prod is on `d12a3602`** (Share a song and its tweaks, admin links, Announcements megaphone), working (Tim, 2026-12-15).
+- **Week items (2026-12-15, cont. 2): commits after `d12a3602`, NOT pushed yet:** the Main tag for admins only, fresh play links (item 82), the upload crash guard (item 83). Items 1 and 2 were already live; item 64 is a read-only plan waiting for Tim. See the 2026-12-15 (cont. 2) entry.
 - Production: https://peerify.one, on the Cleura server `peerify-prod`. Staging: https://staging.peerify.one, on the Cleura server `peerify-staging`. On both, the app runs from `/srv/peerify/app/circles` as the `peerify` user, under PM2 (`peerify` :3000, `peerify-staging` :3001). Tim deploys.
 - Claude works in `~/work/peerify` on `peerify-staging`, branch `staging`, and pushes to `staging` only. See `CLAUDE.md` for the rules (no edits under `/srv/peerify`, no secrets, no database commands without asking).
 - The old Hetzner box (`peerify-old`) is unreachable and being retired. Entries before 2026-11-02 describe it: `~/apps/...` paths, prod and staging on one box, files in its `~/cc-reports`.
@@ -89,7 +89,25 @@ Live at: https://peerify.one  ·  Staging: https://staging.peerify.one
 
 ---
 
-## 2026-12-15 (cont.) — Share tweaks after Tim's staging check (staging, local commits)
+## 2026-12-15 (cont. 2) — Week items: Main tag, items 82 and 83; items 1 and 2 already live; item 64 plan (staging, local commits)
+
+**Tim's brief:** six items, one logical change per commit; stop and ask if anything is riskier or less clear than described; item 64 read-only.
+
+**Commits (on top of `d12a3602`, which prod runs):**
+- `e51ea7c1` **"Main" tag for the artist's admins only** (`settings.edit_about`, who choose it), on the Music tab and the About page. Everyone sees the same order, Main first.
+- `68f3f064` **Item 82, fresh play links:** Play in compact song lists asks `getSongStreamUrlAction` for a fresh link (`lib/data/song-stream.ts`; the same rule as `getTracksForCirclePreviewAction`). `useFreshSongPlay` replaces `useSongAvailability` in TrackRow and TrackPreviewRow; Discover's play button asks again when it starts over. A song paused part-way resumes from its own link and asks again from the same place only if that link failed. The page's link still preloads details, so a missing file still says "not available" before any tap.
+- `faf04fca` **Item 83, upload crash guard:** `runUpload` (`lib/utils/run-upload.ts`) in the Community composer, the space form, the funding form, EditableImage, both verification reply cards and the onboarding photo step (try/finally, no catch); a catch around PostForm's submit. Already safe and left alone: chat attachments, group pictures, home cover, About settings, the profile steps, the Crew composer, the event form. The old Kamooni forms aren't used on Peerify profiles.
+- This docs commit.
+
+**Items 1 and 2 (Crew):** already built and on prod (`10214a46`/`f8ecfd05` on 6 Nov; `81218bd7` on 25 Nov), both passed Tim's browser checks on 25 Nov. Not rebuilt; marked shipped in BACKLOG. If Tim wants them changed, that's a new ask.
+
+**Item 64 (invite followers as admins):** read-only plan in the report (`20261215-week-items.tar.gz`). Main points: the block is in `inviteUserToAdminAction` and `createPendingAdminInvitation`, and `acceptAdminInvitation` calls `addMember`, which refuses an existing member; accepting must merge roles into the existing membership; a stale invitation must not re-promote someone demoted after it was sent. Not built.
+
+**State:** local commits on `staging`, NOT pushed (Tim's OK needed). Tim deploys.
+
+---
+
+## 2026-12-15 (cont.) — Share tweaks after Tim's staging check (staging, now on prod)
 
 Tim tested Share on staging (iPhone share sheet, WhatsApp preview, the link landing on the song: all work) and asked for four small changes: `8e26076f` a shared song stays highlighted until the visitor first taps, clicks or scrolls (pointerdown, wheel, touchmove or keydown; not the page's own scroll events); `44d7261d` the system share menu only on touch devices (`(pointer: coarse)`), laptops always copy; `de0cb64b` Admin → Circles and Users: names link to the profile in a new tab, and the panel's Open opens a new tab inside /admin; and this docs commit (BACKLOG 86, custom Announcements icon, P3). Not pushed yet. Report: `20261215-share-tweaks.tar.gz`.
 

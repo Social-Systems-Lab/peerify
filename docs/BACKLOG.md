@@ -17,12 +17,17 @@ Each item can become one GitHub issue: the heading is the issue title, and the r
 - No prod deploys from about 22 December to 2 January.
 - **Week 1: done.** Mobile check of signup and profile setup (item 46); its fixes shipped 12 December (see below). Thumbnails (item 49) only if pages are slow.
 - **Week 3's Playlist module (item 73): done early,** shipped 11 December. **Now listening (item 74) is still to come.**
-- **More songs, albums and featured songs (item 72): shipped** (prod at `6116cfef`). **Share a song (item 85): on staging 15 December.** **Next up:** the audio fade between songs (item 76).
+- **More songs, albums and featured songs (item 72): shipped** (prod at `6116cfef`). **Share a song (item 85): shipped** (prod at `d12a3602`). **On staging 15 December:** the Main tag for admins only, fresh play links (item 82), the upload crash guard (item 83). **Item 64 (invite followers as admins): plan written, waiting for Tim.** **Next up:** the audio fade between songs (item 76).
 - **Waiting until 2027:** hosts reply as the venue and identity-safe messaging (items 23 and 24), the venue option at signup (item 28), and the Peerify Billboard (item 75).
 
 ## Recently shipped
 
-- **On staging, 15 December 2026 (waiting for Tim's staging check):**
+- **On staging, 15 December 2026 (week items; waiting for Tim's staging check):**
+  - **"Main" tag:** shown only to the artist's admins (Music tab and About page). Everyone sees the same order, Main first.
+  - **Fresh play links (item 82):** Play in compact song lists (Music tab, About page, Discover, map popup) fetches a fresh link, so songs still play after a page has been open for more than an hour.
+  - **Upload crash guard (item 83):** a failed photo or attachment upload shows an error in the form instead of crashing the page (posts, Community composer, spaces, funding requests, profile pictures, verification replies, onboarding photo).
+
+- **Shipped to prod (`d12a3602`), 15 December 2026:**
   - **Share a song (item 85):** a ⋯ menu on every song row (Music tab, About page, Discover, map popup, Playlist) with "Share song": the system share menu on phones and tablets, "Link copied" on laptops and desktops. The link opens the Music tab at that song, highlighted until the visitor taps, clicks or scrolls; pasted in WhatsApp or Messages it previews as "<song> · <artist>" with the artist's picture. Only for published artist profiles.
   - **Admin → Circles and Users:** names link to the profile in a new tab; the panel's Open does too inside /admin.
   - **Admin:** links from the admin pages to profiles and other user-facing pages open in a new tab.
@@ -76,11 +81,13 @@ Each item can become one GitHub issue: the heading is the issue title, and the r
 - **Problem:** Crew applications are only visible under Settings, and the application notification has no Review button.
 - **Proposal:** List pending applications on the Crew Dashboard, add a count badge on the Crew Dashboard button, and add a Review button to the notification.
 - **Done when:** An artist can find and act on a new application from the notification, the dashboard and the badge.
+- **Status:** ✓ Shipped. Built 6 November 2026 (`10214a46`, `f8ecfd05`), Tim's staging check passed 25 November, on prod. Checked again 15 December: the list, the badge and the notification's Review button are all there.
 
 ### 2. A clear way to leave a Crew
 - **Area:** Crew · **Type:** UX · **Priority:** P1 · **Size:** S
 - **Problem:** A Leave Crew action exists, but members can't easily find it.
 - **Done when:** A crew member can leave from an obvious place on the Crew page, keeping their follower status.
+- **Status:** ✓ Shipped. A visible Leave Crew button in the Crew page's Crew card, for Crew members (`81218bd7`, 25 November 2026); the confirm dialog says they'll still follow the artist, and leaving drops only the Crew role. Tim's staging check passed; on prod. Checked again 15 December.
 
 ### 3. Action buttons in task notifications
 - **Area:** Notifications, Tasks · **Type:** UX · **Priority:** P1–P2 · **Size:** S
@@ -361,6 +368,7 @@ Each item can become one GitHub issue: the heading is the issue title, and the r
 - **Problem:** Invite Admin refuses anyone who already follows the circle ("use Edit User Groups on their row instead"). Being a follower says nothing about whether someone should be an admin, and the roundabout route frustrates users.
 - **Proposal:** Drop the follower block in both places it exists. Inviting a follower sends the normal invitation, and accepting it adds the offered roles to their existing ones. Editing roles from the Followers list stays as a second option.
 - **Done when:** A follower can be invited as admin or moderator from Invite Admin, and gets the role after accepting.
+- **Status:** Read-only plan written 15 December 2026 (`20261215-week-items.tar.gz`), waiting for Tim's answer before building.
 
 ### 65. Transfer creatorship
 - **Area:** Circles, Admins · **Type:** Feature · **Priority:** P2 · **Size:** M
@@ -432,6 +440,7 @@ Each item can become one GitHub issue: the heading is the issue title, and the r
 - **Problem:** A failed photo or attachment upload can crash the page ("Application error") instead of showing an error. Found 14 December 2026 with the song upload, whose form now catches it (item 72).
 - **Proposal:** Give the photo and attachment forms the same guard as the song upload (`runSongUpload`): any failure becomes a friendly error in the form.
 - **Done when:** A failed photo or attachment upload shows an error in the form, and the page keeps working.
+- **Status:** On staging 15 December 2026 (`runUpload`, `lib/utils/run-upload.ts`). Changed: the post form, the Community composer, the space form, the funding request form, the click-to-change profile picture, both verification reply cards, the onboarding photo step. Already safe: chat attachments, group chat pictures, the profile cover, About settings, the profile setup steps, the Crew composer, the event form.
 
 ---
 
@@ -503,6 +512,7 @@ Each item can become one GitHub issue: the heading is the issue title, and the r
 - **Problem:** Compact song lists (Discover, map popups) hold signed play links that expire after an hour, so a page left open stops playing.
 - **Proposal:** Fetch a fresh play link when play is pressed, as the Playlist does.
 - **Done when:** A song in a compact list plays after the page has been open for more than an hour.
+- **Status:** On staging 15 December 2026: the Music tab, the About page, Discover (card and play button) and the map popup fetch a fresh link on Play (`getSongStreamUrlAction`, `useFreshSongPlay`).
 
 ### 84. Seek bar for the playing song in compact song lists
 - **Area:** Music, Player · **Type:** UX · **Priority:** P3 · **Size:** S
