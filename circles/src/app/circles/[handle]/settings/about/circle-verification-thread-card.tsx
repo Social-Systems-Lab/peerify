@@ -11,6 +11,7 @@ import {
     getIndependentCircleVerificationThreadAction,
     replyToIndependentCircleVerificationThreadAction,
 } from "./actions";
+import { runUpload } from "@/lib/utils/run-upload";
 
 type CircleVerificationThread = Awaited<ReturnType<typeof getIndependentCircleVerificationThreadAction>>;
 
@@ -82,7 +83,7 @@ export function CircleVerificationThreadCard({
             formData.append("body", body);
             files.forEach((file) => formData.append("attachments", file));
 
-            const result = await replyToIndependentCircleVerificationThreadAction(formData);
+            const result = await runUpload(() => replyToIndependentCircleVerificationThreadAction(formData));
             toast({
                 title: result.message,
                 variant: result.success ? "default" : "destructive",

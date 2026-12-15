@@ -53,6 +53,7 @@ import {
 } from "@/lib/spaces/space-labels";
 import type { SpaceView } from "@/lib/data/space";
 import { createSpaceAction, updateSpaceAction } from "@/app/circles/[handle]/settings/spaces/actions";
+import { runUpload } from "@/lib/utils/run-upload";
 
 const PIN_RANGE = `${OFFER_PIN_OFFSET_MIN_METERS}–${OFFER_PIN_OFFSET_MAX_METERS} m`;
 
@@ -266,7 +267,9 @@ export function SpaceFormDialog({ type, space, isOpen, onOpenChange, onSaved }: 
         }
         startTransition(async () => {
             const input = toInput(type, form);
-            const result = space ? await updateSpaceAction(space._id, input) : await createSpaceAction(input);
+            const result = await runUpload(() =>
+                space ? updateSpaceAction(space._id, input) : createSpaceAction(input),
+            );
             if (!result.success) {
                 setError(result.message);
                 return;

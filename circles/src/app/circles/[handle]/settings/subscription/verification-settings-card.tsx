@@ -16,6 +16,7 @@ import {
     replyToVerificationThreadAction,
 } from "@/components/modules/auth/verification-thread-actions";
 import { getVerificationReadiness } from "@/lib/verification-readiness";
+import { runUpload } from "@/lib/utils/run-upload";
 
 type ApplicantVerificationThread = Awaited<ReturnType<typeof getApplicantVerificationThreadAction>>;
 
@@ -86,7 +87,7 @@ export function VerificationSettingsCard({
             formData.append("body", body);
             files.forEach((file) => formData.append("attachments", file));
 
-            const result = await replyToVerificationThreadAction(formData);
+            const result = await runUpload(() => replyToVerificationThreadAction(formData));
             toast({
                 title: result.message,
                 variant: result.success ? "default" : "destructive",

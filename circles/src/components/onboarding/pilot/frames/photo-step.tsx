@@ -9,6 +9,7 @@ import { useToast } from "@/components/ui/use-toast";
 import { MultiImageUploader, ImageItem } from "@/components/forms/controls/multi-image-uploader";
 import { Media } from "@/models/models";
 import { savePilotPictureAction } from "@/app/onboarding/pilot/actions";
+import { runUpload } from "@/lib/utils/run-upload";
 
 type PhotoStepProps = {
     circleId: string;
@@ -54,7 +55,7 @@ export function PhotoStep({
 
         setIsSaving(true);
         try {
-            const result = await savePilotPictureAction(circleId, pictureFile, images);
+            const result = await runUpload(() => savePilotPictureAction(circleId, pictureFile, images));
             if (!result.success) {
                 toast({ title: "Couldn't save your photo", description: result.message, variant: "destructive" });
                 return;

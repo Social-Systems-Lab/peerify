@@ -71,6 +71,7 @@ import { truncateText } from "@/lib/utils";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { AlertCircle, CircleHelp } from "lucide-react";
 import { UNVERIFIED_PROFILE_EXPLAINER, canPerformRestrictedAction } from "@/lib/auth/verification";
+import { UPLOAD_FAILED_MESSAGE } from "@/lib/utils/run-upload";
 
 function debounce<F extends (...args: any[]) => any>(
     func: F,
@@ -633,7 +634,13 @@ export function PostForm({
                 formData.append("internalPreviewId", internalPreview.id);
                 formData.append("internalPreviewUrl", internalPreview.url);
             }
-            await onSubmit(formData, selectedCircleId, selectedCircle?.handle);
+            // Item 83: a failed upload (photos) says so here, never a crashed page.
+            try {
+                await onSubmit(formData, selectedCircleId, selectedCircle?.handle);
+            } catch (error) {
+                console.error("Post upload failed:", error);
+                toast({ title: "Couldn't save the post", description: UPLOAD_FAILED_MESSAGE, variant: "destructive" });
+            }
         });
     };
 

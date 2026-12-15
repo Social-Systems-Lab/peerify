@@ -14,6 +14,7 @@ import { useToast } from "@/components/ui/use-toast";
 import { UserPicture } from "@/components/modules/members/user-picture";
 import { useActingIdentity, postAsCircleIdFor } from "@/lib/utils/acting-identity";
 import { getPeerifyIdentityAvatarUrl, isPeerifyManagedIdentity } from "@/lib/peerify/artist-profile";
+import { runUpload } from "@/lib/utils/run-upload";
 
 type CommunityComposerProps = {
     circle: Circle;
@@ -85,7 +86,7 @@ export function CommunityComposer({ circle, feed, onPostCreated }: CommunityComp
                 }
             });
 
-            const response = await createPostAction(formData);
+            const response = await runUpload(() => createPostAction(formData));
             if (!response.success) {
                 toast({
                     title: response.message || "Failed to create post",

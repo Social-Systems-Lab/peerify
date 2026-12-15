@@ -8,6 +8,7 @@ import { useToast } from "@/components/ui/use-toast";
 import { Circle } from "@/models/models";
 import { useAtom } from "jotai";
 import { imageGalleryAtom } from "@/lib/data/atoms";
+import { runUpload } from "@/lib/utils/run-upload";
 
 type EditableImageProps = {
     id: string;
@@ -50,7 +51,7 @@ const EditableImage: React.FC<EditableImageProps> = ({
             const formData = new FormData();
             formData.append(id, file);
 
-            const result = await updateCircleField(circleId, formData);
+            const result = await runUpload(() => updateCircleField(circleId, formData));
             if (result.success) {
                 toast({ title: "Success", description: result.message });
 

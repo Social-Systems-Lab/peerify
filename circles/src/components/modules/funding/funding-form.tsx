@@ -37,6 +37,7 @@ import {
     fundingCurrencyOptions,
     formatFundingAmount,
 } from "./funding-shared";
+import { runUpload } from "@/lib/utils/run-upload";
 
 const beneficiaryOptions = Object.entries(fundingBeneficiaryTypeLabels).map(([value, label]) => ({
     value,
@@ -235,10 +236,11 @@ export function FundingForm({ circle, ask }: FundingFormProps) {
             formData.append("coverImage", JSON.stringify(ask.coverImage));
         }
 
-        const result =
+        const result = await runUpload(() =>
             isEditing && ask?._id
-                ? await updateFundingAskAction(circle.handle!, ask._id.toString(), formData)
-                : await createFundingAskAction(circle.handle!, formData);
+                ? updateFundingAskAction(circle.handle!, ask._id.toString(), formData)
+                : createFundingAskAction(circle.handle!, formData),
+        );
 
         setIsSubmitting(false);
 
