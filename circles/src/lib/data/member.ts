@@ -431,6 +431,16 @@ export const setCrewVisibility = async (userDid: string, circleId: string, crewV
     }
 };
 
+// Sets a circle's stored follower number (circles.members, the header's "N Followers") from its
+// real membership rows. Follow and unfollow call it instead of adding or subtracting one, so a
+// number that had drifted (tim-solo said 6 with 4 followers on staging, 2026-12-15: follows lost
+// before the July 2026 deletion fix) corrects itself on the next follow or unfollow.
+export const syncMemberCount = async (circleId: string): Promise<number> => {
+    const members = await Members.countDocuments({ circleId });
+    await Circles.updateOne({ _id: new ObjectId(circleId) }, { $set: { members } });
+    return members;
+};
+
 export const addMember = async (
     userDid: string,
     circleId: string,
@@ -474,8 +484,7 @@ export const addMember = async (
     // add member to chat
     await autoAddToMemberChats(userDid, circleId);
 
-    // increase member count in circle
-    await Circles.updateOne({ _id: new ObjectId(circleId) }, { $inc: { members: 1 } });
+    await syncMemberCount(circleId);
 
     if (circle.circleType === "user" && circle.did && circle.did !== userDid) {
         await upsertFollowState(userDid, circle.did, true);
@@ -509,8 +518,7 @@ export const removeMember = async (userDid: string, circleId: string): Promise<b
         throw new Error("User is not a member of this circle");
     }
 
-    // decrease member count in circle
-    await Circles.updateOne({ _id: new ObjectId(circleId) }, { $inc: { members: -1 } });
+    await syncMemberCount(circleId);
 
     await cancelPendingAdminInvitationsFor(userDid, circleId);
 
