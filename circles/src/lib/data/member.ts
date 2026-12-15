@@ -431,6 +431,31 @@ export const setCrewVisibility = async (userDid: string, circleId: string, crewV
     }
 };
 
+// One membership per person per circle (item 88, 2026-12-15). addMember checks first, but two
+// follows at the same moment (a double tap) could both pass that check and store the person twice.
+// Added when the app starts. If duplicates already exist the database refuses the rule: that is
+// logged and the app carries on without it (scripts/repair-follower-counts.mongosh.js counts them).
+export const UNIQUE_MEMBERSHIP_INDEX_NAME = "circleId_userDid_unique";
+export const ensureUniqueMemberships = async (): Promise<boolean> => {
+    try {
+        await Members.createIndex({ circleId: 1, userDid: 1 }, { unique: true, name: UNIQUE_MEMBERSHIP_INDEX_NAME });
+        return true;
+    } catch (error) {
+        const reason = (error as { codeName?: string; code?: number })?.codeName ?? (error as { code?: number })?.code;
+        console.error(
+            `Memberships: couldn't add the one-follow-per-person rule (${reason ?? "unknown error"}); ` +
+                "duplicate follows may exist. The app carries on without it; " +
+                "scripts/repair-follower-counts.mongosh.js reports them.",
+        );
+        return false;
+    }
+};
+if (process.env.IS_BUILD !== "true") {
+    void ensureUniqueMemberships();
+}
+
+const isDuplicateKeyError = (error: unknown): boolean => (error as { code?: number })?.code === 11000;
+
 // Sets a circle's stored follower number (circles.members, the header's "N Followers") from its
 // real membership rows. Follow and unfollow call it instead of adding or subtracting one, so a
 // number that had drifted (tim-solo said 6 with 4 followers on staging, 2026-12-15: follows lost
@@ -479,7 +504,15 @@ export const addMember = async (
         // Left out without answers: this client has no ignoreUndefined, so undefined is stored as null.
         ...(answers ? { questionnaireAnswers: answers } : {}),
     };
-    await Members.insertOne(member);
+    try {
+        await Members.insertOne(member);
+    } catch (error) {
+        // The same person followed at the same moment and the unique rule kept the second one out.
+        if (isDuplicateKeyError(error)) {
+            throw new Error("User is already a member of this circle");
+        }
+        throw error;
+    }
 
     // add member to chat
     await autoAddToMemberChats(userDid, circleId);
