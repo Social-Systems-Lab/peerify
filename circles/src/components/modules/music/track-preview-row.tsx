@@ -11,7 +11,7 @@ import { SongCommentsPanel } from "./song-comments-panel";
 import { OvateButton } from "./ovate-button";
 import { TrackFavoriteButton } from "./track-favorite-button";
 import { SONG_UNAVAILABLE_LABEL } from "@/lib/peerify/song-availability";
-import { useSongAvailability } from "./use-song-availability";
+import { useFreshSongPlay } from "./use-fresh-song-play";
 import { SongActionsMenu } from "./song-actions-menu";
 import { isSongShareable } from "@/lib/peerify/song-share";
 
@@ -48,9 +48,9 @@ export const TrackPreviewRow: React.FC<TrackPreviewRowProps> = ({
 }) => {
     const audioRef = useExclusiveAudio();
     const [isPlaying, setIsPlaying] = useState(false);
-    // The audio wouldn't load (missing file, refused or expired link): the only time the button is grey,
-    // and the row says "not available" as the Playlist does (with a toast after a tap on play).
-    const isUnavailable = useSongAvailability(audioRef);
+    // Play asks for a fresh link (item 82, use-fresh-song-play.ts). The song can't be played: the only
+    // time the button is grey, and the row says "not available" as the Playlist does (with a toast).
+    const { isUnavailable, togglePlay: playOrPause } = useFreshSongPlay(trackId, audioRef);
     const [showComments, setShowComments] = useState(false);
     const [liveCommentCount, setLiveCommentCount] = useState(commentCount);
     const duration = formatDuration(durationSec);
@@ -74,14 +74,7 @@ export const TrackPreviewRow: React.FC<TrackPreviewRowProps> = ({
 
     const togglePlay = (e: React.MouseEvent) => {
         e.stopPropagation();
-        const el = audioRef.current;
-        if (!el || isUnavailable) return;
-        if (el.paused) {
-            // Cut short by another song (AbortError) is fine; a load failure fires "error" above.
-            el.play().catch(() => undefined);
-        } else {
-            el.pause();
-        }
+        void playOrPause();
     };
 
     return (

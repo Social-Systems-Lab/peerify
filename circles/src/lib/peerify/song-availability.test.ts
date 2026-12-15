@@ -5,57 +5,9 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "fs";
 import { join } from "path";
-import { SONG_UNAVAILABLE_LABEL, SONG_UNAVAILABLE_TOAST, watchSongAvailability } from "./song-availability";
+import { SONG_UNAVAILABLE_LABEL, SONG_UNAVAILABLE_TOAST } from "./song-availability";
 
-const audio = (error: unknown = null) => Object.assign(new EventTarget(), { error });
-
-describe("watchSongAvailability", () => {
-    test("fails while the page loads (desktop preloads): shown in the row, no toast", () => {
-        const el = audio();
-        const calls: boolean[] = [];
-        watchSongAvailability(el, (afterPlay) => calls.push(afterPlay));
-        el.dispatchEvent(new Event("error"));
-        expect(calls).toEqual([false]);
-    });
-
-    test("fails after a tap on play (iPhone loads only then): also a toast", () => {
-        const el = audio();
-        const calls: boolean[] = [];
-        watchSongAvailability(el, (afterPlay) => calls.push(afterPlay));
-        el.dispatchEvent(new Event("play"));
-        el.dispatchEvent(new Event("error"));
-        expect(calls).toEqual([true]);
-    });
-
-    test("had already failed before the page was ready: reported at once", () => {
-        const calls: boolean[] = [];
-        watchSongAvailability(audio({ code: 4 }), (afterPlay) => calls.push(afterPlay));
-        expect(calls).toEqual([false]);
-    });
-
-    test("reported once; nothing after cleanup", () => {
-        const el = audio();
-        const calls: boolean[] = [];
-        const stop = watchSongAvailability(el, (afterPlay) => calls.push(afterPlay));
-        el.dispatchEvent(new Event("error"));
-        el.dispatchEvent(new Event("error"));
-        stop();
-        const el2 = audio();
-        const stop2 = watchSongAvailability(el2, (afterPlay) => calls.push(afterPlay));
-        stop2();
-        el2.dispatchEvent(new Event("error"));
-        expect(calls).toEqual([false]);
-    });
-
-    test("a playable song: nothing", () => {
-        const el = audio();
-        const calls: boolean[] = [];
-        watchSongAvailability(el, (afterPlay) => calls.push(afterPlay));
-        el.dispatchEvent(new Event("play"));
-        el.dispatchEvent(new Event("pause"));
-        expect(calls).toEqual([]);
-    });
-});
+// When a song isn't available, and the fresh play link (item 82): use-fresh-song-play.test.tsx.
 
 describe("the same words everywhere", () => {
     test("the Playlist's wording", () => {
@@ -75,14 +27,14 @@ describe("the same words everywhere", () => {
             expect(read(file).includes("not available</span>")).toBe(false);
         }
         expect(read("playlist-row.tsx")).toContain("SONG_UNAVAILABLE_TOAST");
-        expect(read("use-song-availability.ts")).toContain("SONG_UNAVAILABLE_TOAST");
+        expect(read("use-fresh-song-play.ts")).toContain("SONG_UNAVAILABLE_TOAST");
         for (const file of ["track-row.tsx", "track-preview-row.tsx"]) {
-            expect(read(file)).toContain("useSongAvailability(audioRef)");
+            expect(read(file)).toContain("useFreshSongPlay(trackId, audioRef)");
         }
     });
 
     test("the Music tab rows watch it too, and the About page's Featured card uses those rows", () => {
-        expect(read("track-row.tsx")).toContain("useSongAvailability(audioRef)");
+        expect(read("track-row.tsx")).toContain("useFreshSongPlay(trackId, audioRef)");
         expect(read("track-row.tsx")).toContain("SONG_UNAVAILABLE_LABEL");
         const about = readFileSync(join(process.cwd(), "src/components/modules/home/AboutPage.tsx"), "utf8");
         expect(about).toContain("<TrackRow");

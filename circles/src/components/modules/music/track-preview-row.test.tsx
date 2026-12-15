@@ -45,7 +45,7 @@ describe("the compact play button", () => {
         expect(classes).toContain('? "cursor-not-allowed bg-gray-300 text-gray-500"');
         expect(classes).toContain('? "bg-[#FE801B] text-white"');
         expect(source.split("bg-gray-300").length - 1).toBe(1);
-        // The load failure is watched by useSongAvailability (also "not available" in the row, 2026-12-14).
-        expect(source).toContain("useSongAvailability(audioRef)");
+        // Play and the load failure: useFreshSongPlay (item 82; "not available" in the row, 2026-12-14).
+        expect(source).toContain("useFreshSongPlay(trackId, audioRef)");
     });
 });

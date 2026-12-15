@@ -18,7 +18,7 @@ import { markSongCommentsSeenAction } from "./comment-actions";
 import { OvateButton } from "./ovate-button";
 import { TrackFavoriteButton } from "./track-favorite-button";
 import { SongActionsMenu } from "./song-actions-menu";
-import { useSongAvailability } from "./use-song-availability";
+import { useFreshSongPlay } from "./use-fresh-song-play";
 import { isSongShareable } from "@/lib/peerify/song-share";
 
 type TrackRowProps = {
@@ -94,8 +94,9 @@ export const TrackRow: React.FC<TrackRowProps> = ({
     const audioRef = useExclusiveAudio();
     const rowRef = useRef<HTMLLIElement>(null);
     const [isPlaying, setIsPlaying] = useState(false);
-    // The audio won't load (e.g. its file is missing): grey button and "not available", as everywhere.
-    const isUnavailable = useSongAvailability(audioRef);
+    // Play asks for a fresh link (item 82, use-fresh-song-play.ts). The audio won't load (e.g. its file
+    // is missing): grey button and "not available", as everywhere.
+    const { isUnavailable, togglePlay } = useFreshSongPlay(trackId, audioRef);
     const [showComments, setShowComments] = useState(!!openComments);
     const [commentCount, setCommentCount] = useState(initialCommentCount);
     const [unread, setUnread] = useState(unreadCommentCount ?? 0);
@@ -151,14 +152,6 @@ export const TrackRow: React.FC<TrackRowProps> = ({
         };
     }, [audioRef]);
 
-    const togglePlay = () => {
-        const el = audioRef.current;
-        if (!el || isUnavailable) return;
-        // Cut short by another song (AbortError) is fine; a load failure fires "error" (useSongAvailability).
-        if (el.paused) el.play().catch(() => undefined);
-        else el.pause();
-    };
-
     const details = [duration, isUnavailable ? SONG_UNAVAILABLE_LABEL : null].filter(Boolean).join(" · ");
 
     return (
@@ -176,7 +169,7 @@ export const TrackRow: React.FC<TrackRowProps> = ({
             <div className="flex min-w-0 flex-1 items-center gap-3">
                 <button
                     type="button"
-                    onClick={togglePlay}
+                    onClick={() => void togglePlay()}
                     disabled={isUnavailable}
                     aria-label={
                         isUnavailable ? `${title} isn't available` : isPlaying ? `Pause ${title}` : `Play ${title}`

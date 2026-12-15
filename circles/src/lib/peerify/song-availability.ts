@@ -11,30 +11,3 @@ export const SONG_UNAVAILABLE_TOAST = {
     title: "Can't play this song",
     description: "This song isn't available right now.",
 } as const;
-
-type AudioLike = Pick<EventTarget, "addEventListener" | "removeEventListener"> & { error?: unknown };
-
-/**
- * Calls onUnavailable once when the audio can't load, with whether play had been asked for (a tap:
- * say so in a toast) or not (it failed while loading the page: just show it in the row). Also when it
- * had already failed before this was attached. Returns the cleanup.
- */
-export const watchSongAvailability = (el: AudioLike, onUnavailable: (afterPlay: boolean) => void) => {
-    let afterPlay = false;
-    let reported = false;
-    const report = () => {
-        if (reported) return;
-        reported = true;
-        onUnavailable(afterPlay);
-    };
-    const onPlay = () => {
-        afterPlay = true;
-    };
-    el.addEventListener("play", onPlay);
-    el.addEventListener("error", report);
-    if (el.error) report();
-    return () => {
-        el.removeEventListener("play", onPlay);
-        el.removeEventListener("error", report);
-    };
-};

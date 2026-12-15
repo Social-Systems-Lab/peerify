@@ -6,6 +6,7 @@ import { getPublicPlaceLabel } from "@/lib/utils";
 import { useExclusiveAudio } from "@/lib/audio/use-exclusive-audio";
 import { cancelFade, fadeOutPlayingAudio } from "@/lib/audio/fade";
 import { getTracksForCirclePreviewAction, TrackPreview } from "@/components/modules/circles/map-explorer-actions";
+import { getSongStreamUrlAction } from "@/components/modules/music/song-stream-actions";
 import { CirclePicture } from "@/components/modules/circles/circle-picture";
 import { CirclePreview } from "@/components/layout/content-preview";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -210,13 +211,40 @@ function ArtistCardPlayButton({
             return;
         }
 
-        if (status !== "ready") return;
+        if (status !== "ready" || !track) return;
         const el = audioRef.current;
         if (!el) return;
-        if (el.paused) {
-            el.play();
-        } else {
+        if (!el.paused) {
             el.pause();
+            return;
+        }
+        // Item 82 (2026-12-15): the first tap's link expires after an hour. A song paused part-way
+        // carries on (a fresh link, from the same place, if its own has expired); starting again
+        // after the end asks for a fresh link.
+        const startFresh = async (resumeAt?: number) => {
+            const result = await getSongStreamUrlAction(track.id);
+            if (!result.success) {
+                setStatus("unavailable");
+                return;
+            }
+            el.src = result.streamUrl;
+            if (resumeAt) el.currentTime = resumeAt;
+            await el.play();
+        };
+        const isInterrupted = (error: unknown) => error instanceof Error && error.name === "AbortError";
+        const partWay = el.currentTime > 0 && !el.ended && !el.error;
+        try {
+            if (partWay) {
+                try {
+                    await el.play();
+                    return;
+                } catch (error) {
+                    if (isInterrupted(error)) return;
+                }
+            }
+            await startFresh(partWay || el.error ? el.currentTime : undefined);
+        } catch (error) {
+            if (!isInterrupted(error)) setStatus("unavailable");
         }
     };
 
