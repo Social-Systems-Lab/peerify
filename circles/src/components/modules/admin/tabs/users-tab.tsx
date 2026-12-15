@@ -44,6 +44,7 @@ import { contentPreviewAtom } from "@/lib/data/atoms";
 import { getUserByDidAction } from "../actions";
 import { CreateAccountDialog } from "../create-account-dialog";
 import { UserNameCell } from "./user-name-cell";
+import { getCircleDefaultPath } from "@/lib/utils/circle-routes";
 
 // isVerified (member verification) and isEmailVerified (the signup email link was clicked) are
 // separate: an admin verifying an account doesn't confirm its email, and login links / password
@@ -354,6 +355,7 @@ export default function UsersTab() {
                                                     name={user.name}
                                                     handle={user.handle}
                                                     pictureUrl={user.picture?.url}
+                                                    href={user.handle ? getCircleDefaultPath(user) : undefined}
                                                 />
                                                 <Button
                                                     variant="ghost"

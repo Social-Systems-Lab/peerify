@@ -22,6 +22,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { useSetAtom } from "jotai";
 import { contentPreviewAtom } from "@/lib/data/atoms";
+import { getCircleDefaultPath } from "@/lib/utils/circle-routes";
 import { getCircleByIdAction } from "../actions";
 
 const getCircleLevel = (circle: Circle) => circle.circleLevel || (circle.parentCircleId ? "profile_child" : "top_level");
@@ -207,7 +208,19 @@ export default function CirclesTab() {
                                                         className="h-8 w-8 rounded-full object-cover"
                                                     />
                                                 )}
-                                                {circle.name}
+                                                {/* A link to the profile in a new tab (2026-12-15); Preview opens the panel. */}
+                                                {circle.handle ? (
+                                                    <a
+                                                        href={getCircleDefaultPath(circle)}
+                                                        target="_blank"
+                                                        rel="noopener noreferrer"
+                                                        className="hover:underline"
+                                                    >
+                                                        {circle.name}
+                                                    </a>
+                                                ) : (
+                                                    circle.name
+                                                )}
                                                 <Button
                                                     variant="ghost"
                                                     size="sm"

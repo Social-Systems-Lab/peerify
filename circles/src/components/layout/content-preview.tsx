@@ -9,7 +9,7 @@ import { fadeOutPlayingAudio } from "@/lib/audio/fade";
 import { getRegisteredAudioElements } from "@/lib/audio/audio-manager";
 import Image from "next/image";
 import { FaUsers } from "react-icons/fa6";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { canSeeFollowersLink } from "@/lib/peerify/follower-list";
 import InviteButton from "../modules/home/invite-button";
 import FollowButton from "../modules/home/follow-button";
@@ -87,6 +87,10 @@ export const PostPreview = ({ post, circle, feed, initialComments, initialShowAl
     );
 };
 
+/** /admin and its pages: where the panel's Open opens a new tab. */
+export const isAdminPath = (pathname: string | null | undefined): boolean =>
+    !!pathname && (pathname === "/admin" || pathname.startsWith("/admin/"));
+
 type CirclePreviewProps = {
     circle: WithMetric<Circle>;
     circleType: string;
@@ -94,6 +98,7 @@ type CirclePreviewProps = {
 };
 export const CirclePreview = ({ circle: openerCircle, circleType }: CirclePreviewProps) => {
     const router = useRouter();
+    const pathname = usePathname();
     // Personal profiles (Tim, 2026-11-22): never rendered from the object the opener happened to
     // hold. The server decides (getPersonalProfilePreviewAction, the same rule as the profile
     // page: owner, superadmins, accepted connections) and sends either the full profile or the
@@ -205,6 +210,17 @@ export const CirclePreview = ({ circle: openerCircle, circleType }: CirclePrevie
         }, closeDelayMs);
     };
 
+    // Open: from the admin pages (Admin → Circles, Users), the profile opens in a new tab and the
+    // admin page and panel stay as they were (Tim, 2026-12-15); everywhere else the panel closes and
+    // the page goes to the profile.
+    const openProfile = (path: string) => {
+        if (isAdminPath(pathname)) {
+            window.open(path, "_blank", "noopener,noreferrer");
+            return;
+        }
+        closeAndNavigate(path);
+    };
+
     const viewerIsOwnProfile = !!user?.did && !!circle?.did && user.did === circle.did;
 
     const openPledgeDialog = () => {
@@ -284,7 +300,7 @@ export const CirclePreview = ({ circle: openerCircle, circleType }: CirclePrevie
                                 className="m-2 w-full"
                                 onClick={(e) => {
                                     e.stopPropagation();
-                                    closeAndNavigate(getCircleDefaultPath(circle));
+                                    openProfile(getCircleDefaultPath(circle));
                                 }}
                             >
                                 Open
