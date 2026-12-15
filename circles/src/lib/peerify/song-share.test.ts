@@ -3,9 +3,11 @@
 // its copy fallback.
 
 import { describe, expect, test } from "bun:test";
-import { getSongShareTitle, getSongShareUrl, isSongShareable, shareSong } from "./song-share";
+import { getSongShareTitle, getSongShareUrl, isSongShareable, isTouchDevice, shareSong } from "./song-share";
 
 const TRACK = "6520000000000000000000a1";
+const PHONE = true;
+const LAPTOP = false;
 
 describe("the link", () => {
     test("<site>/circles/<handle>/music?track=<id>, nothing else", () => {
@@ -65,7 +67,7 @@ describe("which songs may be shared", () => {
     });
 });
 
-describe("share or copy", () => {
+describe("share or copy on a phone or tablet", () => {
     const data = { title: "Gravity · Tim Solo", url: `https://peerify.one/circles/tim-solo/music?track=${TRACK}` };
     const named = (name: string) => Object.assign(new Error(name), { name });
 
@@ -76,7 +78,7 @@ describe("share or copy", () => {
             share: async (d: unknown) => void shared.push(d),
             clipboard: { writeText: async (t: string) => void copied.push(t) },
         };
-        expect(await shareSong(data, nav)).toBe("shared");
+        expect(await shareSong(data, nav, PHONE)).toBe("shared");
         expect(shared).toEqual([{ title: data.title, url: data.url }]);
         expect(copied).toEqual([]);
     });
@@ -89,13 +91,15 @@ describe("share or copy", () => {
             },
             clipboard: { writeText: async (t: string) => void copied.push(t) },
         };
-        expect(await shareSong(data, nav)).toBe("cancelled");
+        expect(await shareSong(data, nav, PHONE)).toBe("cancelled");
         expect(copied).toEqual([]);
     });
 
-    test("no share menu (most desktops): the link is copied", async () => {
+    test("a phone or tablet with no share menu: the link is copied", async () => {
         const copied: string[] = [];
-        expect(await shareSong(data, { clipboard: { writeText: async (t) => void copied.push(t) } })).toBe("copied");
+        expect(await shareSong(data, { clipboard: { writeText: async (t) => void copied.push(t) } }, PHONE)).toBe(
+            "copied",
+        );
         expect(copied).toEqual([data.url]);
     });
 
@@ -107,20 +111,87 @@ describe("share or copy", () => {
             },
             clipboard: { writeText: async (t: string) => void copied.push(t) },
         };
-        expect(await shareSong(data, nav)).toBe("copied");
+        expect(await shareSong(data, nav, PHONE)).toBe("copied");
         expect(copied).toEqual([data.url]);
     });
 
     test("nothing works: failed", async () => {
-        expect(await shareSong(data, {})).toBe("failed");
+        expect(await shareSong(data, {}, PHONE)).toBe("failed");
         expect(
-            await shareSong(data, {
-                clipboard: {
-                    writeText: async () => {
-                        throw named("NotAllowedError");
+            await shareSong(
+                data,
+                {
+                    clipboard: {
+                        writeText: async () => {
+                            throw named("NotAllowedError");
+                        },
                     },
                 },
-            }),
+                PHONE,
+            ),
         ).toBe("failed");
+    });
+});
+
+// Tim, 2026-12-15: on laptops and desktops Share song always copies, even where the browser has a
+// share menu (desktop Safari, Chrome and Edge on Mac and Windows).
+describe("on a laptop or desktop", () => {
+    const data = { title: "Gravity · Tim Solo", url: `https://peerify.one/circles/tim-solo/music?track=${TRACK}` };
+
+    test("the link is copied, and the browser's share menu isn't opened", async () => {
+        const shared: unknown[] = [];
+        const copied: string[] = [];
+        const nav = {
+            share: async (d: unknown) => void shared.push(d),
+            clipboard: { writeText: async (t: string) => void copied.push(t) },
+        };
+        expect(await shareSong(data, nav, LAPTOP)).toBe("copied");
+        expect(shared).toEqual([]);
+        expect(copied).toEqual([data.url]);
+    });
+
+    test("can't copy: failed (still no share menu)", async () => {
+        const shared: unknown[] = [];
+        expect(await shareSong(data, { share: async (d: unknown) => void shared.push(d) }, LAPTOP)).toBe("failed");
+        expect(shared).toEqual([]);
+    });
+});
+
+describe("telling a phone or tablet from a laptop", () => {
+    const withMatchMedia = (coarse: boolean | undefined, run: () => void) => {
+        const g = globalThis as any;
+        const previous = g.window;
+        const queries: string[] = [];
+        g.window =
+            coarse === undefined
+                ? {}
+                : { matchMedia: (q: string) => (queries.push(q), { matches: coarse && q === "(pointer: coarse)" }) };
+        try {
+            run();
+        } finally {
+            g.window = previous;
+        }
+        return queries;
+    };
+
+    test("a finger as the main pointer (pointer: coarse): touch", () => {
+        const queries = withMatchMedia(true, () => expect(isTouchDevice()).toBe(true));
+        expect(queries).toEqual(["(pointer: coarse)"]);
+    });
+
+    test("a mouse or trackpad: not touch", () => {
+        withMatchMedia(false, () => expect(isTouchDevice()).toBe(false));
+    });
+
+    test("no matchMedia, or no window (the server): not touch", () => {
+        withMatchMedia(undefined, () => expect(isTouchDevice()).toBe(false));
+        const g = globalThis as any;
+        const previous = g.window;
+        delete g.window;
+        try {
+            expect(isTouchDevice()).toBe(false);
+        } finally {
+            g.window = previous;
+        }
     });
 });

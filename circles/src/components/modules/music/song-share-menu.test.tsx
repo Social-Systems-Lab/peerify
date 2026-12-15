@@ -1,8 +1,8 @@
 // Run: IS_BUILD=true bun test src/components/modules/music/song-share-menu.test.tsx
 // Share a song (2026-12-15): the ⋯ menu on every song row has "Share song" first, for everyone, with
-// Edit and Delete under it for the artist's admins on the Music tab. Share opens the system share
-// menu where there is one, otherwise copies the link and says "Link copied"; a closed share menu says
-// nothing. No Share on a draft profile, in any of the rows. The dropdown is replaced by plain
+// Edit and Delete under it for the artist's admins on the Music tab. On a phone or tablet Share opens
+// the system share menu where there is one; on a laptop or desktop (and a phone without one) it
+// copies the link and says "Link copied"; a closed share menu says nothing. No Share on a draft profile, in any of the rows. The dropdown is replaced by plain
 // elements so its items can be seen and tapped in jsdom.
 
 import { beforeEach, describe, expect, mock, test } from "bun:test";
@@ -68,6 +68,10 @@ const band = (publishStatus: string) =>
         metadata: { peerify: { managedIdentity: true, identityType: "band" } },
     }) as any;
 
+// A phone (pointer: coarse) or a laptop, for one test.
+let coarsePointer = true;
+(window as any).matchMedia = (query: string) => ({ matches: query === "(pointer: coarse)" && coarsePointer });
+
 // navigator.share / navigator.clipboard for one test.
 const setNavigator = (fields: Record<string, unknown>) => {
     for (const [key, value] of Object.entries(fields)) {
@@ -97,6 +101,7 @@ beforeEach(async () => {
     container?.remove();
     root = undefined;
     toasts.length = 0;
+    coarsePointer = true;
     setNavigator({ share: undefined, clipboard: undefined });
 });
 
@@ -133,7 +138,7 @@ describe("the ⋯ menu", () => {
 describe("Share song", () => {
     const share = { artistHandle: "the-band", artistName: "The Band" };
 
-    test("no share menu: the link is copied and 'Link copied' shows", async () => {
+    test("a phone with no share menu: the link is copied and 'Link copied' shows", async () => {
         const copied: string[] = [];
         setNavigator({ clipboard: { writeText: async (t: string) => void copied.push(t) } });
         await mount(<SongActionsMenu trackId={TRACK} title="Gravity" share={share} />);
@@ -144,7 +149,7 @@ describe("Share song", () => {
         expect(toasts).toEqual([{ title: "Link copied" }]);
     });
 
-    test("a share menu: it opens with '<song> · <artist>' and the link; nothing else shows", async () => {
+    test("a phone: the share menu opens with '<song> · <artist>' and the link; nothing else shows", async () => {
         const shared: { title?: string; url?: string }[] = [];
         setNavigator({ share: async (d: { title?: string; url?: string }) => void shared.push(d) });
         await mount(<SongActionsMenu trackId={TRACK} title="Gravity" share={share} />);
@@ -153,6 +158,22 @@ describe("Share song", () => {
         expect(shared[0].title).toBe("Gravity · The Band");
         expect(shared[0].url!.endsWith(`/circles/the-band/music?track=${TRACK}`)).toBe(true);
         expect(toasts).toEqual([]);
+    });
+
+    test("a laptop whose browser has a share menu: the link is copied and 'Link copied' shows", async () => {
+        coarsePointer = false;
+        const shared: unknown[] = [];
+        const copied: string[] = [];
+        setNavigator({
+            share: async (d: unknown) => void shared.push(d),
+            clipboard: { writeText: async (t: string) => void copied.push(t) },
+        });
+        await mount(<SongActionsMenu trackId={TRACK} title="Gravity" share={share} />);
+        await tap("Share song");
+        expect(shared).toEqual([]);
+        expect(copied).toHaveLength(1);
+        expect(copied[0].endsWith(`/circles/the-band/music?track=${TRACK}`)).toBe(true);
+        expect(toasts).toEqual([{ title: "Link copied" }]);
     });
 
     test("the share menu closed without sharing: nothing shows", async () => {

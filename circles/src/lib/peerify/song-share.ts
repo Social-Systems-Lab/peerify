@@ -37,16 +37,27 @@ type NavigatorLike = {
 };
 
 /**
- * The system share menu where the browser has one (phones, and some desktops); otherwise the link
- * is copied. "cancelled": the person closed the share menu (show nothing). A share menu that fails
- * for another reason falls back to copying. Call it straight from the tap: browsers allow the share
- * menu only in response to one.
+ * Phones and tablets: a finger is the main pointer. Laptops and desktops (mouse or trackpad, a
+ * touchscreen laptop too) are not, even where the browser has a share menu.
+ */
+export const isTouchDevice = (): boolean =>
+    typeof window !== "undefined" && typeof window.matchMedia === "function"
+        ? window.matchMedia("(pointer: coarse)").matches
+        : false;
+
+/**
+ * On a phone or tablet, the system share menu (Tim, 2026-12-15); on a laptop or desktop the link is
+ * always copied, even where the browser has a share menu. "cancelled": the person closed the share
+ * menu (show nothing). A share menu that fails for another reason, or a touch device without one,
+ * falls back to copying. Call it straight from the tap: browsers allow the share menu only in
+ * response to one.
  */
 export const shareSong = async (
     data: { title: string; url: string },
     nav: NavigatorLike | undefined = typeof navigator === "undefined" ? undefined : navigator,
+    touch: boolean = isTouchDevice(),
 ): Promise<ShareOutcome> => {
-    if (typeof nav?.share === "function") {
+    if (touch && typeof nav?.share === "function") {
         try {
             await nav.share({ title: data.title, url: data.url });
             return "shared";
