@@ -9,8 +9,9 @@ import {
     Weights,
     TourTeamOffering,
     USER_CIRCLE_OWNER_ONLY_USER_GROUPS,
+    ADMIN_INVITATION_ALLOWED_USER_GROUPS,
 } from "@/models/models";
-import { ChatRoomMembers, Circles, Members } from "./db";
+import { AdminInvitations, ChatRoomMembers, Circles, Members } from "./db";
 import { getFullProfileOwnerDids } from "./personal-profile-access";
 import { ObjectId } from "mongodb";
 import { redactLocationForViewer, viewerBypassesLocationRedaction, type LocationViewerContext } from "../utils";
@@ -465,7 +466,8 @@ export const addMember = async (
         circleId: circleId,
         userGroups: userGroups,
         joinedAt: new Date(),
-        questionnaireAnswers: answers,
+        // Left out without answers: this client has no ignoreUndefined, so undefined is stored as null.
+        ...(answers ? { questionnaireAnswers: answers } : {}),
     };
     await Members.insertOne(member);
 
@@ -480,6 +482,16 @@ export const addMember = async (
     }
 
     return member;
+};
+
+// Closes someone's pending admin invitations for a circle. Called when they lose the Admin or
+// Moderator role, or stop following: since an invitation can now add roles to an existing follower
+// (item 64), an invitation sent before a demotion must not give the role back.
+export const cancelPendingAdminInvitationsFor = async (userDid: string, circleId: string): Promise<void> => {
+    await AdminInvitations.updateMany(
+        { circleId, invitedUserDid: userDid, status: "pending" },
+        { $set: { status: "cancelled", cancelledAt: new Date() } },
+    );
 };
 
 export const removeMember = async (userDid: string, circleId: string): Promise<boolean> => {
@@ -499,6 +511,8 @@ export const removeMember = async (userDid: string, circleId: string): Promise<b
 
     // decrease member count in circle
     await Circles.updateOne({ _id: new ObjectId(circleId) }, { $inc: { members: -1 } });
+
+    await cancelPendingAdminInvitationsFor(userDid, circleId);
 
     // remove user from all chat rooms in the circle
     await ChatRoomMembers.deleteMany({ userDid: userDid, circleId: circleId });
@@ -533,6 +547,14 @@ export const updateMemberUserGroups = async (
         userGroups: newGroups,
     };
     await Members.updateOne({ userDid: userDid, circleId: circleId }, { $set: updatedMember });
+
+    const lostAdminLevelRole = (existingMember.userGroups ?? []).some(
+        (group) =>
+            (ADMIN_INVITATION_ALLOWED_USER_GROUPS as readonly string[]).includes(group) && !newGroups.includes(group),
+    );
+    if (lostAdminLevelRole) {
+        await cancelPendingAdminInvitationsFor(userDid, circleId);
+    }
     return updatedMember;
 };
 

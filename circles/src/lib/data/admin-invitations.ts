@@ -1,5 +1,10 @@
 import { DETACH_ADMIN_CHANGE_BLOCK_MESSAGE, getPendingDetachCircleRequest } from "@/lib/data/circle-detach";
-import { AdminInvitations, Circles } from "./db";
+import { AdminInvitations, Circles, Members } from "./db";
+import {
+    activeAdminInvitationFilter,
+    ADMIN_INVITATION_EXPIRED_MESSAGE,
+    isAdminInvitationExpired,
+} from "./admin-invitation-expiry";
 import { addMember, getMember, grantsOwnerOnlyGroup, isCircleAdmin, OWNER_ONLY_ROLE_MESSAGE } from "./member";
 import { ADMIN_INVITATION_ALLOWED_USER_GROUPS, AdminInvitation, Circle, FileInfo } from "@/models/models";
 import { resolveRoleNames } from "./admin-invitation-notifications";
@@ -10,7 +15,21 @@ export const getPendingAdminInvitationForUserAndCircle = async (
     circleId: string,
     invitedUserDid: string,
 ): Promise<AdminInvitation | null> => {
-    return await AdminInvitations.findOne({ circleId, invitedUserDid, status: "pending" });
+    return await AdminInvitations.findOne({ circleId, invitedUserDid, ...activeAdminInvitationFilter() });
+};
+
+export const ALREADY_HAS_ROLE_MESSAGE = "They already have this role.";
+
+// The roles an invitation may still add for someone who already holds existingGroups: the offered
+// ones they don't hold yet. An existing follower (or moderator) can be invited (item 64); someone
+// who already holds every offered role can't.
+export const rolesStillToGrant = (offered: string[], existingGroups: string[]): string[] =>
+    offered.filter((group) => !existingGroups.includes(group));
+
+// What the invitee is told on accepting. Admin wins when both roles were offered.
+export const adminInvitationAcceptedMessage = (userGroups: string[], circleName?: string): string => {
+    const role = userGroups.includes("admins") ? "an admin" : "a moderator";
+    return `You're now ${role} of ${circleName || "this circle"}.`;
 };
 
 // The sent-invitation list backing the "Pending invitations" section on Settings/About. Scoped to
@@ -21,7 +40,7 @@ export const getPendingAdminInvitationsSentByUser = async (
     circleId: string,
     invitedByUserDid: string,
 ): Promise<AdminInvitation[]> => {
-    return await AdminInvitations.find({ circleId, invitedByUserDid, status: "pending" })
+    return await AdminInvitations.find({ circleId, invitedByUserDid, ...activeAdminInvitationFilter() })
         .sort({ createdAt: -1 })
         .toArray();
 };
@@ -57,11 +76,6 @@ export const createPendingAdminInvitation = async (params: {
         throw new Error("Only circle admins can send admin invitations");
     }
 
-    const existingMember = await getMember(params.invitedUserDid, params.circleId);
-    if (existingMember) {
-        throw new Error("User is already a member of this circle");
-    }
-
     const requestedUserGroups = params.userGroups.filter((group) =>
         (ADMIN_INVITATION_ALLOWED_USER_GROUPS as readonly string[]).includes(group),
     );
@@ -69,7 +83,20 @@ export const createPendingAdminInvitation = async (params: {
         throw new Error("Admin invitations can only offer the Admin or Moderator role");
     }
 
-    if (grantsOwnerOnlyGroup(await getCircleOwnership(params.circleId), params.invitedUserDid, requestedUserGroups)) {
+    // An existing follower may be invited (item 64), but not for roles they already all hold.
+    const existingGroups = (await getMember(params.invitedUserDid, params.circleId))?.userGroups ?? [];
+    if (rolesStillToGrant(requestedUserGroups, existingGroups).length === 0) {
+        throw new Error(ALREADY_HAS_ROLE_MESSAGE);
+    }
+
+    if (
+        grantsOwnerOnlyGroup(
+            await getCircleOwnership(params.circleId),
+            params.invitedUserDid,
+            requestedUserGroups,
+            existingGroups,
+        )
+    ) {
         throw new Error(OWNER_ONLY_ROLE_MESSAGE);
     }
 
@@ -87,6 +114,12 @@ export const createPendingAdminInvitation = async (params: {
     if (existingInvitation) {
         return { invitation: existingInvitation, created: false };
     }
+
+    // An expired invitation still marked pending is closed, so it can't sit beside the new one.
+    await AdminInvitations.updateMany(
+        { circleId: params.circleId, invitedUserDid: params.invitedUserDid, status: "pending" },
+        { $set: { status: "cancelled", cancelledAt: new Date() } },
+    );
 
     const invitation: AdminInvitation = {
         circleId: params.circleId,
@@ -154,9 +187,25 @@ export const acceptAdminInvitation = async (params: {
         throw new Error("Only the invited user can accept this invitation");
     }
 
+    if (isAdminInvitationExpired(invitation)) {
+        throw new Error(ADMIN_INVITATION_EXPIRED_MESSAGE);
+    }
+
+    // Whether they follow is read now, at accept time: they may have started (or stopped)
+    // following since the invitation was sent.
+    const existingMember = await getMember(invitation.invitedUserDid, invitation.circleId);
+    const existingGroups = existingMember?.userGroups ?? [];
+
     // Checked at accept time, not just at send time, so an invitation sent before personal
     // profiles stopped allowing these roles can't still be honoured.
-    if (grantsOwnerOnlyGroup(await getCircleOwnership(invitation.circleId), invitation.invitedUserDid, invitation.userGroups)) {
+    if (
+        grantsOwnerOnlyGroup(
+            await getCircleOwnership(invitation.circleId),
+            invitation.invitedUserDid,
+            invitation.userGroups,
+            existingGroups,
+        )
+    ) {
         throw new Error(OWNER_ONLY_ROLE_MESSAGE);
     }
 
@@ -174,7 +223,16 @@ export const acceptAdminInvitation = async (params: {
         }
     }
 
-    await addMember(invitation.invitedUserDid, invitation.circleId, invitation.userGroups);
+    if (existingMember) {
+        // A follower keeps their membership (follow, Crew, chats, follower count); the offered
+        // roles are added to it in one update, so a change made at the same moment isn't overwritten.
+        await Members.updateOne(
+            { userDid: invitation.invitedUserDid, circleId: invitation.circleId },
+            { $addToSet: { userGroups: { $each: invitation.userGroups } } },
+        );
+    } else {
+        await addMember(invitation.invitedUserDid, invitation.circleId, invitation.userGroups);
+    }
 
     const respondedAt = new Date();
     await AdminInvitations.updateOne(
@@ -268,7 +326,10 @@ export const getAdminInvitationForInvitee = async (
     // Same checks acceptAdminInvitation makes, so the page doesn't offer an Accept that can only fail.
     let invalidReason: string | undefined;
     if (invitation.status === "pending") {
-        if (grantsOwnerOnlyGroup(circle, invitation.invitedUserDid, invitation.userGroups)) {
+        const existingGroups = (await getMember(invitation.invitedUserDid, invitation.circleId))?.userGroups ?? [];
+        if (isAdminInvitationExpired(invitation)) {
+            invalidReason = ADMIN_INVITATION_EXPIRED_MESSAGE;
+        } else if (grantsOwnerOnlyGroup(circle, invitation.invitedUserDid, invitation.userGroups, existingGroups)) {
             invalidReason = "This invitation is no longer valid.";
         } else if (!(await isCircleAdmin(invitation.invitedByUserDid, invitation.circleId))) {
             invalidReason = "This invitation is no longer valid because the inviting admin no longer has admin access.";

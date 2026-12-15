@@ -30,11 +30,14 @@ import { revalidatePath } from "next/cache";
 import { isAcceptedConnectionForUserDid, listAcceptedConnectionsForUserDid, searchAcceptedConnectionsForUserDid } from "@/lib/data/relationships";
 import {
     acceptAdminInvitation,
+    adminInvitationAcceptedMessage,
+    ALREADY_HAS_ROLE_MESSAGE,
     cancelAdminInvitation,
     claimAdminInvitationNotification,
     createPendingAdminInvitation,
     declineAdminInvitation,
     releaseAdminInvitationNotification,
+    rolesStillToGrant,
 } from "@/lib/data/admin-invitations";
 import {
     notifyAdminInvitationDecided,
@@ -383,7 +386,6 @@ export const declineAdminRoleRemovalRequestAction = async (
 type AdminInvitationResponse = {
     success: boolean;
     message?: string;
-    alreadyMember?: boolean;
     // The invitation was created but the invitee couldn't be notified about it.
     notificationFailed?: boolean;
 };
@@ -433,15 +435,6 @@ export const inviteUserToAdminAction = async (
             return { success: false, message: "Only circle admins can send admin invitations" };
         }
 
-        const existingMember = await getMember(invitedUserDid, circle._id ?? "");
-        if (existingMember) {
-            return {
-                success: false,
-                alreadyMember: true,
-                message: "This user is already a follower - use Edit User Groups on their row instead.",
-            };
-        }
-
         const isConnection = await isAcceptedConnectionForUserDid(userDid, invitedUserDid);
         if (!isConnection) {
             return { success: false, message: "You can only invite one of your accepted connections" };
@@ -463,16 +456,33 @@ export const inviteUserToAdminAction = async (
             return { success: false, message: "Circle not found" };
         }
 
-        if (grantsOwnerOnlyGroup(existingCircle, invitedUserDid, requestedUserGroups)) {
+        // An existing follower (or moderator) may be invited too (item 64): the invitation then adds
+        // roles to their membership when they accept. Only roles they don't hold yet are offered.
+        const existingGroups = (await getMember(invitedUserDid, circle._id ?? ""))?.userGroups ?? [];
+        if (rolesStillToGrant(requestedUserGroups, existingGroups).length === 0) {
+            return { success: false, message: ALREADY_HAS_ROLE_MESSAGE };
+        }
+
+        if (grantsOwnerOnlyGroup(existingCircle, invitedUserDid, requestedUserGroups, existingGroups)) {
             return { success: false, message: OWNER_ONLY_ROLE_MESSAGE };
         }
 
         // Clamp the offered roles to what this admin is actually permitted to grant - same
-        // sanitizer updateUserGroupsAction uses, starting from an empty existing-groups baseline
-        // since the invitee isn't a member yet.
+        // sanitizer updateUserGroupsAction uses, from the invitee's current groups (none for someone
+        // who doesn't follow yet), keeping only the permitted roles they don't already hold.
         const userAccessLevel = await getMemberAccessLevel(userDid, circle._id ?? "");
         const canEditSameLevel = await isAuthorized(userDid, circle._id ?? "", features.general.edit_same_level_user_groups);
-        const offeredUserGroups = safeModifyMemberUserGroups([], requestedUserGroups, existingCircle, userAccessLevel, canEditSameLevel);
+        const permittedUserGroups = safeModifyMemberUserGroups(
+            existingGroups,
+            [...existingGroups, ...requestedUserGroups],
+            existingCircle,
+            userAccessLevel,
+            canEditSameLevel,
+        );
+        const offeredUserGroups = rolesStillToGrant(
+            requestedUserGroups.filter((group) => permittedUserGroups.includes(group)),
+            existingGroups,
+        );
 
         const { invitation, created } = await createPendingAdminInvitation({
             circleId: circle._id ?? "",
@@ -578,7 +588,7 @@ export const acceptAdminInvitationAction = async (requestId: string): Promise<Ad
         }
         revalidatePath(getAdminInvitationPath(requestId));
 
-        return { success: true, message: "You're now a member of this circle." };
+        return { success: true, message: adminInvitationAcceptedMessage(invitation.userGroups, invitationCircle?.name) };
     } catch (error) {
         return {
             success: false,

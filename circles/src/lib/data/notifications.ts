@@ -66,6 +66,7 @@ Notifications?.createIndex({ userId: 1, type: 1, actorDid: 1, createdAt: -1 });
 // Notification content shape (leak round 3, 2026-11-05): see notification-shape.ts.
 export { shapeNotificationContent } from "./notification-shape";
 import { shapeNotificationContent } from "./notification-shape";
+import { activeAdminInvitationFilter } from "./admin-invitation-expiry";
 import {
     emptyNoticeFacts,
     getNoticeLookups,
@@ -520,7 +521,7 @@ async function loadNoticeFacts(lookups: NoticeLookups, userDid: string): Promise
     }
     if (invitationMatches.length > 0) {
         const invitations = await AdminInvitations.find(
-            { status: "pending", $or: invitationMatches },
+            { ...activeAdminInvitationFilter(), $or: invitationMatches },
             { projection: { _id: 1, circleId: 1, invitedUserDid: 1 } },
         ).toArray();
         facts.pendingAdminInvitations = invitations.map((row: any) => ({

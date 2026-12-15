@@ -4,7 +4,7 @@
 // $ne, $exists, $not, $size, $gt/$gte/$lt/$lte, RegExp values, top-level $or/$and/$nor, find().toArray() and
 // find() with sort/limit/project, inclusion projections (dotted paths too), countDocuments, insertOne
 // (adds an ObjectId _id when there is none), deleteOne, deleteMany,
-// and updateOne ($set, $unset, $inc, $addToSet, $push (top-level, single value), $pull) / findOneAndUpdate with $set (findOneAndUpdate is atomic, as in MongoDB: nothing can run
+// and updateOne ($set, $unset, $inc, $addToSet (with $each), $push (top-level, single value), $pull) / findOneAndUpdate with $set (findOneAndUpdate is atomic, as in MongoDB: nothing can run
 // between its match and its write). $set takes dotted paths, the positional "$" (the first element
 // that the filter's $elemMatch or "array.field" condition matched), and "$[name]" with arrayFilters.
 // $pull takes a value or a condition object on the elements. A top-level $expr supports the few
@@ -426,8 +426,13 @@ export const createFakeCollection = (initial: Doc[] = []) => {
             }
             // Top-level array fields and single values only.
             for (const [key, value] of Object.entries(update.$addToSet ?? {})) {
-                const list: unknown[] = Array.isArray(found[key]) ? found[key] : [];
-                found[key] = list.some((item) => valueEquals(item, value)) ? list : [...list, value];
+                const isEach = value && typeof value === "object" && Array.isArray((value as Doc).$each);
+                const toAdd: unknown[] = isEach ? (value as Doc).$each : [value];
+                let list: unknown[] = Array.isArray(found[key]) ? found[key] : [];
+                for (const item of toAdd) {
+                    if (!list.some((existing) => valueEquals(existing, item))) list = [...list, item];
+                }
+                found[key] = list;
             }
             for (const [key, value] of Object.entries(update.$push ?? {})) {
                 found[key] = [...(Array.isArray(found[key]) ? found[key] : []), value];

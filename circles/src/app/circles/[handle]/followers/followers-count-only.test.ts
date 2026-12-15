@@ -98,7 +98,7 @@ beforeEach(() => {
                 { userDid: FAN, circleId, userGroups: ["members", "crew", "vip-list"] },
             ]),
         ],
-        AdminInvitations: [{ circleId: CLOSED_ID, invitedUserDid: INVITEE, status: "pending" }],
+        AdminInvitations: [{ circleId: CLOSED_ID, invitedUserDid: INVITEE, status: "pending", createdAt: new Date() }],
     });
     fakeDb.setAggregateResult("Members", [
         row(ADMIN, OPEN_ID, ["admins", "members"]),

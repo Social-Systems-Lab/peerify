@@ -2,6 +2,7 @@ import type { Circle } from "@/models/models";
 import { isAuthorized } from "@/lib/auth/auth";
 import { isFollowerListOwnerOnly } from "@/lib/peerify/follower-list";
 import { AdminInvitations, Members } from "./db";
+import { activeAdminInvitationFilter } from "./admin-invitation-expiry";
 import { resolveViewerIsAdmin } from "./circle";
 import { features } from "./constants";
 
@@ -41,6 +42,6 @@ export const hasPendingAdminInvitation = async (
     return !!(await AdminInvitations.findOne({
         circleId: String(circle._id),
         invitedUserDid: viewerDid,
-        status: "pending",
+        ...activeAdminInvitationFilter(),
     }));
 };

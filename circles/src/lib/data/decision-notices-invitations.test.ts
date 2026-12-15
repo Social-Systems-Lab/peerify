@@ -143,7 +143,13 @@ describe("listNotificationsForUser", () => {
     beforeEach(() => {
         fakeDb.reset({
             AdminInvitations: [
-                { _id: new ObjectId(INVITATION), circleId: CIRCLE, invitedUserDid: GUEST, status: "pending" },
+                {
+                    _id: new ObjectId(INVITATION),
+                    circleId: CIRCLE,
+                    invitedUserDid: GUEST,
+                    status: "pending",
+                    createdAt: new Date(),
+                },
                 { _id: new ObjectId(OTHER_INVITATION), circleId: CIRCLE, invitedUserDid: GUEST, status: "declined" },
             ],
             Events: [
