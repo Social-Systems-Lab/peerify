@@ -6,7 +6,8 @@ Live at: https://peerify.one  ·  Staging: https://staging.peerify.one
 ## Current Status (2026-12-15)
 - **Prod is on `d12a3602`** (Share a song and its tweaks, admin links, Announcements megaphone), working (Tim, 2026-12-15).
 - **Week items (2026-12-15, cont. 2): pushed to `staging` (`d12a3602..3891b863`):** the Main tag for admins only, fresh play links (item 82), the upload crash guard (item 83). Items 1 and 2 were already live. See the 2026-12-15 (cont. 2) entry.
-- **Offline crash fix and app-wide error page (2026-12-15, cont. 4): local commits, NOT pushed yet.** Followers count (6 vs 4 on tim-solo): investigated read-only, fix waiting for Tim. See the 2026-12-15 (cont. 4) entry.
+- **Followers count fix (item 88, 2026-12-15, cont. 5): local commits, NOT pushed yet.** The repair script is NOT run anywhere; Tim runs it, staging first. See the 2026-12-15 (cont. 5) entry.
+- **Offline crash fix and app-wide error page (2026-12-15, cont. 4): pushed to `staging` (`d9780196..accb0fb4`).**
 - **Item 64 (2026-12-15, cont. 3): pushed to `staging` (`3891b863..d9780196`).** Existing followers can be invited as Admin or Moderator; invitations expire after 30 days and are cancelled on demotion or removal. See the 2026-12-15 (cont. 3) entry.
 - Production: https://peerify.one, on the Cleura server `peerify-prod`. Staging: https://staging.peerify.one, on the Cleura server `peerify-staging`. On both, the app runs from `/srv/peerify/app/circles` as the `peerify` user, under PM2 (`peerify` :3000, `peerify-staging` :3001). Tim deploys.
 - Claude works in `~/work/peerify` on `peerify-staging`, branch `staging`, and pushes to `staging` only. See `CLAUDE.md` for the rules (no edits under `/srv/peerify`, no secrets, no database commands without asking).
@@ -91,7 +92,23 @@ Live at: https://peerify.one  ·  Staging: https://staging.peerify.one
 
 ---
 
-## 2026-12-15 (cont. 4) — Offline crash on the Noticeboard; app-wide error page; Followers count (staging, local commits)
+## 2026-12-15 (cont. 5) — Followers count fix, item 88 (staging, local commits)
+
+**Tim's go-ahead:** steps 1–4 as proposed; the repair script committed but never run with apply by Claude (Tim runs it, staging first).
+
+**Commits:**
+- `3f1dd436` `syncMemberCount` (member.ts): addMember and removeMember set `circles.members` from `Members.countDocuments({ circleId })` instead of `$inc`, so a wrong number corrects itself on the next follow or unfollow. Two follows racing can still leave the number one behind until the next change (each sets what it counted); the unique rule and the next sync cover that. Tests `follower-count-sync.test.ts` (9).
+- `6748ea55` `ensureUniqueMemberships`: unique index `circleId_userDid_unique` on members, created at startup (not at build), its failure (duplicates exist) logged and swallowed so the app carries on. addMember turns a duplicate-key error (11000) into "User is already a member of this circle". Tests `unique-memberships.test.ts` (5).
+- `a8eb8651` `scripts/repair-follower-counts.mongosh.js`: dry run by default (numbers only, ends with `EXPECT_COUNT=<n>`); `APPLY=1` plus a matching `EXPECT_COUNT` to change anything (mongosh refuses unknown flags, so `APPLY=1`, as the earlier scripts, rather than `--apply`); `EXPECT_DB` check; sets `members` only where it still holds the value read. Reports deleted-account rows and duplicates, leaves them alone. Checked in mongosh with no database (it refuses without a URI). Tests `repair-follower-counts.test.ts` (6), running the file in a vm stand-in.
+- This docs commit.
+
+**Expected on staging (from the read-only counts):** dry run 43 circles, 1 off (tim-solo 6 → 4), 0 deleted-account rows, 0 duplicates, `EXPECT_COUNT=1`. Once this code is deployed, a follow or unfollow on tim-solo fixes it by itself and the dry run says 0.
+
+**State:** local commits on `staging`, NOT pushed (Tim's OK needed). Tim deploys and runs the script.
+
+---
+
+## 2026-12-15 (cont. 4) — Offline crash on the Noticeboard; app-wide error page; Followers count (staging, pushed)
 
 **Tim's finding (iPhone, Wi-Fi off):** tapping Post with a photo on tim-solo's Noticeboard gave Next's white "Application error" page. Investigated read-only first (`20261215-offline-crash.tar.gz`), then built with his yes.
 
@@ -104,7 +121,7 @@ Live at: https://peerify.one  ·  Staging: https://staging.peerify.one
 
 **Followers count, read-only (Tim's OK; as `peerify_backup`, numbers only):** tim-solo's stored `members` counter is 6, membership rows 4, all with a profile (no deleted accounts, no duplicates, nobody hidden: the list shows every row with a profile). Only 1 of 43 staging circles is off (+2). Every current delete path lowers or recounts the counter (removeMember, deleteCircle since `cac998d6` 2026-07-19, account erasure, purge, leftover cleanup); tim-solo dates from June 2026, before that fix, so a lost follow from that time is the likely source, but the data can't prove it. `members` has no unique index on (circleId, userDid). Proposed fix in the report; not built, no data changed.
 
-**State:** local commits on `staging`, NOT pushed (Tim's OK needed). Tim deploys.
+**State:** pushed to `staging` (`d9780196..accb0fb4`, Tim said yes). Tim deploys.
 
 ---
 

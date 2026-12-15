@@ -17,7 +17,7 @@ Each item can become one GitHub issue: the heading is the issue title, and the r
 - No prod deploys from about 22 December to 2 January.
 - **Week 1: done.** Mobile check of signup and profile setup (item 46); its fixes shipped 12 December (see below). Thumbnails (item 49) only if pages are slow.
 - **Week 3's Playlist module (item 73): done early,** shipped 11 December. **Now listening (item 74) is still to come.**
-- **More songs, albums and featured songs (item 72): shipped** (prod at `6116cfef`). **Share a song (item 85): shipped** (prod at `d12a3602`). **On staging 15 December:** the Main tag for admins only, fresh play links (item 82), the upload crash guard (item 83), and inviting existing followers as admins (item 64). **Built locally 15 December:** the offline crash fix for Noticeboard posts and an app-wide error page. **Waiting for Tim:** the Followers count fix (item 88). **Next up:** the audio fade between songs (item 76).
+- **More songs, albums and featured songs (item 72): shipped** (prod at `6116cfef`). **Share a song (item 85): shipped** (prod at `d12a3602`). **On staging 15 December:** the Main tag for admins only, fresh play links (item 82), the upload crash guard (item 83), and inviting existing followers as admins (item 64). **On staging 15 December:** the offline crash fix for Noticeboard posts and an app-wide error page. **Built locally:** the Followers count fix (item 88); Tim runs its repair script, staging first. **Next up:** the audio fade between songs (item 76).
 - **Waiting until 2027:** hosts reply as the venue and identity-safe messaging (items 23 and 24), the venue option at signup (item 28), and the Peerify Billboard (item 75).
 
 ## Recently shipped
@@ -26,8 +26,9 @@ Each item can become one GitHub issue: the heading is the issue title, and the r
   - **"Main" tag:** shown only to the artist's admins (Music tab and About page). Everyone sees the same order, Main first.
   - **Fresh play links (item 82):** Play in compact song lists (Music tab, About page, Discover, map popup) fetches a fresh link, so songs still play after a page has been open for more than an hour.
   - **Upload crash guard (item 83):** a failed photo or attachment upload shows an error in the form instead of crashing the page (posts, Community composer, spaces, funding requests, profile pictures, verification replies, onboarding photo).
-  - **Offline crash on the Noticeboard (item 83 follow-up):** tapping Post, saving an edit or deleting a post with no connection said so instead of white-screening the page; the post or edit window stays open with the text and photos. (Built locally, not pushed yet.)
-  - **App-wide error page:** any crash shows "You seem to be offline, or something went wrong. Try again." with Try again and Reload page, instead of the white "Application error" page. No error details are shown. (Built locally, not pushed yet.)
+  - **Offline crash on the Noticeboard (item 83 follow-up):** tapping Post, saving an edit or deleting a post with no connection said so instead of white-screening the page; the post or edit window stays open with the text and photos. (On staging.)
+  - **App-wide error page:** any crash shows "You seem to be offline, or something went wrong. Try again." with Try again and Reload page, instead of the white "Application error" page. No error details are shown. (On staging.)
+  - **Followers count (item 88):** follow and unfollow set the header's number from the real followers; one follow per person per profile (a unique rule that can't stop the app); a one-off repair script for the numbers already off, run by Tim (staging first). (Built locally, not pushed yet.)
   - **Invite existing followers as admins (item 64):** Invite Admin works for followers and moderators; accepting adds the role to their membership (Follower and Crew kept). Refused only if they already hold every offered role. Invitations are cancelled when the person loses Admin or Moderator or stops following, and expire after 30 days. Still accepted connections only.
 
 - **Shipped to prod (`d12a3602`), 15 December 2026:**
@@ -597,7 +598,7 @@ Each item can become one GitHub issue: the heading is the issue title, and the r
 - **Problem:** tim-solo's header said "6 Followers" on staging while the list showed 4. The header reads a stored counter (`circles.members`); the list counts the real memberships. On staging the counter was 2 too high; it's the only one of 43 circles that's off, and there are no deleted-account or duplicate memberships. The two missing follows were probably lost before July 2026's fix (deleted accounts didn't lower the counter); the data can't say which. Prod can show the same mismatch.
 - **Proposal:** See `20261215-offline-fix.tar.gz`: a one-off recount (staging, then prod, with Tim's OK), follow and unfollow setting the counter from the real rows instead of adding and subtracting, and a unique index on memberships.
 - **Done when:** The header count matches the list on every circle, and stays that way.
-- **Status:** Investigated (read-only) 15 December 2026; waiting for Tim's answer.
+- **Status:** Built 15 December 2026 after Tim's go-ahead (`20261215-follower-count.tar.gz`): follow/unfollow sync, the unique rule, and `scripts/repair-follower-counts.mongosh.js` (not run; Tim runs it, staging first, then prod).
 
 ### 69. Reporting and account pausing
 - **Area:** Trust, Moderation · **Type:** Feature · **Priority:** P3 · **Size:** L
