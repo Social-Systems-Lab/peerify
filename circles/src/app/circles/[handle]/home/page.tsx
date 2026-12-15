@@ -209,6 +209,9 @@ export default async function CircleHomePage(props: PageProps) {
     // how many songs the artist has: more than the Featured ones adds an "All songs (N)" link to the
     // Music tab (Tim, 2026-12-14: the About page shows only the Featured card).
     let profileSongs: ProfileSongs = { featured: [], more: [], songCount: 0 };
+    // The "Main" tag, for the artist's admins only (Tim, 2026-12-15): those who choose it, the Music
+    // tab's "Choose featured songs" gate. Everyone else sees the same order, Main first, untagged.
+    let showMainTag = false;
     if (isPeerifyArtistProfile && circle._id) {
         const isPublicPeerifyManagedMusic = !viewerDid && isPeerifyManagedIdentity(circle);
         const canViewMusic = isPublicPeerifyManagedMusic
@@ -226,6 +229,9 @@ export default async function CircleHomePage(props: PageProps) {
                 featuredOnly: true,
                 ovationCounts: canManageMusic,
             });
+            showMainTag = viewerDid
+                ? await isAuthorized(viewerDid, circle._id as string, features.settings.edit_about)
+                : false;
         }
     }
 
@@ -307,6 +313,7 @@ export default async function CircleHomePage(props: PageProps) {
             proofOfHumanitySummary={proofOfHumanitySummary ? JSON.parse(JSON.stringify(proofOfHumanitySummary)) : null}
             featuredTracks={profileSongs.featured}
             songCount={profileSongs.songCount}
+            showMainTag={showMainTag}
             reviewHighlights={reviewHighlights}
         />
     );

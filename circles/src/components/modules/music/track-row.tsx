@@ -28,7 +28,7 @@ type TrackRowProps = {
     album?: string;
     albums?: string[];
     // Item 72: show the album under the title (Featured songs; More songs have album headings), and
-    // mark the Main song.
+    // mark the Main song (callers pass it for the artist's admins only, 2026-12-15).
     showAlbum?: boolean;
     isMain?: boolean;
     durationSec?: number;

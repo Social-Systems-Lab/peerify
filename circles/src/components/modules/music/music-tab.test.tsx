@@ -97,9 +97,12 @@ describe("an artist from before item 72", () => {
         expect(html).toContain(">Featured<");
         expect(html).not.toContain("More songs");
         expect(order(html, ["One", "Two", "Three"])).toEqual(["One", "Three", "Two"]);
-        expect(html.match(/>Main</g)).toHaveLength(1);
-        expect(html.indexOf(">Main<")).toBeGreaterThan(html.indexOf(">One<"));
-        expect(html.indexOf(">Main<") < html.indexOf(">Three<")).toBe(true);
+        expect(html).not.toContain(">Main<"); // a fan: no tag (2026-12-15)
+        viewer = ADMIN;
+        const adminHtml = await render();
+        expect(adminHtml.match(/>Main</g)).toHaveLength(1);
+        expect(adminHtml.indexOf(">Main<")).toBeGreaterThan(adminHtml.indexOf(">One<"));
+        expect(adminHtml.indexOf(">Main<") < adminHtml.indexOf(">Three<")).toBe(true);
     });
 });
 
@@ -153,7 +156,34 @@ describe("more songs and albums", () => {
                 songs.map((s) => s.title),
             ),
         ).toEqual(["Single X", "LP song B"]);
-        expect(html.match(/>Main</g)).toHaveLength(1);
+        expect(html).not.toContain(">Main<");
+        viewer = ADMIN;
+        expect((await render()).match(/>Main</g)).toHaveLength(1);
+    });
+
+    // Tim, 2026-12-15: the "Main" tag is for the artist's admins (who choose it). Fans, moderators and
+    // signed-out visitors see the same order, Main first, with no tag.
+    test("the Main tag: the artist's admins only; the same order for everyone", async () => {
+        seed(songs);
+        Object.assign(fakeDb.col("Circles").docs[0], {
+            featuredTrackIds: [ids.get("Single X"), ids.get("LP song B")],
+            featuredTrackId: ids.get("LP song B"),
+        });
+        const titles = songs.map((s) => s.title);
+        viewer = ADMIN;
+        const adminHtml = await render();
+        expect(adminHtml.match(/>Main</g)).toHaveLength(1);
+        const mainRow = adminHtml.slice(adminHtml.lastIndexOf("<li", adminHtml.indexOf(">Main<")));
+        expect(mainRow.slice(0, mainRow.indexOf("</li>"))).toContain(">LP song B<");
+        // (Signed out: this test circle isn't a public artist profile, so no songs at all; the tag is
+        // never shown without a signed-in admin, see canEditMusic.)
+        for (const who of [FAN, MODERATOR]) {
+            viewer = who;
+            const html = await render();
+            expect(`${who}: ${html.includes(">Main<")}`).toBe(`${who}: false`);
+            expect(order(html, titles)).toEqual(order(adminHtml, titles));
+            expect(order(html, titles)[0]).toBe("LP song B");
+        }
     });
 
     test("every song is on the page exactly once (a comment link finds it in either section)", async () => {

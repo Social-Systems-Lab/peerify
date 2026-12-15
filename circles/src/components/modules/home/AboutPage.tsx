@@ -99,6 +99,8 @@ interface AboutPageProps {
     // Item 72: how many songs the artist has. More than the Featured ones adds an "All songs (N)" link
     // under the Featured card, to the Music tab (Tim, 2026-12-14: no More songs card here).
     songCount?: number;
+    // The "Main" tag on the first Featured song: the artist's admins only (2026-12-15).
+    showMainTag?: boolean;
     // Reviews highlights (reviews, step 9): from getReviewHighlights; empty hides the card.
     reviewHighlights?: PublicReview[];
 }
@@ -180,6 +182,7 @@ export default function AboutPage({
     proofOfHumanitySummary = null,
     featuredTracks = [],
     songCount = 0,
+    showMainTag = false,
     reviewHighlights = [],
 }: AboutPageProps) {
     const isCompact = useIsCompact();
@@ -769,8 +772,9 @@ export default function AboutPage({
                                             title={track.title}
                                             album={track.album}
                                             showAlbum
-                                            // Main always comes first (lib/peerify/song-sections.ts).
-                                            isMain={index === 0}
+                                            // Main always comes first (lib/peerify/song-sections.ts); the
+                                            // tag shows only to the artist's admins.
+                                            isMain={showMainTag && index === 0}
                                             durationSec={track.durationSec}
                                             streamUrl={track.streamUrl}
                                             initialCommentCount={track.commentCount ?? 0}

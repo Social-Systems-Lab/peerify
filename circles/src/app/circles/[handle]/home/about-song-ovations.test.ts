@@ -102,3 +102,22 @@ describe("ovation counts on the About page's Featured songs", () => {
         });
     }
 });
+
+// Tim, 2026-12-15: the "Main" tag on the About page's first Featured song is for the artist's admins
+// (settings.edit_about, who choose it on the Music tab). Fans and signed-out visitors: no tag.
+describe("the Main tag on the About page", () => {
+    test("the artist's admin: shown", async () => {
+        sessionDid = ADMIN;
+        expect((await aboutProps()).showMainTag).toBe(true);
+    });
+
+    for (const [who, did] of [
+        ["a signed-in fan", FAN],
+        ["a signed-out visitor", undefined],
+    ] as const) {
+        test(`${who}: not shown`, async () => {
+            sessionDid = did;
+            expect((await aboutProps()).showMainTag).toBe(false);
+        });
+    }
+});

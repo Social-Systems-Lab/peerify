@@ -177,10 +177,15 @@ describe("the About page's Featured songs as compact rows", () => {
         { title: "C", day: 3 },
         { title: "D", day: 4 },
     ];
-    const render = async (ovationCounts: boolean) => {
+    const render = async (ovationCounts: boolean, showMainTag = false) => {
         const result = await getProfileSongs({ _id: ARTIST }, undefined, { featuredOnly: true, ovationCounts });
         return renderToStaticMarkup(
-            <AboutPage circle={artistCircle} featuredTracks={result.featured} songCount={result.songCount} />,
+            <AboutPage
+                circle={artistCircle}
+                featuredTracks={result.featured}
+                songCount={result.songCount}
+                showMainTag={showMainTag}
+            />,
         ).replace(/<!-- -->/g, "");
     };
 
@@ -198,13 +203,21 @@ describe("the About page's Featured songs as compact rows", () => {
         expect(html).not.toContain(">Favorite<");
     });
 
-    test("Main marked on the first song; the album in small grey text", async () => {
+    test("Main marked on the first song for the artist's admins; the album in small grey text", async () => {
         seed(songs);
-        const html = await render(false);
+        const html = await render(false, true);
         expect(html.match(/>Main</g)).toHaveLength(1);
         expect(html.indexOf(">C<") < html.indexOf(">Main<")).toBe(true);
         expect(html.indexOf(">Main<") < html.indexOf(">B<")).toBe(true);
         expect(html).toContain('<div class="truncate text-xs text-gray-500">The EP</div>');
+    });
+
+    test("fans and signed-out visitors (2026-12-15): the same order, Main first, no tag", async () => {
+        seed(songs);
+        const html = await render(false);
+        expect(html).not.toContain(">Main<");
+        expect(html.indexOf(">C<") < html.indexOf(">B<")).toBe(true);
+        expect(html.indexOf(">B<") < html.indexOf(">A<")).toBe(true);
     });
 
     test("no ⋯ menu, no Edit or Delete, and All songs (N) still under the card", async () => {

@@ -118,7 +118,9 @@ export default async function MusicModule({ circle, openTrackId, openCommentId }
                 album={track.album}
                 albums={albums}
                 showAlbum={showAlbum}
-                isMain={track.id === mainId}
+                // The "Main" tag: for the artist's admins only, who choose it (Tim, 2026-12-15). Everyone
+                // sees Main first.
+                isMain={canEditMusic && track.id === mainId}
                 durationSec={track.durationSec}
                 streamUrl={track.streamUrl}
                 initialCommentCount={track.commentCount}
