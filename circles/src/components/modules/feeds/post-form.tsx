@@ -72,6 +72,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { AlertCircle, CircleHelp } from "lucide-react";
 import { UNVERIFIED_PROFILE_EXPLAINER, canPerformRestrictedAction } from "@/lib/auth/verification";
 import { UPLOAD_FAILED_MESSAGE } from "@/lib/utils/run-upload";
+import { POST_SAVE_FAILED_TITLE } from "./post-send";
 
 function debounce<F extends (...args: any[]) => any>(
     func: F,
@@ -639,7 +640,7 @@ export function PostForm({
                 await onSubmit(formData, selectedCircleId, selectedCircle?.handle);
             } catch (error) {
                 console.error("Post upload failed:", error);
-                toast({ title: "Couldn't save the post", description: UPLOAD_FAILED_MESSAGE, variant: "destructive" });
+                toast({ title: POST_SAVE_FAILED_TITLE, description: UPLOAD_FAILED_MESSAGE, variant: "destructive" });
             }
         });
     };

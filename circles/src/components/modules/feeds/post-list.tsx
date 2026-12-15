@@ -105,6 +105,8 @@ import { Card, CardContent } from "@/components/ui/card"; // Import Card compone
 import Link from "next/link"; // Import Next Link
 import InternalLinkPreview from "./InternalLinkPreview"; // Import InternalLinkPreview
 import SharedPostPreview from "./SharedPostPreview";
+import { POST_DELETE_FAILED_MESSAGE, POST_SAVE_FAILED_TITLE } from "./post-send";
+import { UPLOAD_FAILED_MESSAGE } from "@/lib/utils/run-upload";
 
 export const defaultMentionsInputStyle = {
     control: {
@@ -564,29 +566,45 @@ export const PostItem = ({
         );
     };
 
-    const handleEditSubmit = async (formData: FormData) => {
-        startTransition(async () => {
-            const response = await updatePostAction(formData);
+    // Awaited (PostForm shows the pending state), so the edit window closes only once the save
+    // succeeded: a send that fails (offline, or the upload cut off) says so and keeps the edits.
+    // Returns whether it was saved.
+    const handleEditSubmit = async (formData: FormData): Promise<boolean> => {
+        let response: Awaited<ReturnType<typeof updatePostAction>>;
+        try {
+            response = await updatePostAction(formData);
+        } catch (error) {
+            console.error("Post update failed:", error);
+            toast({ title: POST_SAVE_FAILED_TITLE, description: UPLOAD_FAILED_MESSAGE, variant: "destructive" });
+            return false;
+        }
 
-            if (!response.success) {
-                toast({
-                    title: response.message,
-                    variant: "destructive",
-                });
-                return;
-            } else {
-                toast({
-                    title: "Post updated successfully",
-                    variant: "success",
-                });
-            }
-            setOpenDropdown(false);
+        if (!response.success) {
+            toast({
+                title: response.message,
+                variant: "destructive",
+            });
+            return false;
+        }
+        toast({
+            title: "Post updated successfully",
+            variant: "success",
         });
+        setOpenDropdown(false);
+        return true;
     };
 
     const handleDeleteConfirm = async () => {
         startTransition(async () => {
-            const response = await deletePostAction(post._id);
+            let response: Awaited<ReturnType<typeof deletePostAction>>;
+            try {
+                response = await deletePostAction(post._id);
+            } catch (error) {
+                // Offline: say so; a throw here would crash the page.
+                console.error("Post delete failed:", error);
+                toast({ title: POST_DELETE_FAILED_MESSAGE, variant: "destructive" });
+                return;
+            }
 
             if (!response.success) {
                 toast({
@@ -1032,8 +1050,7 @@ export const PostItem = ({
                     user={user!}
                     initialPost={post}
                     onSubmit={async (formData, targetCircleId) => {
-                        await handleEditSubmit(formData);
-                        setIsEditing(false);
+                        if (await handleEditSubmit(formData)) setIsEditing(false);
                     }}
                     onCancel={() => setIsEditing(false)}
                     moduleHandle="feed"
@@ -1255,8 +1272,7 @@ export const PostItem = ({
                                                         user={user!}
                                                         initialPost={post}
                                                         onSubmit={async (formData, targetCircleId) => {
-                                                            await handleEditSubmit(formData);
-                                                            setIsEditing(false);
+                                                            if (await handleEditSubmit(formData)) setIsEditing(false);
                                                         }}
                                                         onCancel={() => setIsEditing(false)}
                                                         moduleHandle="feed"

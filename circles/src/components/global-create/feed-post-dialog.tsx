@@ -10,6 +10,8 @@ import { UserPrivate } from "@/models/models";
 import { createPostAction } from "@/components/modules/feeds/actions";
 import { useToast } from "@/components/ui/use-toast";
 import { useRouter } from "next/navigation";
+import { POST_SAVE_FAILED_TITLE } from "@/components/modules/feeds/post-send";
+import { UPLOAD_FAILED_MESSAGE } from "@/lib/utils/run-upload";
 
 export function FeedPostDialog() {
     const [dialogState, setDialogState] = useAtom(createPostDialogAtom);
@@ -40,7 +42,17 @@ export function FeedPostDialog() {
         if (postAsCircleId) formData.append("postAsCircleId", postAsCircleId);
 
         startTransition(async () => {
-            const response = await createPostAction(formData);
+            // This runs in the dialog's own transition, after PostForm's try/catch has returned, so a
+            // send that fails (offline, or the upload cut off) is caught here; otherwise it crashed the
+            // whole page. The dialog stays open with the text and photos, to try again.
+            let response: Awaited<ReturnType<typeof createPostAction>>;
+            try {
+                response = await createPostAction(formData);
+            } catch (error) {
+                console.error("Post upload failed:", error);
+                toast({ title: POST_SAVE_FAILED_TITLE, description: UPLOAD_FAILED_MESSAGE, variant: "destructive" });
+                return;
+            }
 
             if (!response.success) {
                 toast({
