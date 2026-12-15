@@ -50,12 +50,15 @@ type TrackRowProps = {
     openComments?: boolean;
     highlightCommentId?: string;
     // From a song link without a comment (?track=<id>, e.g. a shared song): bring the row into view
-    // and highlight it for a moment; the comments stay closed.
+    // and highlight it until the visitor first taps, clicks or scrolls; the comments stay closed.
     highlight?: boolean;
 };
 
-// How long a linked song stays highlighted.
-export const SONG_HIGHLIGHT_MS = 2500;
+// What ends a linked song's highlight (Tim, 2026-12-15: it stays until the visitor first does
+// something, rather than fading after 2.5 s): a tap or click anywhere, or scrolling by wheel,
+// trackpad, touch or keyboard. Not the "scroll" event itself: bringing the row into view, and the
+// page settling as pictures load, fire that too, which would end the highlight before anyone saw it.
+export const SONG_HIGHLIGHT_END_EVENTS = ["pointerdown", "wheel", "touchmove", "keydown"] as const;
 
 const formatDuration = (durationSec?: number): string | null => {
     if (!durationSec || durationSec <= 0) return null;
@@ -111,8 +114,17 @@ export const TrackRow: React.FC<TrackRowProps> = ({
         if (!highlight) return;
         setIsHighlighted(true);
         rowRef.current?.scrollIntoView({ block: "center" });
-        const timer = setTimeout(() => setIsHighlighted(false), SONG_HIGHLIGHT_MS);
-        return () => clearTimeout(timer);
+        const end = () => {
+            setIsHighlighted(false);
+            stop();
+        };
+        const stop = () => {
+            for (const type of SONG_HIGHLIGHT_END_EVENTS) window.removeEventListener(type, end, true);
+        };
+        for (const type of SONG_HIGHLIGHT_END_EVENTS) {
+            window.addEventListener(type, end, { capture: true, passive: true });
+        }
+        return stop;
     }, [highlight]);
 
     // Opening the comments clears the unread count (and marks those bells read).

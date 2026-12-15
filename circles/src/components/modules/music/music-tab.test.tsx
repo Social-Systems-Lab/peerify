@@ -285,11 +285,13 @@ describe("a song-comment link", () => {
         expect(html).not.toContain("data-highlighted");
     });
 
-    test("the highlighted row scrolls into view and fades after a moment", () => {
+    test("the highlighted row scrolls into view and stays until the visitor does something", () => {
         const source = readFileSync(join(process.cwd(), "src/components/modules/music/track-row.tsx"), "utf8");
         const effect = source.slice(source.indexOf("if (!highlight) return;"));
         expect(effect.slice(0, 300)).toContain("rowRef.current?.scrollIntoView");
-        expect(effect.slice(0, 300)).toContain("setTimeout(() => setIsHighlighted(false), SONG_HIGHLIGHT_MS)");
+        expect(effect.slice(0, 700)).toContain("window.addEventListener(type, end, { capture: true, passive: true })");
+        expect(effect.slice(0, 700)).not.toContain("setTimeout");
+        // In use: song-highlight.test.tsx.
     });
 
     test("no link: no comments open", async () => {
