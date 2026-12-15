@@ -6,7 +6,8 @@ Live at: https://peerify.one  ·  Staging: https://staging.peerify.one
 ## Current Status (2026-12-15)
 - **Prod is on `d12a3602`** (Share a song and its tweaks, admin links, Announcements megaphone), working (Tim, 2026-12-15).
 - **Week items (2026-12-15, cont. 2): pushed to `staging` (`d12a3602..3891b863`):** the Main tag for admins only, fresh play links (item 82), the upload crash guard (item 83). Items 1 and 2 were already live. See the 2026-12-15 (cont. 2) entry.
-- **Item 64 (2026-12-15, cont. 3): built after Tim's go-ahead, local commits, NOT pushed yet.** Existing followers can be invited as Admin or Moderator; invitations expire after 30 days and are cancelled on demotion or removal. See the 2026-12-15 (cont. 3) entry.
+- **Offline crash fix and app-wide error page (2026-12-15, cont. 4): local commits, NOT pushed yet.** Followers count (6 vs 4 on tim-solo): investigated read-only, fix waiting for Tim. See the 2026-12-15 (cont. 4) entry.
+- **Item 64 (2026-12-15, cont. 3): pushed to `staging` (`3891b863..d9780196`).** Existing followers can be invited as Admin or Moderator; invitations expire after 30 days and are cancelled on demotion or removal. See the 2026-12-15 (cont. 3) entry.
 - Production: https://peerify.one, on the Cleura server `peerify-prod`. Staging: https://staging.peerify.one, on the Cleura server `peerify-staging`. On both, the app runs from `/srv/peerify/app/circles` as the `peerify` user, under PM2 (`peerify` :3000, `peerify-staging` :3001). Tim deploys.
 - Claude works in `~/work/peerify` on `peerify-staging`, branch `staging`, and pushes to `staging` only. See `CLAUDE.md` for the rules (no edits under `/srv/peerify`, no secrets, no database commands without asking).
 - The old Hetzner box (`peerify-old`) is unreachable and being retired. Entries before 2026-11-02 describe it: `~/apps/...` paths, prod and staging on one box, files in its `~/cc-reports`.
@@ -90,7 +91,24 @@ Live at: https://peerify.one  ·  Staging: https://staging.peerify.one
 
 ---
 
-## 2026-12-15 (cont. 3) — Item 64: invite existing followers as admins (staging, local commits)
+## 2026-12-15 (cont. 4) — Offline crash on the Noticeboard; app-wide error page; Followers count (staging, local commits)
+
+**Tim's finding (iPhone, Wi-Fi off):** tapping Post with a photo on tim-solo's Noticeboard gave Next's white "Application error" page. Investigated read-only first (`20261215-offline-crash.tar.gz`), then built with his yes.
+
+**Cause:** `FeedPostDialog.handleSubmit` sent the post inside its own `startTransition` and returned at once, so PostForm's item 83 try/catch had already finished when `createPostAction` failed (Safari offline: `TypeError: Load failed`). The throw reached React; FeedPostDialog lives in the root layout and there was no `global-error.tsx`. Since June 2025 (`17b8c692`); prod has it. PostItem's edit and delete sent the same way (the edit window even closed before the save answered).
+
+**Commits:**
+- `b0c79fb4` Noticeboard: FeedPostDialog catches a failed send ("Couldn't save the post", window kept open); PostItem edit awaited, closes only on success; delete says "Couldn't delete the post…". `post-send-offline.test.tsx` (8): jsdom inside an error boundary, the action rejecting like Safari offline; plus a check that every `<PostForm` caller guards its send. Against the old code 1 and 2 tests fail.
+- `73fb8a33` `app/error.tsx` and `app/global-error.tsx` with `AppErrorScreen`: "You seem to be offline, or something went wrong. Try again.", Try again (reset) and Reload page; offline wording from `navigator.onLine`; no error text, digest or stack shown (console only). Tests (7).
+- This docs commit. BACKLOG 87 (the ~110 other unguarded background sends) and 88 (the Followers count).
+
+**Followers count, read-only (Tim's OK; as `peerify_backup`, numbers only):** tim-solo's stored `members` counter is 6, membership rows 4, all with a profile (no deleted accounts, no duplicates, nobody hidden: the list shows every row with a profile). Only 1 of 43 staging circles is off (+2). Every current delete path lowers or recounts the counter (removeMember, deleteCircle since `cac998d6` 2026-07-19, account erasure, purge, leftover cleanup); tim-solo dates from June 2026, before that fix, so a lost follow from that time is the likely source, but the data can't prove it. `members` has no unique index on (circleId, userDid). Proposed fix in the report; not built, no data changed.
+
+**State:** local commits on `staging`, NOT pushed (Tim's OK needed). Tim deploys.
+
+---
+
+## 2026-12-15 (cont. 3) — Item 64: invite existing followers as admins (staging, pushed)
 
 **Tim's answers to the plan:** go ahead; pending invitations expire after 30 days; keep "accepted connections only".
 
@@ -104,7 +122,7 @@ Live at: https://peerify.one  ·  Staging: https://staging.peerify.one
 - Fake DB: `$addToSet` with `$each`. Two fixtures got a `createdAt`.
 - Tests: `members/admin-invite-followers.test.ts` (19). Mutation checks: removing the demotion cancel, the accept expiry check, or the merge each fails tests.
 
-**State:** local commits on `staging`, NOT pushed (Tim's OK needed). Tim deploys.
+**State:** pushed to `staging` (`3891b863..d9780196`, Tim said yes). Tim deploys.
 
 ---
 
