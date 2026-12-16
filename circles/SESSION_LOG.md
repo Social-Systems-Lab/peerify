@@ -6,7 +6,8 @@ Live at: https://peerify.one  ·  Staging: https://staging.peerify.one
 ## Current Status (2026-12-16)
 - **Prod is on `d12a3602`** (Share a song and its tweaks, admin links, Announcements megaphone), working (Tim, 2026-12-15).
 - **Week items (2026-12-15, cont. 2): pushed to `staging` (`d12a3602..3891b863`):** the Main tag for admins only, fresh play links (item 82), the upload crash guard (item 83). Items 1 and 2 were already live. See the 2026-12-15 (cont. 2) entry.
-- **Band posts open on their own page (BACKLOG 92, 2026-12-16, cont. 2): local commits, NOT pushed yet.** One author rule for the lists and the post page. See the 2026-12-16 (cont. 2) entry.
+- **Signed-out Noticeboard (BACKLOG 94, 2026-12-16, cont. 3): local commits, NOT pushed yet.** Signed-out visitors get the feed by its access rule. See the 2026-12-16 (cont. 3) entry.
+- **Band posts open on their own page (BACKLOG 92, 2026-12-16, cont. 2): pushed to `staging` (`243afa13..c93d3189`).** One author rule for the lists and the post page. See the 2026-12-16 (cont. 2) entry.
 - **Noticeboard order and old posts (2026-12-16, cont.): pushed to `staging` (`175bcd76..243afa13`).** The Noticeboard is strictly newest by date posted. See the 2026-12-16 (cont.) entry.
 - **Noticeboard on phones and its sort tabs (2026-12-16): pushed to `staging` (`eb7be5ca..175bcd76`); Tim's staging check passed.** See the 2026-12-16 entry.
 - **Followers count fix (item 88, 2026-12-15, cont. 5): pushed to `staging` (`accb0fb4..eb7be5ca`).** Tim ran the repair on staging (fixed 1, tim-solo 4 of 4); prod after the release. See the 2026-12-15 (cont. 5) entry.
@@ -95,6 +96,24 @@ Live at: https://peerify.one  ·  Staging: https://staging.peerify.one
 
 ---
 
+## 2026-12-16 (cont. 3) — Signed-out Noticeboard never loaded, BACKLOG 94; @mentions; tim-solo's count (staging, local commits)
+
+**Tim's staging findings on `c93d3189`:** (1) signed out, `/circles/tim-solo/feed` stays on "Feed loading…"; (2) @ in the Noticeboard post box shows no names; (3) tim-solo's header said "6 Followers" signed out.
+
+**1. Cause (read-only first):** `getFeedByHandleAction` returned `null` to anyone signed out (`if (!userDid) return null`, since `be843c75`, March 2025), so `FeedsModule` never got its feed and stayed on its loading text. Not `ebd6f019`, `c0a141a1` or `3cc21b83`. The staging error log (`/home/peerify/.pm2/logs/peerify-staging-error.log`, read with `sudo grep`) had no feed errors: only two `[peerify audio stream] failed … NotFound` entries at 11:52, unrelated. `getPostsAction` already let visitors in by the feed's access rule. Community waited the same way; Crew shows the Join Crew page to visitors (server-side `crew.tsx`).
+
+**Commits:**
+- Fix: `getFeedByHandleAction` lets the feed's access rule decide for visitors too (`isAuthorized` already handles no viewer; Noticeboard and Community `view` default to `everyone`, Crew to admins/moderators/crew). `feeds.tsx` and `community.tsx` show "Nothing to show here." once the feed was asked for and refused or missing (a circle never visited signed in may have no feed yet: the pages create one only for signed-in viewers). Also `listedPostAuthorMatch(undefined)` no longer carries `{ createdBy: undefined }` (MongoDB reads it as "missing or null"). Tests: `signed-out-noticeboard.test.tsx` (7, jsdom with the real server actions and the real `isAuthorized`, fake db): Noticeboard posts signed out; a Noticeboard or Community closed by rules says "Nothing to show here."; no feed → the same; Crew refused; Community open by default. Mutation: old action guard back → 3 fail; old loading-for-ever pages → 3 fail. `post-page-band-author.test.ts` +1 (12).
+- This docs commit: BACKLOG 94 (P1), item 54 note, item 92 status.
+
+**2. @mentions:** switched off for launch in the post box (`post-form.tsx`, "Mentions intentionally disabled for launch") and in post comments; item 54 already says so. Item 54 updated with the staging check. Nothing built.
+
+**3. tim-solo's count (read-only, backup user, numbers only):** stored `circles.members` 4, follower rows 4 (4 people, 4 existing accounts); one circle with that handle. A signed-out GET of `/circles/tim-solo`, `/feed` and `/home` on :3001 carries `"members":4`. No proxy cache in nginx. So the repair did apply; the 6 was most likely seen before it, or in a window opened earlier.
+
+**State:** local commits on `staging`, NOT pushed (Tim's OK needed). Report `20261216-signed-out-feed.tar.gz`.
+
+---
+
 ## 2026-12-16 (cont. 2) — Band posts open on their own page, BACKLOG 92 (staging, local commits)
 
 **Tim's go-ahead:** the fix as proposed in `20261216-old-posts.tar.gz`; the Access denied wording later (BACKLOG 93, P3).
@@ -105,7 +124,7 @@ Live at: https://peerify.one  ·  Staging: https://staging.peerify.one
 
 **Expected on staging after deploy:** the 21 band-only posts (6 Noticeboard, 10 Community, 5 Crew) open on their own page for the same viewers as the lists; past mentions don't send bells retroactively.
 
-**State:** local commits on `staging`, NOT pushed (Tim's OK needed). Tim deploys. Staging check in `20261216-band-author-fix.tar.gz`.
+**State:** pushed to `staging` (`243afa13..c93d3189`) on Tim's yes. Tim deploys. Staging check in `20261216-band-author-fix.tar.gz`.
 
 ---
 
