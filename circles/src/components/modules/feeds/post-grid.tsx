@@ -77,9 +77,12 @@ export function PostGrid({ posts, circle, feed, isLoading }: PostGridProps) {
         }),
     };
 
+    // On a phone a tap opens the post's own page (the post, its comments, ⋯ with Edit, and "Back to
+    // Noticeboard"); on a laptop, the popup below. Until 16 Dec 2026 a phone went to the Noticeboard
+    // with #post-<id>, which the grid has no anchor for, so it just reloaded at the top.
     const handlePostClick = (post: PostDisplay) => {
         if (isMobile) {
-            router.push(`/circles/${circle?.handle || (post as any).circleHandle}/feed#post-${post._id}`);
+            router.push(`/circles/${circle?.handle || (post as any).circleHandle}/post/${post._id}`);
             return;
         }
 

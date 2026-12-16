@@ -852,12 +852,14 @@ export const PostItem = ({
     const circleHandle = circle?.handle ?? (post as any)?.circle?.handle ?? (post as any)?.circleHandle;
     const postId = post?._id;
 
-    const handleNavigateToNoticeboard = useCallback(() => {
+    // Edit from the side preview opens the post's own page, where ⋯ → Edit works; the Noticeboard
+    // (a grid since January 2026) has no #post-<id> anchors, so the old link landed at its top.
+    // Unreachable today: since July 2026 the side preview shows no ⋯ menu (showAdminActions).
+    const handleOpenPostPage = useCallback(() => {
         if (!circleHandle) {
             return;
         }
-        const anchor = postId ? `#post-${postId}` : "";
-        const targetUrl = `/circles/${circleHandle}/feed${anchor}`;
+        const targetUrl = postId ? `/circles/${circleHandle}/post/${postId}` : `/circles/${circleHandle}/feed`;
         setContentPreview(undefined);
         setFeedPanelDocked(false);
         router.push(targetUrl);
@@ -992,7 +994,7 @@ export const PostItem = ({
                                         onSelect={(e) => {
                                             e.stopPropagation();
                                             if (inPreview && !isDetailView) {
-                                                handleNavigateToNoticeboard();
+                                                handleOpenPostPage();
                                             } else {
                                                 setIsEditing(true);
                                             }
