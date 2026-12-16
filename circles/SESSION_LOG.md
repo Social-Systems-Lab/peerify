@@ -6,7 +6,8 @@ Live at: https://peerify.one  ·  Staging: https://staging.peerify.one
 ## Current Status (2026-12-16)
 - **Prod is on `d12a3602`** (Share a song and its tweaks, admin links, Announcements megaphone), working (Tim, 2026-12-15).
 - **Week items (2026-12-15, cont. 2): pushed to `staging` (`d12a3602..3891b863`):** the Main tag for admins only, fresh play links (item 82), the upload crash guard (item 83). Items 1 and 2 were already live. See the 2026-12-15 (cont. 2) entry.
-- **Noticeboard order and old posts (2026-12-16, cont.): local commits, NOT pushed yet.** The Noticeboard is strictly newest by date posted. Band posts refused on their own page (BACKLOG 92): investigated read-only, fix waiting for Tim. See the 2026-12-16 (cont.) entry.
+- **Band posts open on their own page (BACKLOG 92, 2026-12-16, cont. 2): local commits, NOT pushed yet.** One author rule for the lists and the post page. See the 2026-12-16 (cont. 2) entry.
+- **Noticeboard order and old posts (2026-12-16, cont.): pushed to `staging` (`175bcd76..243afa13`).** The Noticeboard is strictly newest by date posted. See the 2026-12-16 (cont.) entry.
 - **Noticeboard on phones and its sort tabs (2026-12-16): pushed to `staging` (`eb7be5ca..175bcd76`); Tim's staging check passed.** See the 2026-12-16 entry.
 - **Followers count fix (item 88, 2026-12-15, cont. 5): pushed to `staging` (`accb0fb4..eb7be5ca`).** Tim ran the repair on staging (fixed 1, tim-solo 4 of 4); prod after the release. See the 2026-12-15 (cont. 5) entry.
 - **Offline crash fix and app-wide error page (2026-12-15, cont. 4): pushed to `staging` (`d9780196..accb0fb4`).**
@@ -94,6 +95,20 @@ Live at: https://peerify.one  ·  Staging: https://staging.peerify.one
 
 ---
 
+## 2026-12-16 (cont. 2) — Band posts open on their own page, BACKLOG 92 (staging, local commits)
+
+**Tim's go-ahead:** the fix as proposed in `20261216-old-posts.tar.gz`; the Access denied wording later (BACKLOG 93, P3).
+
+**Commits:**
+- `ebd6f019` `src/lib/data/post-author-rule.ts`: `isListedPostAuthor(author, createdBy, viewerDid)` (verified, member, `metadata.peerify.managedIdentity`, or the viewer; no author → false) for `canUserViewPost`, and `listedPostAuthorMatch(viewerDid)` for the `$match` in `getPosts` and `getPostsFromMultipleFeeds` (same clauses as before, now shared). No data change; userGroups and the module check untouched. Fixes for band posts: the post page, the discussion page, shared-post and internal previews, `notifyPostMentions`/`notifyCommentMentions`. Test `post-page-band-author.test.ts` (11; page rendered through the real page with session and module permission stubbed). Mutation: without the band clause 8 fail; with the old page check 6 fail (the agreement test checks the rule itself).
+- This docs commit: BACKLOG 92 status, new 93 (P3) Access denied wording.
+
+**Expected on staging after deploy:** the 21 band-only posts (6 Noticeboard, 10 Community, 5 Crew) open on their own page for the same viewers as the lists; past mentions don't send bells retroactively.
+
+**State:** local commits on `staging`, NOT pushed (Tim's OK needed). Tim deploys. Staging check in `20261216-band-author-fix.tar.gz`.
+
+---
+
 ## 2026-12-16 (cont.) — Noticeboard strictly by date posted; band posts refused on their own page (staging, local commits)
 
 **Tim's staging round:** follower repair ran on staging (fixed 1, tim-solo 4/4); the phone fix and hidden tabs work.
@@ -102,7 +117,7 @@ Live at: https://peerify.one  ·  Staging: https://staging.peerify.one
 
 **2. Old posts "Access denied" (read-only; nothing built, no data changed):** the refused posts are those authored by a band identity (`createdBy` = the band's did), not old ones: tim-solo has 5 band posts (20 Jul – 13 Dec) and 3 by one personal account (8 Jul – 16 Dec). `canUserViewPost` (feed.ts) requires the author to be verified, a member or the viewer; band identities are neither (staging: 0 of 20 band records verified or member). `getPosts`/`getPostsFromMultipleFeeds` also accept `metadata.peerify.managedIdentity` since `b5b108d1` (2026-07-20), which missed `canUserViewPost`. The page's redirect always says `module=feed`, hence the misleading message. Same check refuses: discussion pages, shared-post previews, internal post previews, and `notifyPostMentions`/`notifyCommentMentions` (no bells for mentions in band posts or their comments). Not a leak: the lists include bands on purpose, userGroups gating is the same on both sides, and posting as a band needs a verified account. Staging counts (`sudo` mongosh as `peerify_backup`, numbers only): 115 posts, 21 band-only (Noticeboard 6, Community 10, Crew 5; 5 not public), 2 circles, 3 band authors; 2 posts whose author is gone (refused and hidden on both sides). Prod count script in `20261216-old-posts.tar.gz`. BACKLOG 92 (P1). Fix proposed there, not built.
 
-**State:** local commits on `staging`, NOT pushed (Tim's OK needed). Tim deploys.
+**State:** pushed to `staging` (`175bcd76..243afa13`, Tim said yes). Tim deploys. The fix for 2 was built next: see the 2026-12-16 (cont. 2) entry.
 
 ---
 
