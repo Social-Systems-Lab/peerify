@@ -3,10 +3,11 @@
 Live at: https://peerify.one  ·  Staging: https://staging.peerify.one
 (This log was migrated from the Kamooni/Circles repo during the 2026-06 split; entries before ~June 2026 describe Kamooni lineage and shared Circles work.)
 
-## Current Status (2026-12-15)
+## Current Status (2026-12-16)
 - **Prod is on `d12a3602`** (Share a song and its tweaks, admin links, Announcements megaphone), working (Tim, 2026-12-15).
 - **Week items (2026-12-15, cont. 2): pushed to `staging` (`d12a3602..3891b863`):** the Main tag for admins only, fresh play links (item 82), the upload crash guard (item 83). Items 1 and 2 were already live. See the 2026-12-15 (cont. 2) entry.
-- **Followers count fix (item 88, 2026-12-15, cont. 5): local commits, NOT pushed yet.** The repair script is NOT run anywhere; Tim runs it, staging first. See the 2026-12-15 (cont. 5) entry.
+- **Noticeboard on phones and its sort tabs (2026-12-16): local commits, NOT pushed yet.** A tap on a post on a phone opens its own page; the Noticeboard's sort tabs are hidden (newest first). BACKLOG items 89 (Load more) and 90 (pinned posts first) added. See the 2026-12-16 entry.
+- **Followers count fix (item 88, 2026-12-15, cont. 5): pushed to `staging` (`accb0fb4..eb7be5ca`).** The repair script is NOT run anywhere; Tim runs it, staging first. See the 2026-12-15 (cont. 5) entry.
 - **Offline crash fix and app-wide error page (2026-12-15, cont. 4): pushed to `staging` (`d9780196..accb0fb4`).**
 - **Item 64 (2026-12-15, cont. 3): pushed to `staging` (`3891b863..d9780196`).** Existing followers can be invited as Admin or Moderator; invitations expire after 30 days and are cancelled on demotion or removal. See the 2026-12-15 (cont. 3) entry.
 - Production: https://peerify.one, on the Cleura server `peerify-prod`. Staging: https://staging.peerify.one, on the Cleura server `peerify-staging`. On both, the app runs from `/srv/peerify/app/circles` as the `peerify` user, under PM2 (`peerify` :3000, `peerify-staging` :3001). Tim deploys.
@@ -92,6 +93,19 @@ Live at: https://peerify.one  ·  Staging: https://staging.peerify.one
 
 ---
 
+## 2026-12-16 — Noticeboard: posts on a phone, sort tabs hidden (staging, local commits)
+
+**Tim's findings:** on his iPhone, tapping a post on a Noticeboard jumped back to the top, so the post and its Edit were out of reach; and the Top / Near / New / Activity / Resonates tabs confuse people. Investigated read-only first (`20261216-mobile-posts.tar.gz`), then built with his yes, option (a) for the order (today's "New").
+
+**Commits:**
+- `d74f0199` `post-grid.tsx`: on a phone a tap goes to `/circles/<handle>/post/<id>` instead of `/feed#post-<id>` (the grid has no such anchor, so it reloaded at the top; since `7d91d08e`, January 2026, prod too). The side preview's Edit link (`handleOpenPostPage`, `post-list.tsx`) goes there too; unreachable today. Test `post-open-on-phone.test.tsx` (3).
+- `3cc21b83` `SHOW_NOTICEBOARD_SORT_TABS = false` (`feed.tsx`) hides the circle Noticeboard's `<ListFilter>`; `feeds.tsx` then always asks for "new" and ignores `?sort=`. The aggregate Feed (`SHOW_FEED_SORT_TABS`, October), Events, the Circles list and Followers are unchanged. Test `noticeboard-sort-tabs.test.tsx` (4). The previous session crashed with the switch still `true` in the working copy; set to `false` before committing. Mutation: the old `?sort=` reading fails the `?sort=top` test; with the switch on, the mount tests hang in jsdom (a busy loop when the tab bar and grid render together), noted in the test.
+- This docs commit: BACKLOG items 89 (Load more: the Noticeboard fetches only 20 posts) and 90 (pinned posts aren't kept at the top), both P2, from the investigation.
+
+**State:** local commits on `staging`, NOT pushed (Tim's OK needed). Tim deploys. Staging checklist in `20261216-mobile-posts-fix.tar.gz`.
+
+---
+
 ## 2026-12-15 (cont. 5) — Followers count fix, item 88 (staging, local commits)
 
 **Tim's go-ahead:** steps 1–4 as proposed; the repair script committed but never run with apply by Claude (Tim runs it, staging first).
@@ -104,7 +118,7 @@ Live at: https://peerify.one  ·  Staging: https://staging.peerify.one
 
 **Expected on staging (from the read-only counts):** dry run 43 circles, 1 off (tim-solo 6 → 4), 0 deleted-account rows, 0 duplicates, `EXPECT_COUNT=1`. Once this code is deployed, a follow or unfollow on tim-solo fixes it by itself and the dry run says 0.
 
-**State:** local commits on `staging`, NOT pushed (Tim's OK needed). Tim deploys and runs the script.
+**State:** pushed to `staging` (`accb0fb4..eb7be5ca`, Tim said yes). Tim deploys and runs the script.
 
 ---
 
