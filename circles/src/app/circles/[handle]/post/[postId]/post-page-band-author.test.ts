@@ -201,6 +201,12 @@ describe("the list and the page agree", () => {
         expect(isListedPostAuthor(AUTHORS.unverified as any, UNVERIFIED, UNVERIFIED)).toBe(true);
         expect(isListedPostAuthor(null, GONE, GONE)).toBe(false);
     });
+
+    test("signed out, the list's rule has no 'createdBy' clause (it would match posts with no author field)", () => {
+        const signedOut = listedPostAuthorMatch(undefined).$or;
+        expect(signedOut.some((clause) => "createdBy" in clause)).toBe(false);
+        expect(listedPostAuthorMatch(ADMIN).$or.some((clause) => (clause as any).createdBy === ADMIN)).toBe(true);
+    });
 });
 
 describe("@mention bells in band posts", () => {

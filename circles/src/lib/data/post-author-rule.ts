@@ -31,6 +31,7 @@ export const listedPostAuthorMatch = (viewerDid: string | undefined) => ({
         { "authorDetails.isVerified": true },
         { "authorDetails.isMember": true },
         { "authorDetails.metadata.peerify.managedIdentity": true },
-        { createdBy: viewerDid },
+        // Only for a signed-in viewer: { createdBy: undefined } would match posts with no author field.
+        ...(viewerDid ? [{ createdBy: viewerDid }] : []),
     ],
 });

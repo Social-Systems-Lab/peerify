@@ -17,6 +17,8 @@ type PageProps = {
 export default function FeedsModule(props: PageProps) {
     const { circle, searchParams: searchParamsProp } = props;
     const [feed, setFeed] = useState<any>(null);
+    // false until the feed is asked for: a refused or missing feed then shows a note, not "loading" forever
+    const [feedChecked, setFeedChecked] = useState(false);
     const [posts, setPosts] = useState<PostDisplay[]>([]);
     const [sorting, setSorting] = useState<SortingOptions>("new");
     const [isPending, startTransition] = useTransition();
@@ -51,6 +53,7 @@ export default function FeedsModule(props: PageProps) {
                 setSorting(initialSort);
                 setIsLoading(true);
             }
+            setFeedChecked(true);
         }
         fetchInitialData();
     }, [circle, searchParamsProp]);
@@ -66,7 +69,7 @@ export default function FeedsModule(props: PageProps) {
     if (!feed) {
         return (
             <div className="flex flex-1 items-center justify-center">
-                <div className="text-sm text-gray-500">Feed loading…</div>
+                <div className="text-sm text-gray-500">{feedChecked ? "Nothing to show here." : "Feed loading…"}</div>
             </div>
         );
     }

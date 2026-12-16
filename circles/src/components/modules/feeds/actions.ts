@@ -1270,8 +1270,10 @@ export async function getPostAction(postId: string): Promise<Post | null> {
  * Get a feed by handle and circle ID
  */
 export async function getFeedByHandleAction(circleId: string, feedHandle: string): Promise<Feed | null> {
+    // Signed-out visitors too: the feed's own access rule decides below (a Noticeboard is open to
+    // "everyone" by default; Crew isn't). Refusing them here left a profile's Noticeboard on
+    // "Feed loading…" for anyone signed out. getPostsAction applies the same rule to the posts.
     const userDid = await getAuthenticatedUserDid();
-    if (!userDid) return null;
 
     try {
         const feed = await getFeedByHandle(circleId, feedHandle);

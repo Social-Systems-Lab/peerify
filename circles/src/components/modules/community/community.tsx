@@ -18,6 +18,8 @@ type PageProps = {
 export default function CommunityModule(props: PageProps) {
     const { circle } = props;
     const [feed, setFeed] = useState<any>(null);
+    // false until the feed is asked for: a refused or missing feed then shows a note, not "loading" forever
+    const [feedChecked, setFeedChecked] = useState(false);
     const [posts, setPosts] = useState<PostDisplay[]>([]);
     const [isPending, startTransition] = useTransition();
     const [isLoading, setIsLoading] = useState(true);
@@ -42,6 +44,7 @@ export default function CommunityModule(props: PageProps) {
             if (communityFeed) {
                 setFeed(communityFeed);
             }
+            setFeedChecked(true);
         }
         fetchInitialData();
     }, [circle]);
@@ -53,7 +56,9 @@ export default function CommunityModule(props: PageProps) {
     if (!feed) {
         return (
             <div className="flex flex-1 items-center justify-center">
-                <div className="text-sm text-gray-500">Community loading…</div>
+                <div className="text-sm text-gray-500">
+                    {feedChecked ? "Nothing to show here." : "Community loading…"}
+                </div>
             </div>
         );
     }
