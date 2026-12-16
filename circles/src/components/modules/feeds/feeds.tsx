@@ -2,7 +2,7 @@
 
 "use client"; // This component now uses client-side state for filters
 
-import { FeedComponent } from "./feed";
+import { FeedComponent, SHOW_NOTICEBOARD_SORT_TABS } from "./feed";
 import { getPostsAction, getFeedByHandleAction } from "./actions";
 import { Circle, SortingOptions, PostDisplay } from "@/models/models";
 import { useState, useEffect, useTransition, useCallback } from "react";
@@ -43,7 +43,11 @@ export default function FeedsModule(props: PageProps) {
             if (defaultFeed) {
                 setFeed(defaultFeed);
                 const searchParams = await searchParamsProp;
-                const initialSort = (searchParams?.sort as SortingOptions) || "new";
+                // With the sort tabs hidden, always "new": a leftover ?sort=top in a link can't pick
+                // an order nobody can see or change back.
+                const initialSort = SHOW_NOTICEBOARD_SORT_TABS
+                    ? (searchParams?.sort as SortingOptions) || "new"
+                    : "new";
                 setSorting(initialSort);
                 setIsLoading(true);
             }

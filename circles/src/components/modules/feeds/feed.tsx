@@ -27,6 +27,12 @@ import { ChevronDown } from "lucide-react";
 // to show them again.
 const SHOW_FEED_SORT_TABS = false;
 
+// Pre-launch (Tim, 2026-12-16): the same tabs are hidden on a profile's Noticeboard too, which then
+// always uses "new" (newest first; a post with a new comment moves back up) and ignores a leftover
+// ?sort= in a link (feeds.tsx). Hidden, not deleted: flip this to show them again. Events, the
+// Circles list and Followers keep their tabs.
+export const SHOW_NOTICEBOARD_SORT_TABS = false;
+
 export type FeedComponentProps = {
     circle: Circle;
     posts: PostDisplay[];
@@ -104,18 +110,20 @@ export const FeedComponent = ({
                         </div>
                     </div>
                 )}
-                <div className="flex w-full justify-center">
-                    <div className="w-full max-w-[700px]">
-                        <ListFilter
-                            key={defaultSort}
-                            defaultValue={defaultSort}
-                            onFilterChange={onFilterChange ?? handleFilterChange}
-                            onSdgChange={onSdgChange ?? handleSdgSelectionChange}
-                            selectedSdgs={selectedSdgsExternal ?? selectedSdgs}
-                            showSdgFilter={false}
-                        />
+                {SHOW_NOTICEBOARD_SORT_TABS && (
+                    <div className="flex w-full justify-center">
+                        <div className="w-full max-w-[700px]">
+                            <ListFilter
+                                key={defaultSort}
+                                defaultValue={defaultSort}
+                                onFilterChange={onFilterChange ?? handleFilterChange}
+                                onSdgChange={onSdgChange ?? handleSdgSelectionChange}
+                                selectedSdgs={selectedSdgsExternal ?? selectedSdgs}
+                                showSdgFilter={false}
+                            />
+                        </div>
                     </div>
-                </div>
+                )}
 
                 {viewMode === "grid" ? (
                     <PostGrid posts={posts} feed={feed} circle={circle} isLoading={false} />
