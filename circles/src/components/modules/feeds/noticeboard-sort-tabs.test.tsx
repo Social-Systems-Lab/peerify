@@ -1,6 +1,7 @@
 // Run: IS_BUILD=true bun test src/components/modules/feeds/noticeboard-sort-tabs.test.tsx
 // Pre-launch (Tim, 2026-12-16): a profile's Noticeboard shows no Top / Near / New / Activity /
-// Resonates tabs and always asks for "new" posts, even when a link still carries ?sort=. Hidden
+// Resonates tabs and always asks for "new" posts, even when a link still carries ?sort=. "new" on the
+// Noticeboard is strictly newest by date posted (server side: noticeboard-order.test.ts). Hidden
 // behind SHOW_NOTICEBOARD_SORT_TABS (feed.tsx), not deleted. Events, the Circles list and Followers
 // keep their tabs. Mounted in jsdom with the server actions stubbed.
 // Note: with the switch set to true, "the switch is off" fails and the mount tests then hang in

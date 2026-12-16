@@ -28,8 +28,8 @@ import { ChevronDown } from "lucide-react";
 const SHOW_FEED_SORT_TABS = false;
 
 // Pre-launch (Tim, 2026-12-16): the same tabs are hidden on a profile's Noticeboard too, which then
-// always uses "new" (newest first; a post with a new comment moves back up) and ignores a leftover
-// ?sort= in a link (feeds.tsx). Hidden, not deleted: flip this to show them again. Events, the
+// always uses "new" (newest by date posted; a comment never moves a post, getPostsWithMetrics) and
+// ignores a leftover ?sort= in a link (feeds.tsx). Hidden, not deleted: flip this to show them again. Events, the
 // Circles list and Followers keep their tabs.
 export const SHOW_NOTICEBOARD_SORT_TABS = false;
 

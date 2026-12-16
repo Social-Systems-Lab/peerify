@@ -1582,6 +1582,14 @@ export const getPostsWithMetrics = async (
         post.metrics = await getMetrics(user, post, currentDate, sort);
     }
 
+    // A profile's Noticeboard (no postType) with "new": strictly newest by date posted, so a comment
+    // never moves a post (Tim, 2026-12-16). The rank would use lastActivityAt, which every comment
+    // sets, whenever a post carries it. Community, Crew and the aggregate Feed keep the rank.
+    if (sort === "new" && !postType) {
+        posts.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+        return posts;
+    }
+
     // sort posts by rank
     posts.sort((a, b) => (a.metrics?.rank ?? 0) - (b.metrics?.rank ?? 0));
     return posts;
