@@ -1,6 +1,7 @@
 // feed.ts - Feed data access functions
 import { Feeds, Posts, Comments, Reactions, Circles, Members, Proposals, Issues, Tasks, Events } from "./db"; // Added Tasks
 import { ObjectId } from "mongodb";
+import { isListedPostAuthor, listedPostAuthorMatch } from "./post-author-rule";
 import {
     Feed,
     Post,
@@ -377,12 +378,10 @@ export const canUserViewPost = async (post: Post, userDid?: string): Promise<boo
         return false;
     }
 
+    // The same author rule as the feed lists: verified, member, band, or the viewer. A post whose
+    // author is gone is refused, as the lists drop it (post-author-rule.ts).
     const author = await getUserByDid(post.createdBy);
-    if (!author) {
-        return false;
-    }
-
-    if (!author.isVerified && !author.isMember && post.createdBy !== userDid) {
+    if (!isListedPostAuthor(author, post.createdBy, userDid)) {
         return false;
     }
 
@@ -1152,16 +1151,9 @@ export async function getPostsFromMultipleFeeds(
         },
         { $unwind: "$authorDetails" },
 
-        // Filter for verified or member authors, or if the post is by the current user
+        // Only authors who are verified, members or bands, or the viewer: one rule with canUserViewPost
         {
-            $match: {
-                $or: [
-                    { "authorDetails.isVerified": true },
-                    { "authorDetails.isMember": true },
-                    { "authorDetails.metadata.peerify.managedIdentity": true },
-                    { createdBy: userDid },
-                ],
-            },
+            $match: listedPostAuthorMatch(userDid),
         },
 
         // Lookup user reactions
@@ -1639,16 +1631,9 @@ export const getPosts = async (
         },
         { $unwind: "$authorDetails" },
 
-        // Filter for verified or member authors, or if the post is by the current user
+        // Only authors who are verified, members or bands, or the viewer: one rule with canUserViewPost
         {
-            $match: {
-                $or: [
-                    { "authorDetails.isVerified": true },
-                    { "authorDetails.isMember": true },
-                    { "authorDetails.metadata.peerify.managedIdentity": true },
-                    { createdBy: userDid },
-                ],
-            },
+            $match: listedPostAuthorMatch(userDid),
         },
 
         // Lookup for reactions on the post
