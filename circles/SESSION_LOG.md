@@ -6,8 +6,9 @@ Live at: https://peerify.one  ·  Staging: https://staging.peerify.one
 ## Current Status (2026-12-16)
 - **Prod is on `d12a3602`** (Share a song and its tweaks, admin links, Announcements megaphone), working (Tim, 2026-12-15).
 - **Week items (2026-12-15, cont. 2): pushed to `staging` (`d12a3602..3891b863`):** the Main tag for admins only, fresh play links (item 82), the upload crash guard (item 83). Items 1 and 2 were already live. See the 2026-12-15 (cont. 2) entry.
-- **Noticeboard on phones and its sort tabs (2026-12-16): local commits, NOT pushed yet.** A tap on a post on a phone opens its own page; the Noticeboard's sort tabs are hidden (newest first). BACKLOG items 89 (Load more) and 90 (pinned posts first) added. See the 2026-12-16 entry.
-- **Followers count fix (item 88, 2026-12-15, cont. 5): pushed to `staging` (`accb0fb4..eb7be5ca`).** The repair script is NOT run anywhere; Tim runs it, staging first. See the 2026-12-15 (cont. 5) entry.
+- **Noticeboard order and old posts (2026-12-16, cont.): local commits, NOT pushed yet.** The Noticeboard is strictly newest by date posted. Band posts refused on their own page (BACKLOG 92): investigated read-only, fix waiting for Tim. See the 2026-12-16 (cont.) entry.
+- **Noticeboard on phones and its sort tabs (2026-12-16): pushed to `staging` (`eb7be5ca..175bcd76`); Tim's staging check passed.** See the 2026-12-16 entry.
+- **Followers count fix (item 88, 2026-12-15, cont. 5): pushed to `staging` (`accb0fb4..eb7be5ca`).** Tim ran the repair on staging (fixed 1, tim-solo 4 of 4); prod after the release. See the 2026-12-15 (cont. 5) entry.
 - **Offline crash fix and app-wide error page (2026-12-15, cont. 4): pushed to `staging` (`d9780196..accb0fb4`).**
 - **Item 64 (2026-12-15, cont. 3): pushed to `staging` (`3891b863..d9780196`).** Existing followers can be invited as Admin or Moderator; invitations expire after 30 days and are cancelled on demotion or removal. See the 2026-12-15 (cont. 3) entry.
 - Production: https://peerify.one, on the Cleura server `peerify-prod`. Staging: https://staging.peerify.one, on the Cleura server `peerify-staging`. On both, the app runs from `/srv/peerify/app/circles` as the `peerify` user, under PM2 (`peerify` :3000, `peerify-staging` :3001). Tim deploys.
@@ -93,6 +94,18 @@ Live at: https://peerify.one  ·  Staging: https://staging.peerify.one
 
 ---
 
+## 2026-12-16 (cont.) — Noticeboard strictly by date posted; band posts refused on their own page (staging, local commits)
+
+**Tim's staging round:** follower repair ran on staging (fixed 1, tim-solo 4/4); the phone fix and hidden tabs work.
+
+**1. Order (built, Tim's request):** `c0a141a1` getPostsWithMetrics, "new" with no postType (the Noticeboard): sorted by `createdAt` only. Finding: neither posts pipeline projects `lastActivityAt` (only the aggregate's "activity" `$sort` uses it), so `getCreatedAt` already fell back to `createdAt` and the Noticeboard was already in date-posted order; the earlier report's "a comment moves it back up" was wrong. The change keeps it so if a pipeline ever loads the field. Community, Crew and the aggregate Feed keep the rank. Test `noticeboard-order.test.ts` (5; both Noticeboard tests fail without the change). BACKLOG 91 (P3): selectable order later.
+
+**2. Old posts "Access denied" (read-only; nothing built, no data changed):** the refused posts are those authored by a band identity (`createdBy` = the band's did), not old ones: tim-solo has 5 band posts (20 Jul – 13 Dec) and 3 by one personal account (8 Jul – 16 Dec). `canUserViewPost` (feed.ts) requires the author to be verified, a member or the viewer; band identities are neither (staging: 0 of 20 band records verified or member). `getPosts`/`getPostsFromMultipleFeeds` also accept `metadata.peerify.managedIdentity` since `b5b108d1` (2026-07-20), which missed `canUserViewPost`. The page's redirect always says `module=feed`, hence the misleading message. Same check refuses: discussion pages, shared-post previews, internal post previews, and `notifyPostMentions`/`notifyCommentMentions` (no bells for mentions in band posts or their comments). Not a leak: the lists include bands on purpose, userGroups gating is the same on both sides, and posting as a band needs a verified account. Staging counts (`sudo` mongosh as `peerify_backup`, numbers only): 115 posts, 21 band-only (Noticeboard 6, Community 10, Crew 5; 5 not public), 2 circles, 3 band authors; 2 posts whose author is gone (refused and hidden on both sides). Prod count script in `20261216-old-posts.tar.gz`. BACKLOG 92 (P1). Fix proposed there, not built.
+
+**State:** local commits on `staging`, NOT pushed (Tim's OK needed). Tim deploys.
+
+---
+
 ## 2026-12-16 — Noticeboard: posts on a phone, sort tabs hidden (staging, local commits)
 
 **Tim's findings:** on his iPhone, tapping a post on a Noticeboard jumped back to the top, so the post and its Edit were out of reach; and the Top / Near / New / Activity / Resonates tabs confuse people. Investigated read-only first (`20261216-mobile-posts.tar.gz`), then built with his yes, option (a) for the order (today's "New").
@@ -102,7 +115,7 @@ Live at: https://peerify.one  ·  Staging: https://staging.peerify.one
 - `3cc21b83` `SHOW_NOTICEBOARD_SORT_TABS = false` (`feed.tsx`) hides the circle Noticeboard's `<ListFilter>`; `feeds.tsx` then always asks for "new" and ignores `?sort=`. The aggregate Feed (`SHOW_FEED_SORT_TABS`, October), Events, the Circles list and Followers are unchanged. Test `noticeboard-sort-tabs.test.tsx` (4). The previous session crashed with the switch still `true` in the working copy; set to `false` before committing. Mutation: the old `?sort=` reading fails the `?sort=top` test; with the switch on, the mount tests hang in jsdom (a busy loop when the tab bar and grid render together), noted in the test.
 - This docs commit: BACKLOG items 89 (Load more: the Noticeboard fetches only 20 posts) and 90 (pinned posts aren't kept at the top), both P2, from the investigation.
 
-**State:** local commits on `staging`, NOT pushed (Tim's OK needed). Tim deploys. Staging checklist in `20261216-mobile-posts-fix.tar.gz`.
+**State:** pushed to `staging` (`eb7be5ca..175bcd76`, Tim said yes). Tim's staging check passed (phone tap opens the post's page, Edit works, no tabs). Correction: the "New" order never moved a commented post up on the Noticeboard (the posts query doesn't load `lastActivityAt`); see the 2026-12-16 (cont.) entry.
 
 ---
 

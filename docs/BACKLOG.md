@@ -17,7 +17,7 @@ Each item can become one GitHub issue: the heading is the issue title, and the r
 - No prod deploys from about 22 December to 2 January.
 - **Week 1: done.** Mobile check of signup and profile setup (item 46); its fixes shipped 12 December (see below). Thumbnails (item 49) only if pages are slow.
 - **Week 3's Playlist module (item 73): done early,** shipped 11 December. **Now listening (item 74) is still to come.**
-- **More songs, albums and featured songs (item 72): shipped** (prod at `6116cfef`). **Share a song (item 85): shipped** (prod at `d12a3602`). **On staging 15 December:** the Main tag for admins only, fresh play links (item 82), the upload crash guard (item 83), and inviting existing followers as admins (item 64). **On staging 15 December:** the offline crash fix for Noticeboard posts and an app-wide error page, and the Followers count fix (item 88; Tim runs its repair script, staging first). **Built locally 16 December:** a tap on a Noticeboard post on a phone opens the post's own page, and the Noticeboard's sort tabs are hidden (newest first). **Next up:** the audio fade between songs (item 76).
+- **More songs, albums and featured songs (item 72): shipped** (prod at `6116cfef`). **Share a song (item 85): shipped** (prod at `d12a3602`). **On staging 15 December:** the Main tag for admins only, fresh play links (item 82), the upload crash guard (item 83), and inviting existing followers as admins (item 64). **On staging 15 December:** the offline crash fix for Noticeboard posts and an app-wide error page, and the Followers count fix (item 88; Tim runs its repair script, staging first). **On staging 16 December (Tim's check passed):** a tap on a Noticeboard post on a phone opens the post's own page, and the Noticeboard's sort tabs are hidden. **Built locally 16 December:** the Noticeboard strictly newest by date posted. **Investigated, waiting for Tim:** band posts refused on their own page (item 92). **Next up:** the audio fade between songs (item 76).
 - **Waiting until 2027:** hosts reply as the venue and identity-safe messaging (items 23 and 24), the venue option at signup (item 28), and the Peerify Billboard (item 75).
 
 ## Recently shipped
@@ -28,9 +28,10 @@ Each item can become one GitHub issue: the heading is the issue title, and the r
   - **Upload crash guard (item 83):** a failed photo or attachment upload shows an error in the form instead of crashing the page (posts, Community composer, spaces, funding requests, profile pictures, verification replies, onboarding photo).
   - **Offline crash on the Noticeboard (item 83 follow-up):** tapping Post, saving an edit or deleting a post with no connection said so instead of white-screening the page; the post or edit window stays open with the text and photos. (On staging.)
   - **App-wide error page:** any crash shows "You seem to be offline, or something went wrong. Try again." with Try again and Reload page, instead of the white "Application error" page. No error details are shown. (On staging.)
-  - **Followers count (item 88):** follow and unfollow set the header's number from the real followers; one follow per person per profile (a unique rule that can't stop the app); a one-off repair script for the numbers already off, run by Tim (staging first). (On staging.)
-  - **Noticeboard posts on a phone:** tapping a post opens its own page (the post, comments, ⋯ with Edit, Back to Noticeboard) instead of reloading the Noticeboard at the top. The laptop popup is unchanged. (Built locally 16 December, not pushed yet.)
-  - **Noticeboard sort tabs hidden:** no Top / Near / New / Activity / Resonates tabs on a profile's Noticeboard; always today's "New" order (a post with a new comment moves back up), and a leftover `?sort=` in a link is ignored. Events, the Circles list and Followers keep their tabs. (Built locally 16 December, not pushed yet.)
+  - **Followers count (item 88):** follow and unfollow set the header's number from the real followers; one follow per person per profile (a unique rule that can't stop the app); a one-off repair script for the numbers already off, run by Tim (staging first). (On staging; Tim ran the repair there on 16 December: fixed 1, tim-solo 4 of 4.)
+  - **Noticeboard posts on a phone:** tapping a post opens its own page (the post, comments, ⋯ with Edit, Back to Noticeboard) instead of reloading the Noticeboard at the top. The laptop popup is unchanged. (On staging; Tim's check passed.)
+  - **Noticeboard sort tabs hidden:** no Top / Near / New / Activity / Resonates tabs on a profile's Noticeboard; always "New", and a leftover `?sort=` in a link is ignored. Events, the Circles list and Followers keep their tabs. (On staging; Tim's check passed.)
+  - **Noticeboard strictly newest by date posted:** a comment never moves a post (the server orders the Noticeboard's "New" by date posted only). Community, Crew and the aggregate Feed are unchanged. (Built locally 16 December, not pushed yet.)
   - **Invite existing followers as admins (item 64):** Invite Admin works for followers and moderators; accepting adds the role to their membership (Follower and Crew kept). Refused only if they already hold every offered role. Invitations are cancelled when the person loses Admin or Moderator or stops following, and expire after 30 days. Still accepted connections only.
 
 - **Shipped to prod (`d12a3602`), 15 December 2026:**
@@ -600,7 +601,7 @@ Each item can become one GitHub issue: the heading is the issue title, and the r
 - **Problem:** tim-solo's header said "6 Followers" on staging while the list showed 4. The header reads a stored counter (`circles.members`); the list counts the real memberships. On staging the counter was 2 too high; it's the only one of 43 circles that's off, and there are no deleted-account or duplicate memberships. The two missing follows were probably lost before July 2026's fix (deleted accounts didn't lower the counter); the data can't say which. Prod can show the same mismatch.
 - **Proposal:** See `20261215-offline-fix.tar.gz`: a one-off recount (staging, then prod, with Tim's OK), follow and unfollow setting the counter from the real rows instead of adding and subtracting, and a unique index on memberships.
 - **Done when:** The header count matches the list on every circle, and stays that way.
-- **Status:** On staging (pushed 16 December 2026, `accb0fb4..eb7be5ca`; `20261215-follower-count.tar.gz`): follow/unfollow sync, the unique rule, and `scripts/repair-follower-counts.mongosh.js` (not run; Tim runs it, staging first, then prod).
+- **Status:** On staging (pushed 16 December 2026, `accb0fb4..eb7be5ca`; `20261215-follower-count.tar.gz`): follow/unfollow sync, the unique rule, and `scripts/repair-follower-counts.mongosh.js`. Tim ran the repair on staging on 16 December (fixed 1; tim-solo 4 of 4). Prod: after the release, Tim runs it there.
 
 ### 89. Noticeboard shows only the 20 newest posts: add Load more
 - **Area:** Noticeboard · **Type:** Feature · **Priority:** P2 · **Size:** S–M
@@ -613,6 +614,19 @@ Each item can become one GitHub issue: the heading is the issue title, and the r
 - **Problem:** Admins can pin a post (⋯ → Pin), but the Noticeboard's order ignores `pinned`: a pinned post sits wherever its date (or latest comment) puts it, and drops out of the 20 newest like any other.
 - **Proposal:** Fetch pinned posts first, then the rest in the usual "New" order, so pinned posts stay at the top whatever their age (and aren't repeated by Load more, item 89). Mark them with a small pin.
 - **Done when:** A pinned post is always first on its Noticeboard, phone and laptop, until it is unpinned.
+
+### 91. Selectable Noticeboard order later, e.g. Latest activity
+- **Area:** Noticeboard · **Type:** Feature · **Priority:** P3 · **Size:** S–M
+- **Problem:** Since 16 December 2026 the Noticeboard has no sort tabs and is strictly newest by date posted. Some bands may later want a post with fresh comments to come back up.
+- **Proposal:** One simple choice, not the old five tabs: "Newest" (default) or "Latest activity" (by latest comment; the posts query would need to load and sort by `lastActivityAt`, which it doesn't today). Possibly a setting per Noticeboard rather than per viewer. Bring back `SHOW_NOTICEBOARD_SORT_TABS` only if the old tabs are wanted.
+- **Done when:** A viewer (or the band) can pick "Latest activity" and the Noticeboard orders by latest comment, with "Newest" still the default.
+
+### 92. Band posts refused on their own page ("Access denied … feed")
+- **Area:** Noticeboard, Community, Crew · **Type:** Bug · **Priority:** P1 · **Size:** S
+- **Problem:** Posts made while acting as a band show on the Noticeboard and in the laptop popup, but their own page (`/circles/<handle>/post/<id>`, what a phone tap and shared links open) says "Access denied", even to the band's admins. `canUserViewPost` accepts an author only if verified, a member or the viewer; band identities are none of these. The July 2026 fix (`b5b108d1`) added bands to the lists but not to this check. Same check: discussion pages, shared-post and link previews, and @mention bells in band posts and their comments (none sent). Not a leak: the lists show band posts on purpose, and only a verified admin can post as a band. Staging: 21 of 115 posts (Noticeboard 6, Community 10, Crew 5), 5 of them on tim-solo.
+- **Proposal:** See `20261216-old-posts.tar.gz`: one shared author rule (verified, member, band, or the viewer) used by the lists and `canUserViewPost`, with tests.
+- **Done when:** Every post shown on a Noticeboard, Community or Crew opens on its own page for the same viewers, and nothing else does.
+- **Status:** Investigated (read-only) 16 December 2026; waiting for Tim's answer.
 
 ### 69. Reporting and account pausing
 - **Area:** Trust, Moderation · **Type:** Feature · **Priority:** P3 · **Size:** L
