@@ -255,6 +255,8 @@ export const featureSchema = z.object({
     description: z.string(),
     defaultUserGroups: z.array(z.string()).optional(),
     needsToBeVerified: z.boolean().optional(),
+    // Signed-out visitors are refused, whatever the access rules say (e.g. "everyone"). Tim, 2026-12-17.
+    needsSignIn: z.boolean().optional(),
 });
 
 export type Feature = z.infer<typeof featureSchema>;

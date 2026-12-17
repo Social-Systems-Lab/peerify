@@ -57,6 +57,7 @@ export const hasFeatureAccessIgnoringVerification = (
     circle: Circle,
     feature: Feature,
 ): boolean => {
+    if (feature.needsSignIn && !user?.did) return false;
     let moduleHandle: string;
     let featureHandle: string;
 
@@ -94,6 +95,7 @@ export const hasFeatureAccessIgnoringVerification = (
 };
 
 export const isAuthorized = (user: UserPrivate | undefined, circle: Circle, feature: Feature): boolean => {
+    if (feature.needsSignIn && !user?.did) return false;
     if (feature.needsToBeVerified && !isVerifiedUser(user) && user?._id !== circle._id) {
         return false;
     }

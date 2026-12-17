@@ -673,6 +673,8 @@ export const features = {
             description: "View community posts",
             defaultUserGroups: ["admins", "moderators", "members", "everyone"],
             module: "community",
+            // Tim, 2026-12-17: visitors must sign in to see Community ("everyone" = any signed-in person).
+            needsSignIn: true,
         } as Feature,
         post: {
             name: "Create Community Post",

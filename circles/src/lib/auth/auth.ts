@@ -377,6 +377,8 @@ export const isAuthorized = async (
     circleId: string,
     featureInput: Feature,
 ): Promise<boolean> => {
+    if (featureInput.needsSignIn && !userDid) return false;
+
     let circle = await Circles.findOne({ _id: new ObjectId(circleId) });
     if (!circle) return false;
 

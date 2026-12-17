@@ -6,7 +6,8 @@ Live at: https://peerify.one  ·  Staging: https://staging.peerify.one
 ## Current Status (2026-12-16)
 - **Prod is on `d12a3602`** (Share a song and its tweaks, admin links, Announcements megaphone), working (Tim, 2026-12-15).
 - **Week items (2026-12-15, cont. 2): pushed to `staging` (`d12a3602..3891b863`):** the Main tag for admins only, fresh play links (item 82), the upload crash guard (item 83). Items 1 and 2 were already live. See the 2026-12-15 (cont. 2) entry.
-- **Signed-out Noticeboard (BACKLOG 94, 2026-12-16, cont. 3): local commits, NOT pushed yet.** Signed-out visitors get the feed by its access rule. See the 2026-12-16 (cont. 3) entry.
+- **Community needs sign-in (BACKLOG 94 follow-up, 2026-12-17): local commit, NOT pushed yet.** See the 2026-12-17 entry.
+- **Signed-out Noticeboard (BACKLOG 94, 2026-12-16, cont. 3): pushed to `staging` (`c93d3189..ad72a965`).** Signed-out visitors get the feed by its access rule. See the 2026-12-16 (cont. 3) entry.
 - **Band posts open on their own page (BACKLOG 92, 2026-12-16, cont. 2): pushed to `staging` (`243afa13..c93d3189`).** One author rule for the lists and the post page. See the 2026-12-16 (cont. 2) entry.
 - **Noticeboard order and old posts (2026-12-16, cont.): pushed to `staging` (`175bcd76..243afa13`).** The Noticeboard is strictly newest by date posted. See the 2026-12-16 (cont.) entry.
 - **Noticeboard on phones and its sort tabs (2026-12-16): pushed to `staging` (`eb7be5ca..175bcd76`); Tim's staging check passed.** See the 2026-12-16 entry.
@@ -96,6 +97,20 @@ Live at: https://peerify.one  ·  Staging: https://staging.peerify.one
 
 ---
 
+## 2026-12-17 — Community needs sign-in (BACKLOG 94 follow-up; staging, local commit)
+
+**Tim's decision:** Community requires sign-in; visitors see "Sign in to see the community" instead of posts. One commit with a test.
+
+**Commit (code, test and these docs together, as Tim asked for one commit):**
+- `featureSchema` gets `needsSignIn`; `features.community.view` sets it. `isAuthorized` (server, `auth.ts`) refuses a feature with `needsSignIn` when there's no viewer, before the access rules, so a circle's "everyone" means anyone signed in. The browser twins (`client-auth.ts`: `isAuthorized`, `hasFeatureAccessIgnoringVerification`) do the same. This one check covers `getFeedByHandleAction`, `getPostsAction`, `canUserViewPost` (a Community post's own page, discussion page, previews) and the browser's Community gates.
+- `/circles/<handle>/community` signed out renders the prompt with a Sign in link (`/login?redirectTo=` back to the Community) and creates no feed.
+- Tests: `community-sign-in.test.tsx` (8: the page signed out and in; feed, posts, post page refused signed out and open signed in; a circle whose rules say "everyone" still refuses visitors; the Noticeboard stays open; the browser check agrees). `signed-out-noticeboard.test.tsx` updated (Community: refused signed out, open signed in; a rule-closed Community for someone signed in still says "Nothing to show here."). Mutation: without the flag 5 fail; without the server check 4 fail; old page 1 fails.
+- Note: a signed-out visitor opening a Community post's link gets the Access denied page with the "feed" wording (item 93).
+
+**State:** local commit on `staging`, NOT pushed (Tim's OK needed).
+
+---
+
 ## 2026-12-16 (cont. 3) — Signed-out Noticeboard never loaded, BACKLOG 94; @mentions; tim-solo's count (staging, local commits)
 
 **Tim's staging findings on `c93d3189`:** (1) signed out, `/circles/tim-solo/feed` stays on "Feed loading…"; (2) @ in the Noticeboard post box shows no names; (3) tim-solo's header said "6 Followers" signed out.
@@ -110,7 +125,7 @@ Live at: https://peerify.one  ·  Staging: https://staging.peerify.one
 
 **3. tim-solo's count (read-only, backup user, numbers only):** stored `circles.members` 4, follower rows 4 (4 people, 4 existing accounts); one circle with that handle. A signed-out GET of `/circles/tim-solo`, `/feed` and `/home` on :3001 carries `"members":4`. No proxy cache in nginx. So the repair did apply; the 6 was most likely seen before it, or in a window opened earlier.
 
-**State:** local commits on `staging`, NOT pushed (Tim's OK needed). Report `20261216-signed-out-feed.tar.gz`.
+**State:** pushed to `staging` (`c93d3189..ad72a965`) on Tim's yes (2026-12-17). Report `20261216-signed-out-feed.tar.gz`.
 
 ---
 

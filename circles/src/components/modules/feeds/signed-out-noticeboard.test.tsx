@@ -3,7 +3,8 @@
 // "Feed loading…" for ever. getFeedByHandleAction returned nothing to anyone signed out (since
 // 2025-03), so the page never got its feed. Now the feed's own access rule decides, as it already
 // did for the posts (getPostsAction): the Noticeboard is open to "everyone" by default, Crew isn't.
-// A refused or missing feed shows "Nothing to show here." instead of loading for ever.
+// A refused or missing feed shows "Nothing to show here." instead of loading for ever. Community needs
+// sign-in (2026-12-17; community-sign-in.test.tsx).
 // Mounted in jsdom with the real server actions; the database is in-memory fakes, the session stubbed.
 
 import { beforeEach, describe, expect, mock, test } from "bun:test";
@@ -172,15 +173,19 @@ describe("signed out: Crew and Community", () => {
         expect(await getFeedByHandleAction(BAND_ID, "crew")).toBeNull();
     });
 
-    test("Community follows its rule: open to everyone by default", async () => {
+    test("Community needs sign-in (Tim, 2026-12-17): refused signed out, even when open to everyone", async () => {
+        expect(await getFeedByHandleAction(BAND_ID, "community")).toBeNull();
+
+        sessionDid = ADMIN;
         expect((await getFeedByHandleAction(BAND_ID, "community"))?._id?.toString()).toBe(COMMUNITY);
     });
 
-    test("Community closed to visitors by its rules: refused, and the page says so", async () => {
+    test("Community closed by its rules to someone signed in: refused, and the page says so", async () => {
         await (fakeDb.module as any).Circles.updateOne(
             { _id: new ObjectId(BAND_ID) },
-            { $set: { accessRules: { community: { view: ["admins", "moderators", "members"] } } } },
+            { $set: { accessRules: { community: { view: ["admins", "moderators"] } } } },
         );
+        sessionDid = "did:test:stranger";
         expect(await getFeedByHandleAction(BAND_ID, "community")).toBeNull();
 
         const host = await mount(<CommunityModule circle={plainBand()} />);
