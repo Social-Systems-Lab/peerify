@@ -323,6 +323,7 @@ Each item can become one GitHub issue: the heading is the issue title, and the r
   - An area is a shaded circle (for example 500 m–1 km), placed by the host if possible, always within about 500 m of the real address, and can't be zoomed in on to find a street.
   - A location label written by the host ("Observatory, Cape Town"), shown in place of the looked-up address.
 - **Done when:** An event, offer or space set to area shows a circle on the map and the host's label on its page, and the precise coordinates never reach anyone not allowed to see the address.
+- **Next step (January 2027):** one "On the map" choice for venues instead of three settings (item 96).
 - **Until then (17 December 2026):**
   - Venue Settings say what visitors get, and "Approximate" is a real pin 500 m–1 km from the map location, in a fixed direction per venue (keyed from the server secret; nothing stored); before, it gave no pin, like Private.
   - A neutral-spot hint above the map picker in Create Venue, venue Settings, offer settings and the onboarding location step.
@@ -362,6 +363,21 @@ Each item can become one GitHub issue: the heading is the issue title, and the r
 - **Area:** Venues, Map · **Type:** Feature · **Priority:** P3 · **Size:** S
 - **Background:** Personal profiles have a map visibility toggle; venues don't.
 - **Done when:** A venue can hide itself from the map and search with a toggle separate from offer visibility.
+
+### 96. One "On the map" choice for venues
+- **Area:** Map, Venues · **Type:** Feature · **Priority:** P2 · **Size:** M · **When:** January 2027, after the freeze
+- **Problem:** Today a venue's pin needs three settings to line up in venue Settings: "Public location display", the Map location precision slider, and the "Show my exact location publicly" tick. Tim himself missed them (the-secret-lounge, 17 December 2026).
+- **Proposal:**
+  - One clear choice near the top of the location section: **"On the map: No pin · Pin within about 1 km · Pin where I place it"**, with the neutral-spot hint right there.
+  - It sets the stored fields together:
+    - No pin: `addressVisibility` private.
+    - Within about 1 km: `city_area`, the point kept.
+    - Where I place it: `public`, precision exact, exact confirmed.
+  - The three old controls go away or move under "More". The same choice in the Create Venue dialog, so a new venue is on the map as the host chose.
+  - Existing venues show the choice that matches what visitors get today. No stored value changes until the venue saves.
+  - Keep the 250 m warning (item 30 stopgaps), and a street field that stays private unless "Where I place it".
+- **Done when:** A venue's pin is set by one choice, a test checks each choice against what a signed-out visitor receives, and an existing venue's pin doesn't move until its owner saves.
+- **Related:** item 30 (area instead of a pin).
 
 ---
 

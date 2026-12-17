@@ -6,7 +6,8 @@ Live at: https://peerify.one  ·  Staging: https://staging.peerify.one
 ## Current Status (2026-12-16)
 - **Prod is on `d12a3602`** (Share a song and its tweaks, admin links, Announcements megaphone), working (Tim, 2026-12-15).
 - **Week items (2026-12-15, cont. 2): pushed to `staging` (`d12a3602..3891b863`):** the Main tag for admins only, fresh play links (item 82), the upload crash guard (item 83). Items 1 and 2 were already live. See the 2026-12-15 (cont. 2) entry.
-- **Venue "Approximate" pin within about 1 km (2026-12-17, cont. 3): local commit, NOT pushed yet.** See the 2026-12-17 (cont. 3) entry.
+- **the-secret-lounge isn't a venue identity (2026-12-17, cont. 4): read-only findings, a prod check script; BACKLOG 96 (one "On the map" choice, January). Docs commit local, NOT pushed yet.** See the 2026-12-17 (cont. 4) entry.
+- **Venue "Approximate" pin within about 1 km (2026-12-17, cont. 3): pushed to `staging` (`f68dae16..a000a238`); BACKLOG 95 pushed (`6300f91f`).**
 - **Pre-freeze fixes (2026-12-17, cont. 2): pushed to `staging` (`b6542b45..f68dae16`); Tim's staging check passed, except the Approximate pin (cont. 3).** Team card note author, honest venue map labels and a real "Approximate" pin, neutral-spot hint, 250 m warning for venue pins, onboarding host hint; messaging plan saved as `docs/PROFILE_MESSAGING_PLAN.md`. See the 2026-12-17 (cont. 2) entry.
 - **"Sending as" in Messages (BACKLOG 23 stopgap, 2026-12-17, cont.): pushed to `staging` (`4a8d17f0..b6542b45`).** See the 2026-12-17 (cont.) entry.
 - **Community needs sign-in (BACKLOG 94 follow-up, 2026-12-17): pushed to `staging` (`ad72a965..4a8d17f0`).** See the 2026-12-17 entry.
@@ -100,6 +101,24 @@ Live at: https://peerify.one  ·  Staging: https://staging.peerify.one
 
 ---
 
+## 2026-12-17 (cont. 4) — the-secret-lounge isn't a venue identity (read-only); BACKLOG 96
+
+**Tim's prod run of `check-map-rules.mongosh.js`:** R1 published pass, R2 not personal pass, R3 venue identity FAIL, R4 map point FAIL, address setting unset, precision unset, not confirmed. So it is not a venue identity and has no saved map point at all.
+
+**From the code (read-only):**
+- A venue identity is `circleType: "circle"` + `metadata.peerify.managedIdentity: true` + `identityType: "venue"`. Only Create → Add a space → Venue makes one (`createPeerifyVenueIdentity`, since `4abe0fcd`, 2026-06-19). Nothing in Settings turns another profile into a venue: the identity type there only switches between artist types.
+- Published-or-unset, not personal, not a venue: most likely a plain **Circle** (Create → Circle, a community group), possibly made before venue identities existed (publishStatus unset if before 2026-04-14). Less likely: a Project, or an artist identity. Pop-up and home spaces are in `spaces`, not `circles`.
+- A plain circle's Settings show the generic "Location" field, not the venue section ("Public location display" etc.): fits "address setting unset".
+- `scripts/backfill-managed-identity-dids.ts` (14 December) only touches circles already `managedIdentity: true`, venues included, and only sets `did`. It never sets `identityType` or `managedIdentity`, so it can't have made this a venue.
+- New read-only `check-profile-type.mongosh.js` (report `20261217-secret-lounge.tar.gz`): type, level, publish status, year-month, Peerify flags, parent kind, which location fields exist (no values), modules, member/admin/post/event counts, and counts of other "secret" profiles and the creator's spaces. Tested in Node on fake data: no names, handles, dids, ids or coordinates printed; refuses without EXPECT_DB or a unique handle. Not run on any real database.
+- Fix proposal (decide after the script): if it holds little (few posts, no events), the UI route (rename the old handle, create a proper venue, unpublish the old one; no data change). If it has content worth keeping, a small dry-run-first fix setting `managedIdentity`/`identityType: "venue"`/`venueProfile` on that one circle (then a did through the 14 December backfill if missing).
+
+**BACKLOG 96 (P2, January):** one "On the map: No pin · Pin within about 1 km · Pin where I place it" choice for venues, setting the stored fields together, with the neutral-spot hint; item 30 links to it. Not built.
+
+**State:** docs commit local, NOT pushed (Tim's OK needed). No data changed.
+
+---
+
 ## 2026-12-17 (cont. 3) — Venue "Approximate" pin within about 1 km (staging, local commit)
 
 **Tim's staging check:** labels, hint and 250 m warning work. But the ~5 km grid put The Secret Space (Observatory, Cape Town) on Table Mountain. He asked for a fixed offset of about 500 m–1 km, in a direction derived once from the venue's id, stable across loads, never random per request; exact coordinates never to visitors.
@@ -112,7 +131,7 @@ Live at: https://peerify.one  ·  Staging: https://staging.peerify.one
 - Test `venue-approximate-pin.test.ts` 10 → 14: distance within 500–1000 m for 200 venues; stable across loads, viewers and surfaces; bearings differ between venues; a different secret gives a different pin; no secret → no pin; exact point and street never in the response. Mutation (back to the grid): 2 fail.
 - **Known limits:** rotating JWT_SECRET moves every Approximate pin once (before/after views would narrow the spot). A venue with offers visible also shows its offer pins 200–400 m from the real point (unchanged, and the closer clue).
 
-**State:** local commit on `staging`, NOT pushed (Tim's OK needed). Report `20261217-approximate-pin.tar.gz`.
+**State:** pushed to `staging` (`f68dae16..a000a238`) on Tim's yes. BACKLOG 95 (a separate secret for pin offsets, P3) pushed as `6300f91f`. Report `20261217-approximate-pin.tar.gz`.
 
 ---
 
