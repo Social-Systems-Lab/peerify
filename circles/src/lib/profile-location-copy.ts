@@ -75,18 +75,18 @@ export const ARTIST_MAP_LOCATION_NEEDED =
 // (redactCircleLocationForViewer, lib/utils.ts). Stored values are unchanged.
 // - public: the venue's pin as the Map location below sets it (exact once "Show my exact location
 //   publicly" is ticked, otherwise within about 5 km);
-// - city_area: a rough pin, snapped to a ~5 km grid, and the city;
+// - city_area: a pin 500 m–1 km from the saved point, in a fixed direction, and the city;
 // - private: the city only, no pin.
 export const VENUE_ADDRESS_VISIBILITY_OPTIONS = [
     { value: "private", label: "Private — no pin; city only" },
-    { value: "city_area", label: "Approximate — a rough pin (within about 5 km); city only" },
+    { value: "city_area", label: "Approximate — a pin within about 1 km; city only" },
     { value: "public", label: "Public — show a pin on the map" },
 ] as const;
 
 export const VENUE_ADDRESS_VISIBILITY_HELP: Record<"private" | "city_area" | "public", string> = {
     public: 'Visitors see a pin on the map. It\'s exact, with the street, only once you also set Map location to Exact and tick "Show my exact location publicly" below. Until then, they see your city and a pin within about 5 km.',
     city_area:
-        "Visitors see your city and a rough pin, snapped to a grid of about 5 km, never your street or exact spot.",
+        "Visitors see your city and a pin placed 500 m to 1 km from your map location, always in the same direction, never your street or exact spot.",
     private: "Visitors see only your city. The venue has no pin on the map, and the street is never shown.",
 };
 

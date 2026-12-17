@@ -235,6 +235,45 @@ export function applyOfferPinOffset(
     return { lng: round(lngLat.lng + dLng), lat: round(lngLat.lat + dLat) };
 }
 
+// A venue's "Approximate" pin (Tim, 2026-12-17): 500 m–1 km from the saved point, like an offer pin
+// but further, because it carries the venue's name. (Snapping to the ~5 km grid put Cape Town venues
+// on Table Mountain.) The bearing and distance come from an HMAC of the venue's did, keyed with a key
+// derived from JWT_SECRET (like lib/offer-pin-id.ts): the same pin on every load and for every viewer,
+// so averaging reveals nothing, and nothing is stored. Keyed, because the code is public: an offset
+// computed from the did alone could be undone by anyone. Rotating JWT_SECRET would move every
+// Approximate pin once (a before and after view would then narrow the spot to where two rings cross),
+// so it must not be rotated lightly.
+// This file is also bundled for the browser, so Node's crypto is loaded only when it runs, on the
+// server. Without crypto or the secret there is no pin at all (fails closed); redaction only ever
+// runs on the server.
+export const VENUE_APPROXIMATE_PIN_MIN_METERS = 500;
+export const VENUE_APPROXIMATE_PIN_MAX_METERS = 1000;
+const VENUE_APPROXIMATE_PIN_KEY_LABEL = "peerify-venue-approximate-pin-v1";
+
+export function getVenueApproximatePinOffset(did: string | undefined): OfferPinOffset | undefined {
+    if (!did || typeof process === "undefined" || typeof process.getBuiltinModule !== "function") {
+        return undefined;
+    }
+    const secret = process.env.CIRCLES_JWT_SECRET || process.env.JWT_SECRET;
+    if (!secret) {
+        return undefined;
+    }
+    const crypto = process.getBuiltinModule("crypto") as typeof import("crypto") | undefined;
+    if (!crypto?.createHmac) {
+        return undefined;
+    }
+    const key = crypto.createHmac("sha256", secret).update(VENUE_APPROXIMATE_PIN_KEY_LABEL).digest();
+    const digest = crypto.createHmac("sha256", key).update(did).digest();
+    const unit = (offset: number) => digest.readUInt32BE(offset) / 2 ** 32;
+    const min2 = VENUE_APPROXIMATE_PIN_MIN_METERS ** 2;
+    const max2 = VENUE_APPROXIMATE_PIN_MAX_METERS ** 2;
+    // Uniform by area over the ring, any bearing (as generateOfferPinOffset).
+    return {
+        bearingDeg: Math.round(unit(0) * 360 * 100) / 100,
+        distanceM: Math.round(Math.sqrt(min2 + unit(4) * (max2 - min2))),
+    };
+}
+
 // Offers map pins (lib/data/circle.ts) — see the comment above its caller there. The same for
 // every viewer, logged out included:
 // - a venue that confirmed "exact" and whose addressVisibility is "public" (the same ceiling
@@ -405,11 +444,16 @@ export function redactCircleLocationForViewer(
     if (!isPeerifyVenueIdentity(circle) || venueAddressVisibility === "public") {
         return capLocationToPrecision(circle.location);
     }
-    // "Approximate" (city_area, Tim 2026-12-17): a real rough pin, snapped to the public ~5 km grid,
-    // labelled at city level. Only from a point saved at city level or finer; region and country stay
-    // without a pin. "Private" stays city level with no pin.
+    // "Approximate" (city_area, Tim 2026-12-17): a pin 500 m–1 km from the saved point, in a fixed
+    // direction (getVenueApproximatePinOffset), labelled at city level. Only from a point saved at city
+    // level or finer; region and country stay without a pin. "Private" stays city level with no pin.
     if (venueAddressVisibility === "city_area" && (circle.location.precision ?? 4) >= 2 && circle.location.lngLat) {
-        const lngLat = coarsenLngLat(circle.location.lngLat);
+        const offset = getVenueApproximatePinOffset(circle.did);
+        const saved = circle.location.lngLat;
+        const lngLat =
+            offset && typeof saved.lng === "number" && typeof saved.lat === "number"
+                ? applyOfferPinOffset(saved, offset)
+                : undefined;
         if (lngLat) {
             const { street: _street, exactConfirmedAt: _confirmed, publicSpotAt: _spot, ...rest } = circle.location;
             return { ...rest, precision: 2, lngLat };
