@@ -399,8 +399,21 @@ export function redactCircleLocationForViewer(
     if (usesArtistMapSpot(circle) && hasPublicArtistSpot(circle.location)) {
         return toPublicArtistSpotLocation(circle.location);
     }
-    if (!isPeerifyVenueIdentity(circle) || getPeerifyVenueProfile(circle).addressVisibility === "public") {
+    const venueAddressVisibility = isPeerifyVenueIdentity(circle)
+        ? getPeerifyVenueProfile(circle).addressVisibility
+        : undefined;
+    if (!isPeerifyVenueIdentity(circle) || venueAddressVisibility === "public") {
         return capLocationToPrecision(circle.location);
+    }
+    // "Approximate" (city_area, Tim 2026-12-17): a real rough pin, snapped to the public ~5 km grid,
+    // labelled at city level. Only from a point saved at city level or finer; region and country stay
+    // without a pin. "Private" stays city level with no pin.
+    if (venueAddressVisibility === "city_area" && (circle.location.precision ?? 4) >= 2 && circle.location.lngLat) {
+        const lngLat = coarsenLngLat(circle.location.lngLat);
+        if (lngLat) {
+            const { street: _street, exactConfirmedAt: _confirmed, publicSpotAt: _spot, ...rest } = circle.location;
+            return { ...rest, precision: 2, lngLat };
+        }
     }
     const VENUE_NON_PUBLIC_PRECISION_CEILING = 2; // "city" — same cap normalizePeerifyVenueLocation used
     const ceilingedLocation =

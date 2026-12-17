@@ -77,7 +77,11 @@ import { canClearProfileLocation, getArtistSpotNotice, usesArtistMapSpot } from 
 import { ARTIST_LINK_RULES, describeInvalidArtistLinks, findInvalidArtistLinks } from "@/lib/peerify/artist-links";
 import { checkPublicContactEmail, PUBLIC_CONTACT_EMAIL_NOTE } from "@/lib/peerify/artist-contact-email";
 import { ArtistSpotNoticeBox } from "./artist-spot-notice";
-import { ARTIST_SPOT_HINT } from "@/lib/profile-location-copy";
+import {
+    ARTIST_SPOT_HINT,
+    VENUE_ADDRESS_VISIBILITY_HELP,
+    VENUE_ADDRESS_VISIBILITY_OPTIONS,
+} from "@/lib/profile-location-copy";
 import { ABOUT_IMAGE_UPLOAD_MAX_BYTES, ABOUT_IMAGE_UPLOAD_MAX_MB } from "@/lib/image-upload-limits";
 import { getCustomCoverImages } from "@/lib/default-heroes";
 
@@ -451,11 +455,7 @@ const PledgesEnabledToggle = ({ circleId, initialValue }: { circleId: string; in
     />
 );
 
-const ADDRESS_VISIBILITY_OPTIONS = [
-    { value: "private", label: "Private — show city/area only" },
-    { value: "city_area", label: "Approximate — show general area" },
-    { value: "public", label: "Public — show exact address/pin" },
-];
+const ADDRESS_VISIBILITY_OPTIONS = [...VENUE_ADDRESS_VISIBILITY_OPTIONS];
 
 const PEERIFY_FEE_COVERED_BY_OPTIONS = [
     { value: "not_specified", label: "Not specified" },
@@ -1640,7 +1640,7 @@ export function AboutSettingsForm({
                                             <ArtistTextField
                                                 label="Full address"
                                                 placeholder="Street address"
-                                                description="Saved as venue information. It is only shown publicly when public location display allows exact address/pin, and typing here does not move the map marker."
+                                                description="Saved as venue information. It is only shown publicly when Public location display is Public and the exact location is confirmed, and typing here does not move the map marker."
                                                 value={field.value}
                                                 onChange={field.onChange}
                                             />
@@ -1661,9 +1661,14 @@ export function AboutSettingsForm({
                                     />
                                     <div className="md:col-span-2">
                                         <div className="mb-3 rounded-lg border bg-slate-50 p-3 text-sm text-muted-foreground">
-                                            {venueAddressVisibility === "public"
-                                                ? "Public location display is set to exact. Your exact address and map pin are only shown publicly once you also set Map location to Exact and tick \"Show my exact location publicly\" below. Until then, visitors see your city and an approximate pin (within about 5 km)."
-                                                : "Public location display is private or approximate. Use the map to save the venue location for discovery, but Peerify should not show the exact address publicly."}
+                                            {
+                                                VENUE_ADDRESS_VISIBILITY_HELP[
+                                                    venueAddressVisibility === "public" ||
+                                                    venueAddressVisibility === "city_area"
+                                                        ? venueAddressVisibility
+                                                        : "private"
+                                                ]
+                                            }
                                         </div>
                                         <Controller
                                             name="location"
