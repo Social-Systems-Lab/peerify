@@ -6,7 +6,8 @@ Live at: https://peerify.one  ·  Staging: https://staging.peerify.one
 ## Current Status (2026-12-16)
 - **Prod is on `d12a3602`** (Share a song and its tweaks, admin links, Announcements megaphone), working (Tim, 2026-12-15).
 - **Week items (2026-12-15, cont. 2): pushed to `staging` (`d12a3602..3891b863`):** the Main tag for admins only, fresh play links (item 82), the upload crash guard (item 83). Items 1 and 2 were already live. See the 2026-12-15 (cont. 2) entry.
-- **Pre-freeze fixes (2026-12-17, cont. 2): local commits, NOT pushed yet.** Team card note author, honest venue map labels and a real "Approximate" pin, neutral-spot hint, 250 m warning for venue pins, onboarding host hint; messaging plan saved as `docs/PROFILE_MESSAGING_PLAN.md`. See the 2026-12-17 (cont. 2) entry.
+- **Venue "Approximate" pin within about 1 km (2026-12-17, cont. 3): local commit, NOT pushed yet.** See the 2026-12-17 (cont. 3) entry.
+- **Pre-freeze fixes (2026-12-17, cont. 2): pushed to `staging` (`b6542b45..f68dae16`); Tim's staging check passed, except the Approximate pin (cont. 3).** Team card note author, honest venue map labels and a real "Approximate" pin, neutral-spot hint, 250 m warning for venue pins, onboarding host hint; messaging plan saved as `docs/PROFILE_MESSAGING_PLAN.md`. See the 2026-12-17 (cont. 2) entry.
 - **"Sending as" in Messages (BACKLOG 23 stopgap, 2026-12-17, cont.): pushed to `staging` (`4a8d17f0..b6542b45`).** See the 2026-12-17 (cont.) entry.
 - **Community needs sign-in (BACKLOG 94 follow-up, 2026-12-17): pushed to `staging` (`ad72a965..4a8d17f0`).** See the 2026-12-17 entry.
 - **Signed-out Noticeboard (BACKLOG 94, 2026-12-16, cont. 3): pushed to `staging` (`c93d3189..ad72a965`).** Signed-out visitors get the feed by its access rule. See the 2026-12-16 (cont. 3) entry.
@@ -99,6 +100,22 @@ Live at: https://peerify.one  ·  Staging: https://staging.peerify.one
 
 ---
 
+## 2026-12-17 (cont. 3) — Venue "Approximate" pin within about 1 km (staging, local commit)
+
+**Tim's staging check:** labels, hint and 250 m warning work. But the ~5 km grid put The Secret Space (Observatory, Cape Town) on Table Mountain. He asked for a fixed offset of about 500 m–1 km, in a direction derived once from the venue's id, stable across loads, never random per request; exact coordinates never to visitors.
+
+**Commit `c502701a`:**
+- `getVenueApproximatePinOffset(did)` (`lib/utils.ts`): bearing and distance (uniform by area over the 500–1000 m ring) from HMAC-SHA256 of the did, with a key derived from `CIRCLES_JWT_SECRET`/`JWT_SECRET` and the label `peerify-venue-approximate-pin-v1` (as `lib/offer-pin-id.ts`). Nothing stored, no backfill. Keyed because the repo is public: an offset computed from the did alone could be subtracted by anyone.
+- `utils.ts` is also in the browser bundle, so crypto comes from `process.getBuiltinModule("crypto")` at run time (Node 22, bun). Without it or without the secret: no pin (fails closed). Redaction only runs on the server.
+- `redactCircleLocationForViewer`: `city_area` now uses `applyOfferPinOffset(saved, offset)`; still precision 2, no street/`exactConfirmedAt`/`publicSpotAt`, only from a point at city level or finer.
+- Label "Approximate — a pin within about 1 km; city only"; help "…a pin placed 500 m to 1 km from your map location, always in the same direction, never your street or exact spot."
+- Test `venue-approximate-pin.test.ts` 10 → 14: distance within 500–1000 m for 200 venues; stable across loads, viewers and surfaces; bearings differ between venues; a different secret gives a different pin; no secret → no pin; exact point and street never in the response. Mutation (back to the grid): 2 fail.
+- **Known limits:** rotating JWT_SECRET moves every Approximate pin once (before/after views would narrow the spot). A venue with offers visible also shows its offer pins 200–400 m from the real point (unchanged, and the closer clue).
+
+**State:** local commit on `staging`, NOT pushed (Tim's OK needed). Report `20261217-approximate-pin.tar.gz`.
+
+---
+
 ## 2026-12-17 (cont. 2) — Pre-freeze fixes: Team card note, venue map labels and pins; messaging plan (staging, local commits)
 
 **Tim's request:** small fixes before the 22 December freeze, one commit each with tests; the messaging plan saved as a doc, with his answers (all as recommended; offers anonymity through a private venue profile). The messaging build itself (plan commits 1–10) starts in January, after this week's last prod release.
@@ -111,7 +128,7 @@ Live at: https://peerify.one  ·  Staging: https://staging.peerify.one
 - `7687eb92` Onboarding: no separate home-host path, so the shared personal location step adds `HOST_ONBOARDING_LOCATION_HINT` ("Hosting shows or offering a place to stay? " + the neutral-spot text). Test `location-step-host-hint.test.tsx` (3). Mutation: 1 fails.
 - This docs commit: `docs/PROFILE_MESSAGING_PLAN.md` (the plan, Tim's answers, the offers note); BACKLOG 23, 24 and 30; this entry.
 
-**State:** local commits on `staging`, NOT pushed (Tim's OK needed). Report `20261217-prefreeze-fixes.tar.gz`.
+**State:** pushed to `staging` (`b6542b45..f68dae16`) on Tim's yes. Report `20261217-prefreeze-fixes.tar.gz`.
 
 ---
 
