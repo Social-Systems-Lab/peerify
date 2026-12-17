@@ -58,6 +58,8 @@ type RenderFieldProps = {
     locationAudience?: ProfileLocationAudience;
     // Location fields only: false hides the picker's clear button (a published artist profile, F14).
     allowLocationClear?: boolean;
+    // Location fields only: the 250 m warning for a venue's pin (LocationPicker warnNearPersonal).
+    warnNearPersonal?: boolean;
 };
 
 export const DynamicTextField: React.FC<RenderFieldProps> = ({ field, formField, collapse, readOnly, isUser }) => (
@@ -1048,6 +1050,7 @@ export const DynamicLocationField: React.FC<RenderFieldProps> = ({
     isUser,
     locationAudience,
     allowLocationClear,
+    warnNearPersonal,
 }) => {
     return (
         <FormItem>
@@ -1061,6 +1064,7 @@ export const DynamicLocationField: React.FC<RenderFieldProps> = ({
                     profileLocation
                     audience={locationAudience ?? (isUser ? "personal" : "default")}
                     allowClear={allowLocationClear ?? true}
+                    warnNearPersonal={warnNearPersonal}
                 />
             </FormControl>
             {field.description && <FormDescription>{getUserOrCircleInfo(field.description, isUser)}</FormDescription>}

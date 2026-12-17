@@ -143,6 +143,10 @@ export const ARTIST_SPOT_NEAR_PERSONAL_METERS = 250;
 export const ARTIST_SPOT_NEAR_PERSONAL_WARNING =
     "This spot is very close to the location on your personal profile, and fans will see the pin exactly here. If it's your home, please pick a different spot, such as your neighbourhood, a venue you play or a landmark.";
 
+// Venues and their offers (Tim, 2026-12-17): the same check, for the venue's map pin.
+export const VENUE_SPOT_NEAR_PERSONAL_WARNING =
+    "This spot is very close to the location on your personal profile. If it's your home, please pick a neutral spot nearby instead, like a park, a corner or a shop.";
+
 const EARTH_RADIUS_METERS = 6_371_000;
 
 // Great-circle distance in metres (haversine).

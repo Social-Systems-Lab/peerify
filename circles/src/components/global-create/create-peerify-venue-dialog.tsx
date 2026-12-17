@@ -218,7 +218,13 @@ export function CreatePeerifyVenueDialog({
                             <p className="text-sm text-muted-foreground" data-testid="neutral-spot-hint">
                                 {NEUTRAL_SPOT_HINT}
                             </p>
-                            <LocationPicker value={form.location} onChange={handleLocationChange} compact={true} profileLocation />
+                            <LocationPicker
+                                value={form.location}
+                                onChange={handleLocationChange}
+                                compact={true}
+                                profileLocation
+                                warnNearPersonal
+                            />
                         </div>
 
                         <div className="space-y-2 sm:col-span-2">

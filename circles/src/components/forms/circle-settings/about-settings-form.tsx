@@ -1691,6 +1691,7 @@ export function AboutSettingsForm({
                                                     }}
                                                     formField={field}
                                                     control={form.control as unknown as Control}
+                                                    warnNearPersonal
                                                 />
                                             )}
                                         />

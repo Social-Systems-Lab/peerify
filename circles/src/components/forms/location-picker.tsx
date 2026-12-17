@@ -20,7 +20,11 @@ import {
     getExactLocationCopy,
     type ProfileLocationAudience,
 } from "@/lib/profile-location-copy";
-import { ARTIST_SPOT_NEAR_PERSONAL_WARNING, toPickedArtistSpot } from "@/lib/artist-map-spot";
+import {
+    ARTIST_SPOT_NEAR_PERSONAL_WARNING,
+    VENUE_SPOT_NEAR_PERSONAL_WARNING,
+    toPickedArtistSpot,
+} from "@/lib/artist-map-spot";
 import { checkArtistSpotNearPersonalLocationAction } from "./artist-spot-actions";
 
 export const precisionLevels = [
@@ -48,6 +52,9 @@ interface LocationPickerProps {
     // False hides the clear (x) button, e.g. on a published artist profile, which must keep its map
     // spot (F14): picking a new spot still works.
     allowClear?: boolean;
+    // Venues (Tim, 2026-12-17): after each pick, warn if the pin is within 250 m of the signed-in
+    // person's own personal-profile location (the artists' check). A warning only; saving never waits.
+    warnNearPersonal?: boolean;
 }
 
 // Public rule for profile locations (lib/utils.ts): exact only with an explicit opt-in.
@@ -70,6 +77,7 @@ const LocationPicker: React.FC<LocationPickerProps> = ({
     profileLocation = false,
     audience = "default",
     allowClear = true,
+    warnNearPersonal = false,
 }) => {
     // Compact circle wizard: unticked is precision 4 without the opt-in (approximate public pin).
     const approximatePin = profileLocation && compact && audience === "map-approximate";
@@ -294,6 +302,7 @@ const LocationPicker: React.FC<LocationPickerProps> = ({
                 checkSpotNearPersonal(lngLat);
             } else {
                 onChange(withExactOptIn(newLocation));
+                if (warnNearPersonal) checkSpotNearPersonal(lngLat);
             }
             return true;
         } catch (error) {
@@ -591,6 +600,16 @@ const LocationPicker: React.FC<LocationPickerProps> = ({
                     className="rounded-lg border border-l-4 border-amber-200 border-l-amber-500 bg-amber-50 p-3 text-xs text-amber-950"
                 >
                     {ARTIST_SPOT_NEAR_PERSONAL_WARNING}
+                </p>
+            )}
+
+            {warnNearPersonal && !artistSpot && spotNearPersonal && (
+                <p
+                    role="alert"
+                    data-venue-spot-near-personal=""
+                    className="rounded-lg border border-l-4 border-amber-200 border-l-amber-500 bg-amber-50 p-3 text-xs text-amber-950"
+                >
+                    {VENUE_SPOT_NEAR_PERSONAL_WARNING}
                 </p>
             )}
 
