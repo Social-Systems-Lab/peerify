@@ -721,6 +721,12 @@ Each item can become one GitHub issue: the heading is the issue title, and the r
 - **Problem:** Commit `60e829bf` should make "@handle" search like "handle", and its tests pass, but on staging typing "@" plus a handle didn't find the person.
 - **Done when:** We know why the browser differs from the tests, and either it works or the change is removed. Keep "@" free for mentions (see item 54).
 
+### 95. Use a separate secret for pin offsets instead of CIRCLES_JWT_SECRET
+- **Area:** Map, Security · **Type:** Housekeeping · **Priority:** P3 · **Size:** S
+- **Problem:** A venue's "Approximate" pin (since 17 December 2026, `getVenueApproximatePinOffset` in `lib/utils.ts`) takes its fixed direction and distance from a key derived from `CIRCLES_JWT_SECRET`, as do the Offers pin ids (`lib/offer-pin-id.ts`). So the login secret can't be changed without moving every Approximate pin once, and someone who saw a pin before and after could narrow down the spot.
+- **Proposal:** A separate secret for pin offsets (for example `PEERIFY_PIN_OFFSET_SECRET`) in the staging and prod env files, set by Tim. Switch once, and as early as possible: the switch itself moves every Approximate pin once. Without the secret, no Approximate pin (as today without the JWT secret).
+- **Done when:** The login secret can be changed without moving any map pin, and a test checks that pins depend on the new secret, not the login secret.
+
 ---
 
 ## Larger initiatives (to plan separately)
