@@ -31,6 +31,7 @@ import { OfferManager } from "./offer-manager";
 import { useUnsavedChangesGuard } from "@/components/utils/use-unsaved-changes-guard";
 import { isPeerifyVenueIdentity } from "@/lib/peerify/artist-profile";
 import { cn } from "@/lib/utils";
+import { NEUTRAL_SPOT_HINT, OFFER_PIN_SOURCE_NOTE } from "@/lib/profile-location-copy";
 
 interface PresenceSettingsFormProps {
     circle: Circle;
@@ -458,6 +459,9 @@ export function PresenceSettingsForm({ circle }: PresenceSettingsFormProps): Rea
                                     save/discard unrelated unsaved edits below, and the form's own Save
                                     Changes button must never reset it back to a stale default value. */}
                                 <OffersVisibleToggle visible={offersVisible} onSave={saveOffersVisible} />
+                                <p className="text-sm text-muted-foreground" data-testid="neutral-spot-hint">
+                                    {NEUTRAL_SPOT_HINT} {OFFER_PIN_SOURCE_NOTE}
+                                </p>
                                 <Controller
                                     name="tourTeamOfferings"
                                     control={form.control as unknown as Control}
@@ -492,6 +496,9 @@ export function PresenceSettingsForm({ circle }: PresenceSettingsFormProps): Rea
                                 {/* Same auto-save-on-click pattern as the isUser Offers card above — see that
                                     card's comment for why this stays out of the form's state/submit. */}
                                 <OffersVisibleToggle visible={offersVisible} onSave={saveOffersVisible} isVenue />
+                                <p className="text-sm text-muted-foreground" data-testid="neutral-spot-hint">
+                                    {NEUTRAL_SPOT_HINT} {OFFER_PIN_SOURCE_NOTE}
+                                </p>
                                 <Controller
                                     name="tourTeamOfferings"
                                     control={form.control as unknown as Control}

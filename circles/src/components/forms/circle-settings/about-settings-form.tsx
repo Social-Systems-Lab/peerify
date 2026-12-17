@@ -79,6 +79,7 @@ import { checkPublicContactEmail, PUBLIC_CONTACT_EMAIL_NOTE } from "@/lib/peerif
 import { ArtistSpotNoticeBox } from "./artist-spot-notice";
 import {
     ARTIST_SPOT_HINT,
+    NEUTRAL_SPOT_HINT,
     VENUE_ADDRESS_VISIBILITY_HELP,
     VENUE_ADDRESS_VISIBILITY_OPTIONS,
 } from "@/lib/profile-location-copy";
@@ -1670,6 +1671,12 @@ export function AboutSettingsForm({
                                                 ]
                                             }
                                         </div>
+                                        <p
+                                            className="mb-3 text-sm text-muted-foreground"
+                                            data-testid="neutral-spot-hint"
+                                        >
+                                            {NEUTRAL_SPOT_HINT}
+                                        </p>
                                         <Controller
                                             name="location"
                                             control={form.control as unknown as Control}

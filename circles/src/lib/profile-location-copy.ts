@@ -89,3 +89,12 @@ export const VENUE_ADDRESS_VISIBILITY_HELP: Record<"private" | "city_area" | "pu
         "Visitors see your city and a rough pin, snapped to a grid of about 5 km, never your street or exact spot.",
     private: "Visitors see only your city. The venue has no pin on the map, and the street is never shown.",
 };
+
+// Neutral-spot hint (Tim, 2026-12-17) above the map picker for venues (Create Venue, venue Settings),
+// in offer settings, and at the home-host onboarding location step, until item 30 (an area instead of
+// a pin) exists.
+export const NEUTRAL_SPOT_HINT =
+    "Place your pin at a neutral spot nearby, like a park, a corner or a shop, not your front door. Guests get your address only when you confirm them.";
+
+// Offer settings have no picker of their own: offer pins come from the profile's map location.
+export const OFFER_PIN_SOURCE_NOTE = "Your offer pins come from your profile's map location.";

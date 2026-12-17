@@ -9,6 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/components/ui/use-toast";
 import { generateSlug } from "@/lib/utils";
 import LocationPicker from "@/components/forms/location-picker";
+import { NEUTRAL_SPOT_HINT } from "@/lib/profile-location-copy";
 import { Location } from "@/models/models";
 import { createPeerifyManagedVenueIdentityAction } from "@/components/circle-wizard/actions";
 import { getUserPrivateAction } from "@/components/modules/home/actions";
@@ -213,6 +214,9 @@ export function CreatePeerifyVenueDialog({
                                 Optional. Sets a real map pin for this venue. If you leave the city/location text
                                 above blank, it will be derived from the location you pick here. You can also set
                                 this later in Settings.
+                            </p>
+                            <p className="text-sm text-muted-foreground" data-testid="neutral-spot-hint">
+                                {NEUTRAL_SPOT_HINT}
                             </p>
                             <LocationPicker value={form.location} onChange={handleLocationChange} compact={true} profileLocation />
                         </div>
