@@ -124,7 +124,7 @@ describe("the team note: admins only", () => {
         expect((await saveTeamNoteAction(BAND_ID, "Second note")).success).toBe(true);
         const { note } = await getTeamCard(BAND_ID);
         expect(note?.text).toBe("Second note");
-        expect(note?.authorName).toBe("Name of quiet-admin");
+        expect(note?.authorName).toBe("The team"); // quiet-admin didn't opt in (see below)
         expect(Number.isNaN(Date.parse(note!.updatedAt))).toBe(false);
     });
 
@@ -151,6 +151,68 @@ describe("the team note: admins only", () => {
         await saveTeamNoteAction(BAND_ID, "Soon gone");
         expect((await removeTeamNoteAction(BAND_ID)).success).toBe(true);
         expect((await getTeamCard(BAND_ID)).note).toBeNull();
+    });
+});
+
+describe("the note's author: named only if they opted in (Tim, 2026-12-17)", () => {
+    const VENUE_ID = "64f900000000000000000003";
+    const leaksOf = (card: unknown, did: string) => {
+        const text = JSON.stringify(card);
+        const name = did.split(":").pop()!;
+        return [`Name of ${name}`, `"${name}"`, `/pictures/${name}.jpg`, did].filter((s) => text.includes(s));
+    };
+
+    test("an opted-in admin's note shows their name, linked to their profile", async () => {
+        sessionDid = ADMIN;
+        await saveTeamNoteAction(BAND_ID, "Rehearsals on Thursdays.");
+        const { note } = await getTeamCard(BAND_ID);
+        expect(note?.authorName).toBe("Name of admin");
+        expect(note?.authorHandle).toBe("admin");
+    });
+
+    test("a non-opted-in admin's note: 'The team', and their name, handle and picture never reach visitors", async () => {
+        sessionDid = QUIET_ADMIN;
+        await saveTeamNoteAction(BAND_ID, "Gig moved to Friday.");
+        sessionDid = undefined;
+        const card = await getTeamCard(BAND_ID);
+        expect(card.note?.authorName).toBe("The team");
+        expect(card.note?.authorHandle).toBeUndefined();
+        expect(leaksOf(card, QUIET_ADMIN)).toEqual([]);
+        const html = renderToStaticMarkup(
+            <TeamCard circleId={BAND_ID} data={card} viewerRole={null} viewerOnCard={false} />,
+        );
+        expect(leaksOf(html, QUIET_ADMIN)).toEqual([]);
+        expect(html).toContain("The team");
+    });
+
+    test("an author who opts out later stops being named", async () => {
+        sessionDid = ADMIN;
+        await saveTeamNoteAction(BAND_ID, "Rehearsals on Thursdays.");
+        await setTeamCardVisibilityAction(BAND_ID, false);
+        const card = await getTeamCard(BAND_ID);
+        expect(card.note?.authorName).toBe("The team");
+        expect(leaksOf(card, ADMIN)).toEqual([]);
+    });
+
+    test("a venue: 'The host'", async () => {
+        await (fakeDb.module as any).Circles.insertOne({
+            _id: new ObjectId(VENUE_ID),
+            did: "did:test:venue",
+            handle: "the-secret-lounge",
+            name: "The Secret Lounge",
+            circleType: "circle",
+            metadata: { peerify: { managedIdentity: true, identityType: "venue" } },
+        });
+        await (fakeDb.module as any).Members.insertOne({
+            userDid: QUIET_ADMIN,
+            circleId: VENUE_ID,
+            userGroups: ["admins", "members"],
+        });
+        sessionDid = QUIET_ADMIN;
+        await saveTeamNoteAction(VENUE_ID, "Doors at 7.");
+        const card = await getTeamCard(VENUE_ID);
+        expect(card.note?.authorName).toBe("The host");
+        expect(leaksOf(card, QUIET_ADMIN)).toEqual([]);
     });
 });
 
