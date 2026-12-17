@@ -98,3 +98,8 @@ export const NEUTRAL_SPOT_HINT =
 
 // Offer settings have no picker of their own: offer pins come from the profile's map location.
 export const OFFER_PIN_SOURCE_NOTE = "Your offer pins come from your profile's map location.";
+
+// The shared personal location step in onboarding (Tim, 2026-12-17): there's no separate home-host
+// path, and offer pins (hosting a show, a place to stay) come from this location, so hosts get the
+// neutral-spot hint here.
+export const HOST_ONBOARDING_LOCATION_HINT = `Hosting shows or offering a place to stay? ${NEUTRAL_SPOT_HINT}`;

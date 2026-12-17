@@ -8,7 +8,12 @@ import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/components/ui/use-toast";
 import LocationPicker from "@/components/forms/location-picker";
 import { Location } from "@/models/models";
-import { ARTIST_SPOT_HINT, ROUGH_LOCATION_HINT, type ProfileLocationAudience } from "@/lib/profile-location-copy";
+import {
+    ARTIST_SPOT_HINT,
+    HOST_ONBOARDING_LOCATION_HINT,
+    ROUGH_LOCATION_HINT,
+    type ProfileLocationAudience,
+} from "@/lib/profile-location-copy";
 import { savePilotLocationAction } from "@/app/onboarding/pilot/actions";
 
 type LocationStepProps = {
@@ -69,6 +74,11 @@ export function LocationStep({
             <p className="text-sm text-muted-foreground">
                 {audience === "artist-spot" ? ARTIST_SPOT_HINT : ROUGH_LOCATION_HINT}
             </p>
+            {audience === "personal" && (
+                <p className="text-sm text-muted-foreground" data-testid="host-neutral-spot-hint">
+                    {HOST_ONBOARDING_LOCATION_HINT}
+                </p>
+            )}
             <LocationPicker value={location} onChange={setLocation} compact profileLocation audience={audience} />
 
             {showSearchToggle ? (
