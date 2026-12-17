@@ -6,6 +6,7 @@ Live at: https://peerify.one  ·  Staging: https://staging.peerify.one
 ## Current Status (2026-12-16)
 - **Prod is on `d12a3602`** (Share a song and its tweaks, admin links, Announcements megaphone), working (Tim, 2026-12-15).
 - **Week items (2026-12-15, cont. 2): pushed to `staging` (`d12a3602..3891b863`):** the Main tag for admins only, fresh play links (item 82), the upload crash guard (item 83). Items 1 and 2 were already live. See the 2026-12-15 (cont. 2) entry.
+- **the-secret-lounge venue fix script (2026-12-17, cont. 5): built and tested, NOT run anywhere; local commit, NOT pushed yet.** See the 2026-12-17 (cont. 5) entry.
 - **the-secret-lounge isn't a venue identity (2026-12-17, cont. 4): read-only findings, a prod check script; BACKLOG 96 (one "On the map" choice, January). Docs commit local, NOT pushed yet.** See the 2026-12-17 (cont. 4) entry.
 - **Venue "Approximate" pin within about 1 km (2026-12-17, cont. 3): pushed to `staging` (`f68dae16..a000a238`); BACKLOG 95 pushed (`6300f91f`).**
 - **Pre-freeze fixes (2026-12-17, cont. 2): pushed to `staging` (`b6542b45..f68dae16`); Tim's staging check passed, except the Approximate pin (cont. 3).** Team card note author, honest venue map labels and a real "Approximate" pin, neutral-spot hint, 250 m warning for venue pins, onboarding host hint; messaging plan saved as `docs/PROFILE_MESSAGING_PLAN.md`. See the 2026-12-17 (cont. 2) entry.
@@ -98,6 +99,28 @@ Live at: https://peerify.one  ·  Staging: https://staging.peerify.one
   - The followers/Team card staging checks were run by Tim on 2026-11-07, before the prod release. All passed.
   - **Venue contacts in notifications:** prod count 0 (2026-11-06 07:26Z).
   - **Reports:** `20261107-1225-r3-medium` and `-final`, `20261107-1548-followers-count-only` and `-final`. See the two 2026-11-07 entries.
+
+---
+
+## 2026-12-17 (cont. 5) — the-secret-lounge: how a bare circle happens; a fix script (not run)
+
+**Tim's prod run of `check-profile-type`:** circleType, circleLevel, publishStatus unset; made 2026-11; no did, creator, modules, Peerify flags, parent or location; members 6, admins 1, posts 2, events 1 (the 6 December show).
+
+**How (read-only, from the code):**
+- No path in the app makes such a circle. `createCircle` always stores circleType, circleLevel, publishStatus, enabledModules, accessRules, userGroups, createdAt and, from its callers, createdBy (unchanged since 2025). Its only callers are the three wizard paths (Create → Circle/Project, Create → Artist, Create → Venue) and the pilot artist circle.
+- The other raw inserts: new accounts (always circleType "user" and a did) and the platform default circle. The two `upsert: true` writes in proposals and tasks write to ranking lists, not circles. `updateCircle` never lets an update remove `did` or `circleType`, and nothing `$unset`s them. Account erasure and the purge only delete. The event wizard links a venue (`venueCircleId`) but never creates one.
+- In `scripts/`, only `seed-performance-fixture.ts` inserts circles, and it tags them (`metadata.seedTag`).
+- So it was made outside the app: by hand in the database, or by a one-off script or import that isn't in this repo. No faulty code path to fix. Read-only prod count `count-bare-circles.mongosh.js` (in the report): how many circles have no circleType, split into accounts and bare circles, which fields they lack, by month, with members/feeds/events/chat; plus the focus circle's stored field names.
+- Found while reading: in the browser, `client-auth` `hasFeatureAccessIgnoringVerification` returns false for every feature on a circle with no stored `accessRules` (the server falls back to feature defaults). So on such a circle its own admin may not see Settings. The fix stores the defaults.
+
+**Commit:** `scripts/make-venue-identity.ts`, its run sheet `make-venue-identity.md`, test `make-venue-identity.test.ts` (13).
+- Finds the circle by `FOCUS_HANDLE`. Refuses unless: exactly one match; still plain (circleType missing or "circle", not managed, no identityType, no email); exactly one admin with a personal profile. Dry run by default; writes with `APPLY=1 EXPECT_COUNT=1` in one `updateOne` on its `_id`, whose filter repeats the shape check. Any argument refuses. Prints field names, counts, yes/no only.
+- Sets only missing fields, as Create → Venue: circleType circle, parentCircleId (the admin's personal circle), circleLevel profile_child, publishStatus **published** (unset already counts as published; a new venue would be a draft), createdBy (the admin), createdAt (from the id), enabledModules (circle defaults + events), userGroups, accessRules (defaults), questionnaire [], showAdminsPublicly false, picture (default venue avatar), did (new), metadata.peerify {managedIdentity, identityType venue, venueProfile {}}. Other metadata is kept.
+- Not touched: members, posts, the event, RSVPs, reviews, chat, the follower number, isPublic (unset shows as public).
+- Tests: the copied defaults equal the app's (modules, groups, access rules, avatar) and Create → Venue's source; dry run writes nothing and prints no names/ids/dids/coordinates; refusals (0/2 matches, venue, artist, project, account, 0/2 admins, admin without a profile); apply changes exactly the 14 fields on that circle and nothing else anywhere; kept fields stay; a second run refuses; afterwards `isPeerifyVenueIdentity` is true and the admin passes the browser's Settings check (refused before); the guards refuse before connecting; one guarded write call in the code. Mutations (dry run writes, no access rules, draft): each caught.
+- Staging rehearsal (Tim runs; I can't write to staging's database): Create → Circle `secret-lounge-rehearsal`, a follower and an event, then the staging-only `make-rehearsal-like-prod.mongosh.js` strips it to the prod shape, then the fix's dry run and apply. Tested here on fake data only.
+
+**State:** local commit, NOT pushed; nothing run on any database. `6e984c80` (BACKLOG 96) also still waits for Tim's yes. Report `20261217-secret-lounge-fix.tar.gz`.
 
 ---
 
