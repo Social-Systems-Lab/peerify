@@ -19,6 +19,8 @@ import { CirclePicture } from "../circles/circle-picture";
 import RichText from "../feeds/RichText";
 import { Mention, MentionsInput } from "react-mentions";
 import { defaultMentionsInputStyle, defaultMentionStyle } from "../feeds/post-list";
+import { SendingAs } from "./sending-as";
+import { useActingIdentity } from "@/lib/utils/acting-identity";
 import { useIsCompact } from "@/components/utils/use-is-compact";
 import {
     deleteMongoMessageAction,
@@ -1016,6 +1018,8 @@ const ChatInput = ({
     onMobileComposerExpandedChange,
 }: ChatInputProps) => {
     const [user] = useAtom(userAtom);
+    // Messages always go out from the signed-in account; the line above the box says so (SendingAs).
+    const actingIdentity = useActingIdentity();
     const [newMessage, setNewMessage] = useState("");
     const [replyToMessage, setReplyToMessage] = useAtom(replyToMessageAtom);
     const [, setRoomMessages] = useAtom(roomMessagesAtom);
@@ -1398,6 +1402,7 @@ const ChatInput = ({
                             </Button>
                         </div>
                     )}
+                    {!editingMessage && <SendingAs user={user} acting={actingIdentity} />}
                     <MentionsInput
                         value={newMessage}
                         inputRef={composerInputRef}

@@ -254,6 +254,7 @@ Each item can become one GitHub issue: the heading is the issue title, and the r
 - **Problem:** A guest pressing "Message the organisers" reaches the one person who confirmed them, not the venue.
 - **Proposal:** Build on the existing booking enquiry: a group conversation between the guest and all the venue's admins, linked to the venue. Showing the venue itself as the sender is a separate, larger step.
 - **Done when:** A guest's message reaches all the venue's admins, and any of them can answer.
+- **Stopgap (17 December 2026):** the Messages box says who a message goes out from ("Sending as Tim Olsson", with the avatar), and, while acting as a band or venue, "not as <profile>: messaging as a profile isn't available yet". Today every message goes out from the personal account (confirmed on prod). Plan for items 23 and 24: `20261217-host-contact-plan.tar.gz`.
 - **Note (13 December 2026):** in messages, admins should reply as the profile (venue, artist) by default, not as themselves, the way song comments already show "Comment as <profile>" and "Reply as <Artist>". Design it together with item 24.
 
 ### 24. Message a host without revealing who they are
