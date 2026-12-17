@@ -17,7 +17,7 @@ Each item can become one GitHub issue: the heading is the issue title, and the r
 - No prod deploys from about 22 December to 2 January.
 - **Week 1: done.** Mobile check of signup and profile setup (item 46); its fixes shipped 12 December (see below). Thumbnails (item 49) only if pages are slow.
 - **Week 3's Playlist module (item 73): done early,** shipped 11 December. **Now listening (item 74) is still to come.**
-- **More songs, albums and featured songs (item 72): shipped** (prod at `6116cfef`). **Share a song (item 85): shipped** (prod at `d12a3602`). **On staging 15 December:** the Main tag for admins only, fresh play links (item 82), the upload crash guard (item 83), and inviting existing followers as admins (item 64). **On staging 15 December:** the offline crash fix for Noticeboard posts and an app-wide error page, and the Followers count fix (item 88; Tim runs its repair script, staging first). **On staging 16 December (Tim's check passed):** a tap on a Noticeboard post on a phone opens the post's own page, and the Noticeboard's sort tabs are hidden. **On staging 16 December:** the Noticeboard strictly newest by date posted. **On staging 16 December:** band posts open on their own page (item 92). **On staging 17 December:** signed-out visitors see a profile's Noticeboard again (item 94). **Built locally 17 December:** Community needs sign-in. **Next up:** the audio fade between songs (item 76).
+- **More songs, albums and featured songs (item 72): shipped** (prod at `6116cfef`). **Share a song (item 85): shipped** (prod at `d12a3602`). **On staging 15 December:** the Main tag for admins only, fresh play links (item 82), the upload crash guard (item 83), and inviting existing followers as admins (item 64). **On staging 15 December:** the offline crash fix for Noticeboard posts and an app-wide error page, and the Followers count fix (item 88; Tim runs its repair script, staging first). **On staging 16 December (Tim's check passed):** a tap on a Noticeboard post on a phone opens the post's own page, and the Noticeboard's sort tabs are hidden. **On staging 16 December:** the Noticeboard strictly newest by date posted. **On staging 16 December:** band posts open on their own page (item 92). **On staging 17 December:** signed-out visitors see a profile's Noticeboard again (item 94). **On staging 17 December:** Community needs sign-in, and "Sending as" in Messages. **Built locally 17 December (before the freeze):** the Team card note author, honest venue map labels with a real "Approximate" pin, the neutral-spot hint and the 250 m warning for venue pins. **Messaging as a profile and private venues (items 23, 24):** planned, build from January. **Next up:** the audio fade between songs (item 76).
 - **Waiting until 2027:** hosts reply as the venue and identity-safe messaging (items 23 and 24), the venue option at signup (item 28), and the Peerify Billboard (item 75).
 
 ## Recently shipped
@@ -34,7 +34,10 @@ Each item can become one GitHub issue: the heading is the issue title, and the r
   - **Noticeboard strictly newest by date posted:** a comment never moves a post (the server orders the Noticeboard's "New" by date posted only). Community, Crew and the aggregate Feed are unchanged. (On staging.)
   - **Band posts open on their own page (item 92):** posts made as a band open on their own page (phone tap, shared links), show in shared-post previews, and @mentions in them send bells, for exactly the people who see them in the list. (On staging, pushed 16 December.)
   - **Signed-out Noticeboard (item 94):** a signed-out visitor sees a profile's Noticeboard again instead of "Feed loading…" for ever; a Noticeboard closed to visitors by its rules says "Nothing to show here." (On staging, pushed 17 December.)
-  - **Community needs sign-in (item 94 follow-up):** visitors see "Sign in to see the community" instead of posts; the server refuses them too. (Built locally 17 December, not pushed yet.)
+  - **Community needs sign-in (item 94 follow-up):** visitors see "Sign in to see the community" instead of posts; the server refuses them too. (On staging, pushed 17 December.)
+  - **"Sending as" in Messages (item 23 stopgap):** the message box shows who a message goes out from, with the avatar, and "not as <profile>" while acting as one. (On staging, pushed 17 December.)
+  - **Team card note author:** named only if that admin opted in to the Team card; otherwise "The team" ("The host" for a venue). (Built locally 17 December, not pushed yet.)
+  - **Venue map labels and pins (item 30 stopgap):** honest "Public location display" labels; "Approximate" is a real rough pin (~5 km grid); a neutral-spot hint above the map picker for venues, offers and the onboarding location step; the 250 m warning for venue pins. (Built locally 17 December, not pushed yet.)
   - **Invite existing followers as admins (item 64):** Invite Admin works for followers and moderators; accepting adds the role to their membership (Follower and Crew kept). Refused only if they already hold every offered role. Invitations are cancelled when the person loses Admin or Moderator or stops following, and expire after 30 days. Still accepted connections only.
 
 - **Shipped to prod (`d12a3602`), 15 December 2026:**
@@ -254,7 +257,8 @@ Each item can become one GitHub issue: the heading is the issue title, and the r
 - **Problem:** A guest pressing "Message the organisers" reaches the one person who confirmed them, not the venue.
 - **Proposal:** Build on the existing booking enquiry: a group conversation between the guest and all the venue's admins, linked to the venue. Showing the venue itself as the sender is a separate, larger step.
 - **Done when:** A guest's message reaches all the venue's admins, and any of them can answer.
-- **Stopgap (17 December 2026):** the Messages box says who a message goes out from ("Sending as Tim Olsson", with the avatar), and, while acting as a band or venue, "not as <profile>: messaging as a profile isn't available yet". Today every message goes out from the personal account (confirmed on prod). Plan for items 23 and 24: `20261217-host-contact-plan.tar.gz`.
+- **Stopgap (17 December 2026):** the Messages box says who a message goes out from ("Sending as Tim Olsson", with the avatar), and, while acting as a band or venue, "not as <profile>: messaging as a profile isn't available yet". Today every message goes out from the personal account (confirmed on prod).
+- **Plan (agreed 17 December 2026):** [`docs/PROFILE_MESSAGING_PLAN.md`](PROFILE_MESSAGING_PLAN.md), together with item 24. The build starts in January 2027, after this week's last prod release; it is not released to prod before 2 January.
 - **Note (13 December 2026):** in messages, admins should reply as the profile (venue, artist) by default, not as themselves, the way song comments already show "Comment as <profile>" and "Reply as <Artist>". Design it together with item 24.
 
 ### 24. Message a host without revealing who they are
@@ -263,6 +267,8 @@ Each item can become one GitHub issue: the heading is the issue title, and the r
 - **Proposal:** Conversations go through the venue, home profile or offer, without revealing the host's personal account until they choose to.
 - **Done when:** A guest can message a home venue or an offer, and the host's personal identity stays hidden unless the host shares it.
 - **Note:** Design together with item 23, with a privacy review. Until then, a neutral venue profile is the workaround. This is also the foundation for Secret Soirées (item 55).
+- **Plan (agreed 17 December 2026):** [`docs/PROFILE_MESSAGING_PLAN.md`](PROFILE_MESSAGING_PLAN.md). Private venues are regular venue profiles with a "private" setting; the host speaks as the venue until they introduce themselves. Offers: anonymity works by attaching the offer to the person's private venue profile, not their personal account. Build from January 2027.
+- **Done before the freeze (17 December 2026):** the Team card note names its author only if they opted in to the card (otherwise "The team" / "The host").
 
 ### 25. Contact form on booking details
 - **Area:** Venues, Bookings · **Type:** Feature · **Priority:** P3 · **Size:** S–M
@@ -317,6 +323,11 @@ Each item can become one GitHub issue: the heading is the issue title, and the r
   - An area is a shaded circle (for example 500 m–1 km), placed by the host if possible, always within about 500 m of the real address, and can't be zoomed in on to find a street.
   - A location label written by the host ("Observatory, Cape Town"), shown in place of the looked-up address.
 - **Done when:** An event, offer or space set to area shows a circle on the map and the host's label on its page, and the precise coordinates never reach anyone not allowed to see the address.
+- **Until then (17 December 2026):**
+  - Venue Settings say what visitors get, and "Approximate" is a real rough pin (snapped to the ~5 km grid); before, it gave no pin, like Private.
+  - A neutral-spot hint above the map picker in Create Venue, venue Settings, offer settings and the onboarding location step.
+  - The artists' 250 m warning for venue pins.
+  - A venue only gets a pin on the Explore map when its "Public location display" is Public or Approximate. A read-only prod check script for one venue is in `20261217-host-contact-plan.tar.gz` (written for the-secret-lounge).
 
 ### 31. Map pills: what deselecting shows
 - **Area:** Map · **Type:** UX · **Priority:** P2 · **Size:** S

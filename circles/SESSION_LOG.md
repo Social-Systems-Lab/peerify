@@ -6,7 +6,8 @@ Live at: https://peerify.one  ·  Staging: https://staging.peerify.one
 ## Current Status (2026-12-16)
 - **Prod is on `d12a3602`** (Share a song and its tweaks, admin links, Announcements megaphone), working (Tim, 2026-12-15).
 - **Week items (2026-12-15, cont. 2): pushed to `staging` (`d12a3602..3891b863`):** the Main tag for admins only, fresh play links (item 82), the upload crash guard (item 83). Items 1 and 2 were already live. See the 2026-12-15 (cont. 2) entry.
-- **"Sending as" in Messages (BACKLOG 23 stopgap, 2026-12-17, cont.): local commit, NOT pushed yet.** See the 2026-12-17 (cont.) entry.
+- **Pre-freeze fixes (2026-12-17, cont. 2): local commits, NOT pushed yet.** Team card note author, honest venue map labels and a real "Approximate" pin, neutral-spot hint, 250 m warning for venue pins, onboarding host hint; messaging plan saved as `docs/PROFILE_MESSAGING_PLAN.md`. See the 2026-12-17 (cont. 2) entry.
+- **"Sending as" in Messages (BACKLOG 23 stopgap, 2026-12-17, cont.): pushed to `staging` (`4a8d17f0..b6542b45`).** See the 2026-12-17 (cont.) entry.
 - **Community needs sign-in (BACKLOG 94 follow-up, 2026-12-17): pushed to `staging` (`ad72a965..4a8d17f0`).** See the 2026-12-17 entry.
 - **Signed-out Noticeboard (BACKLOG 94, 2026-12-16, cont. 3): pushed to `staging` (`c93d3189..ad72a965`).** Signed-out visitors get the feed by its access rule. See the 2026-12-16 (cont. 3) entry.
 - **Band posts open on their own page (BACKLOG 92, 2026-12-16, cont. 2): pushed to `staging` (`243afa13..c93d3189`).** One author rule for the lists and the post page. See the 2026-12-16 (cont. 2) entry.
@@ -98,6 +99,22 @@ Live at: https://peerify.one  ·  Staging: https://staging.peerify.one
 
 ---
 
+## 2026-12-17 (cont. 2) — Pre-freeze fixes: Team card note, venue map labels and pins; messaging plan (staging, local commits)
+
+**Tim's request:** small fixes before the 22 December freeze, one commit each with tests; the messaging plan saved as a doc, with his answers (all as recommended; offers anonymity through a private venue profile). The messaging build itself (plan commits 1–10) starts in January, after this week's last prod release.
+
+**Commits:**
+- `98fe3c12` Team card (`lib/data/team-card.ts`): the note's author is named (and linked) only if they're on the card (`teamCardVisible`, admin or moderator); otherwise "The team", or "The host" for a venue (`isPeerifyVenueIdentity`). Only opted-in people's profiles are read at all. Test `team-card.test.tsx` +4 (a leak test on the data and the rendered card; opting out later; a venue); one old expectation changed (a non-opted-in author is now "The team"). Mutation: old code → 4 fail.
+- `663b2323` Venue map labels (`VENUE_ADDRESS_VISIBILITY_OPTIONS`/`_HELP` in `lib/profile-location-copy.ts`, used by `about-settings-form.tsx`): "Private — no pin; city only", "Approximate — a rough pin (within about 5 km); city only", "Public — show a pin on the map". `redactCircleLocationForViewer` (`lib/utils.ts`): a venue on `city_area` now gets `coarsenLngLat` (the 0.05° grid), precision 2, no street, from a point saved at city level or finer; region/country stay without a pin. Stored values unchanged; Private/unset/Public unchanged; offer pins unchanged. Test `venue-approximate-pin.test.ts` (10). Mutation: old rule → 2 fail. Note: venues already on "Approximate" get a rough pin after the deploy.
+- `7fc216e4` `NEUTRAL_SPOT_HINT` above the picker in Create Venue and venue Settings, and in offer settings with `OFFER_PIN_SOURCE_NOTE` (offer settings have no picker: offer pins come from the profile's location). Test `neutral-spot-hint.test.tsx` (5, server-rendered; the dialog's wrapper stubbed). Mutation: 3 fail.
+- `910b2933` `LocationPicker warnNearPersonal` (Create Venue, venue Settings via `DynamicLocationField`): after each pick, `checkArtistSpotNearPersonalLocationAction` (own personal location only, yes/no) and `VENUE_SPOT_NEAR_PERSONAL_WARNING`; never blocks saving. Personal-profile offers aren't checked (their pin is that location, moved 200–400 m). Test `venue-spot-near-personal.test.tsx` (5, jsdom, mapbox stubbed). Mutation: 1 fails.
+- `7687eb92` Onboarding: no separate home-host path, so the shared personal location step adds `HOST_ONBOARDING_LOCATION_HINT` ("Hosting shows or offering a place to stay? " + the neutral-spot text). Test `location-step-host-hint.test.tsx` (3). Mutation: 1 fails.
+- This docs commit: `docs/PROFILE_MESSAGING_PLAN.md` (the plan, Tim's answers, the offers note); BACKLOG 23, 24 and 30; this entry.
+
+**State:** local commits on `staging`, NOT pushed (Tim's OK needed). Report `20261217-prefreeze-fixes.tar.gz`.
+
+---
+
 ## 2026-12-17 (cont.) — "Sending as" line in Messages (BACKLOG 23 stopgap; staging, local commit)
 
 **Tim's request:** the Messages box shows who you're sending as, with the avatar, because messages always go out from the personal account even while acting as a band (confirmed on prod with A Friendly Few). One commit with a test.
@@ -108,7 +125,7 @@ Live at: https://peerify.one  ·  Staging: https://staging.peerify.one
 - Test `sending-as.test.tsx` (5): the name and the avatar it's given (the person's, also while acting as a band); the "not as" note; nothing signed out; a guard that fails once `sendMessageAction` takes an acting identity (then the line must show the profile); the box renders the line. Mutation: the acting profile's avatar → 1 fails; the line removed from the box → 1 fails.
 - Plan for messaging as a profile and private venues (items 23, 24) and the map question: report `20261217-host-contact-plan.tar.gz` (read-only; nothing built).
 
-**State:** local commit on `staging`, NOT pushed (Tim's OK needed).
+**State:** pushed to `staging` (`4a8d17f0..b6542b45`) on Tim's yes.
 
 ---
 
