@@ -87,7 +87,7 @@ if (!apply) {
 }
 
 let modified = 0;
-circles.find(missing, { projection: { _id: 1 } }).forEach((doc) => {
+circles.find(missing, { _id: 1 }).forEach((doc) => {
     const res = circles.updateOne({ _id: doc._id, offerPinOffset: { $exists: false } }, { $set: { offerPinOffset: generate() } });
     modified += res.modifiedCount;
 });

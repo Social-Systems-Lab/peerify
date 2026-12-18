@@ -4,6 +4,8 @@ import {
     OFFER_PIN_OFFSET_MAX_METERS,
     OFFER_PIN_OFFSET_MIN_METERS,
     PUBLIC_COARSE_PIN_GRID_DEGREES,
+    PERSONAL_OFFER_PIN_GRID_DEGREES,
+    coarsenLngLat,
     getOfferPinLocation,
     redactCircleLocationForViewer,
     redactLocationForViewer,
@@ -140,12 +142,43 @@ for (const [label, circle] of [
     assert.equal(pin?.exactConfirmedAt, undefined, `${label}, confirmed exact: no opt-in timestamp`);
 }
 
-// F28 (2026-12-05): a personal profile's offer pin is never the real point, even ticked "exact":
-// the ~5 km grid without an offset, as for any other location. No street, no opt-in timestamp.
+// F28 (2026-12-05): a personal profile's offer pin is never the real point, even ticked "exact".
+// Since 2026-12-18 (BACKLOG 99 stopgap) it is the stored point on the 0.1° grid, whatever the
+// precision and whether or not an offset is stored: never moved by the offset (that would give the
+// offset away). No street, no opt-in timestamp. Venue offer pins are unchanged (above).
 assertNotExact(
     "personal profile, confirmed exact / offers pin",
     getOfferPinLocation(circleOf(undefined, "user", true)),
 );
+for (const ticked of [true, false]) {
+    for (const offerPinOffset of [undefined, { bearingDeg: 45, distanceM: 300 }]) {
+        const personal = { ...circleOf(undefined, "user", ticked), offerPinOffset } as Circle;
+        const pin = getOfferPinLocation(personal);
+        const label = `personal profile (ticked ${ticked}, offset ${offerPinOffset ? "stored" : "none"}) / offers pin`;
+        assert.deepEqual(
+            pin?.lngLat,
+            coarsenLngLat(EXACT, PERSONAL_OFFER_PIN_GRID_DEGREES),
+            `${label}: the 0.1° grid point`,
+        );
+        assert.equal(pin?.street, undefined, `${label}: no street`);
+        assert.equal(pin?.exactConfirmedAt, undefined, `${label}: no opt-in timestamp`);
+        assert.equal(pin?.precision, 2, `${label}: city level`);
+        assert.equal(pin?.city, "Amsterdam", `${label}: the city`);
+    }
+}
+for (const precision of [0, 1, 2, 3]) {
+    const personal = {
+        ...circleOf(undefined, "user", false),
+        location: { ...exactLocation(false), precision },
+    } as Circle;
+    const pin = getOfferPinLocation(personal);
+    assert.ok((pin?.precision ?? 0) <= 2, `personal profile at precision ${precision}: at most city level`);
+    assert.deepEqual(
+        pin?.lngLat,
+        coarsenLngLat(EXACT, PERSONAL_OFFER_PIN_GRID_DEGREES),
+        `personal profile at precision ${precision}: the grid point`,
+    );
+}
 // A venue with a public address keeps its street and exact pin, but not the opt-in timestamp.
 assert.equal(
     getOfferPinLocation(circleOf("venue", "circle", true, "public"))?.exactConfirmedAt,

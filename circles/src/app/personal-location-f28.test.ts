@@ -98,6 +98,8 @@ const { calculateDistance } = await import("@/lib/utils/metrics");
 
 const STREET = "Hemvägen 12";
 const EXACT = { lng: 18.064312, lat: 59.334591 };
+// EXACT snapped to the 0.1° grid (PERSONAL_OFFER_PIN_GRID_DEGREES): personal offer pins sit here.
+const GRID_POINT = { lng: 18.1, lat: 59.3 };
 const CONFIRMED_AT = new Date("2026-11-01T09:00:00Z");
 
 const PERSON = "did:test:person";
@@ -309,16 +311,20 @@ for (const savedForm of Object.keys(SAVED_FORMS) as SavedForm[]) {
             expect(exposure(circles)).toEqual(NOTHING);
         });
 
-        test("the Offers map, logged out: moved 200-400 m, no street, an id that names nobody", async () => {
+        // BACKLOG 99 stopgap (2026-12-18): the 0.1° grid point, never the real point moved 200-400 m,
+        // and not the grid point moved by the stored offset either (that would give the offset away).
+        test("the Offers map, logged out: the 0.1° grid point, no street, an id that names nobody", async () => {
             const pins = await getOfferMapPins();
             expect(pins).toHaveLength(1);
             const [pin] = pins;
             expect(exposure(pins)).toEqual({ ...NOTHING, pin: false });
             expect(OFFER_PIN_ID_PATTERN.test(pin._id)).toBe(true);
             expect(pin._id.includes(PERSON_ID) || pin._id.includes(OFFERING_ID)).toBe(false);
+            expect(pin.location?.lngLat).toEqual(GRID_POINT);
             const metres = calculateDistance(EXACT, pin.location!.lngLat!)! * 1000;
-            expect(metres >= 199 && metres <= 401).toBe(true);
+            expect(metres > 1000).toBe(true);
             expect(pin.location?.precision).toBe(2);
+            expect(pin.location?.city).toBe("Stockholm");
         });
 
         test("the Offers map details resolve the opaque id, and only that id", async () => {
@@ -370,9 +376,9 @@ describe("the Offers map without a stored offset", () => {
         fakeDb.reset({ Circles: [withoutOffset] });
     });
 
-    test("a ticked personal location falls back to the ~5 km grid, never the real point", async () => {
+    test("a ticked personal location gets the same 0.1° grid point, never the real point", async () => {
         const [pin] = await getOfferMapPins();
         expect(exposure(pin)).toEqual(NOTHING);
-        expect(pin.location?.lngLat).toEqual({ lng: 18.05, lat: 59.35 });
+        expect(pin.location?.lngLat).toEqual(GRID_POINT);
     });
 });

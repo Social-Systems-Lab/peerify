@@ -203,6 +203,11 @@ function toUnconfirmedExactPublicLocation(location: Location): Location {
 // (offerPinOffset) and never changed, so every load shows the same pin and refreshing reveals
 // nothing. One offset per circle, not per offer: the centre of several independently moved pins
 // would sit near the address.
+// Personal profiles' offer pins (getOfferPinLocation): the stored point snapped to this grid, the
+// same 0.1° as private spaces (PRIVATE_SPACE_GRID_DEGREES, lib/spaces/space-rules.ts) and the area
+// snap planned in BACKLOG 99.
+export const PERSONAL_OFFER_PIN_GRID_DEGREES = 0.1;
+
 export const OFFER_PIN_OFFSET_MIN_METERS = 200;
 export const OFFER_PIN_OFFSET_MAX_METERS = 400;
 
@@ -278,8 +283,13 @@ export function getVenueApproximatePinOffset(did: string | undefined): OfferPinO
 // every viewer, logged out included:
 // - a venue that confirmed "exact" and whose addressVisibility is "public" (the same ceiling
 //   redactCircleLocationForViewer applies to its profile pin): the real pin and the street;
-// - a personal profile (F28, Tim 2026-12-05): never the real point, ticked or not. Only the owner
-//   and platform admins ever receive a personal profile's street or exact coordinates;
+// - a personal profile (F28, Tim 2026-12-05; BACKLOG 99 stopgap, Tim 2026-12-18): never the real
+//   point and never a pin worked out from it with a small shift. The stored point snapped to the
+//   0.1° grid (about 11 km north-south, 6 km east-west in Sweden), city label, no street. Not moved
+//   by offerPinOffset: the grid point is public knowledge, so an offset added to it would give the
+//   offset away, and with an older pin (the real point plus that same offset) the home. The same
+//   offset also moves the person's private space pins. Pins of several people sharing a grid point
+//   are spread on the map by jitterSameCoordinateOfferPins (map-explorer.tsx);
 // - any other confirmed-exact pin (not on the Offers map today): the exact pin with the city, no
 //   street (2026-11-30);
 // - everything else: city level at most, with the pin moved by the circle's stored offerPinOffset,
@@ -298,6 +308,13 @@ export function getOfferPinLocation(
     const isPersonal = circle.circleType === "user";
     const venueAddressPublic = getPeerifyVenueProfile(circle).addressVisibility === "public";
     const { street: _street, exactConfirmedAt: _confirmed, publicSpotAt: _spot, ...rest } = location;
+    if (isPersonal) {
+        return {
+            ...rest,
+            precision: Math.min(location.precision ?? 2, 2),
+            lngLat: coarsenLngLat(location.lngLat, PERSONAL_OFFER_PIN_GRID_DEGREES),
+        };
+    }
     if (hasConfirmedExactLocation(location) && isVenue && venueAddressPublic) {
         const { exactConfirmedAt: _venueConfirmed, publicSpotAt: _venueSpot, ...venueLocation } = location;
         return venueLocation;

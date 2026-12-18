@@ -3,7 +3,13 @@
 // of the paths it went out.
 //
 // READ-ONLY: only listDatabases, countDocuments and aggregate (no $out or $merge). It writes nothing.
-// PRINTS COUNTS AND ACCOUNT IDS (_id) ONLY: never a street, city, coordinate, email, name, handle or DID.
+// PRINTS COUNTS ONLY: never an id, street, city, coordinate, email, name, handle or DID.
+//
+// Corrected 2026-12-18 (BACKLOG 98): the first version passed { projection: { _id: 1, did: 1 } } to
+// find(). In mongosh the second argument IS the projection, so that asked for a field called
+// "projection" and every profile came back with only its _id. Paths 1, 2a, 2b, 3 and 5 compare DIDs,
+// so they always counted 0; paths 4 and 6 compare _id and were right. The 5 December run's
+// "0 on any of the six paths" is therefore not supported; this version gives the real counts.
 //
 // Personal profiles (circles with circleType "user"), by how the location was saved:
 //   A. exact, ticked: precision 4 with exactConfirmedAt. Sent: the street (if stored) and the exact pin;
@@ -28,14 +34,14 @@
 //   staging (peerify-staging):
 //     sudo env EXPECT_DB=peerify_staging mongosh --nodb --norc --quiet --file /home/tim/work/peerify/circles/scripts/count-personal-location-exposure.mongosh.js
 //   prod (peerify-prod), after copying this one file there (it isn't deployed):
-//     sudo env EXPECT_DB=circles mongosh --nodb --norc --quiet --file /home/tim/count-personal-location-exposure.mongosh.js
+//     sudo env EXPECT_DB=circles mongosh --nodb --norc --quiet --file /tmp/count-personal-location-exposure.mongosh.js
 //
 // Guards (it refuses to run otherwise):
 //   - EXPECT_DB must be circles on peerify-prod, or peerify_staging on peerify-staging, and must exist;
 //   - the login is the backup's read-only user peerify_backup, never an admin.
 //
 // Settings (environment): EXPECT_DB (required), LIVE_PORT (27017), MONGO_USER (peerify_backup),
-// PASSWORD_FILE (/etc/peerify-backup/mongo-backup.yaml, the line "password: ..."), MAX_IDS (200).
+// PASSWORD_FILE (/etc/peerify-backup/mongo-backup.yaml, the line "password: ...").
 
 const env = typeof process !== "undefined" ? process.env : {};
 const refuse = (why) => {
@@ -53,9 +59,7 @@ if (BOX_DB[host] !== EXPECT_DB) refuse(`on ${host} the database is ${BOX_DB[host
 const LIVE_PORT = Number(env.LIVE_PORT || 27017);
 const MONGO_USER = env.MONGO_USER || "peerify_backup";
 const PASSWORD_FILE = env.PASSWORD_FILE || "/etc/peerify-backup/mongo-backup.yaml";
-const MAX_IDS = Number(env.MAX_IDS || 200);
-if (!Number.isInteger(LIVE_PORT) || !Number.isInteger(MAX_IDS) || MAX_IDS < 0)
-    refuse("LIVE_PORT and MAX_IDS must be numbers.");
+if (!Number.isInteger(LIVE_PORT)) refuse("LIVE_PORT must be a number.");
 
 // The password is read here and never printed.
 let password = "";
@@ -102,8 +106,9 @@ const CATEGORIES = [
 const PERSONAL = { circleType: "user" };
 const PUBLISHED = { $or: [{ publishStatus: "published" }, { publishStatus: { $exists: false } }] };
 
-// Profiles in a category: only _id and did, kept in memory, never printed except the _id.
-const profilesIn = (filter) => circles.find({ $and: [PERSONAL, filter] }, { projection: { _id: 1, did: 1 } }).toArray();
+// Profiles in a category: only _id and did, kept in memory, never printed. In mongosh the projection
+// is the plain second argument to find(), not { projection: … } (BACKLOG 98).
+const profilesIn = (filter) => circles.find({ $and: [PERSONAL, filter] }, { _id: 1, did: 1 }).toArray();
 
 // --- Who could receive it: sets of DIDs, built once --------------------------------------------------
 const didsFrom = (collection, pipeline) =>
@@ -203,14 +208,14 @@ const onOffersMap = new Set(
                     { tourTeamOfferings: { $elemMatch: { type: { $ne: "hosting_show" } } } },
                 ],
             },
-            { projection: { _id: 1 } },
+            { _id: 1 },
         )
         .toArray()
         .map((d) => String(d._id)),
 );
 
 // --- Report ------------------------------------------------------------------------------------------
-print(`Database ${EXPECT_DB} on ${host}, ${new Date().toISOString().slice(0, 16)}Z. Counts and account IDs only.\n`);
+print(`Database ${EXPECT_DB} on ${host}, ${new Date().toISOString().slice(0, 16)}Z. Counts only.\n`);
 line("personal profiles (circleType user)", circles.countDocuments(PERSONAL));
 line(
     "  of which exact, ticked, with no street stored (pin only)",
@@ -220,6 +225,11 @@ line(
     "  of which street level with no street stored (nothing extra sent)",
     circles.countDocuments({ $and: [PERSONAL, { "location.precision": 3 }, { $nor: [hasText("location.street")] }] }),
 );
+
+// Today's data counts profiles and conversations from after the fix too. This narrows it to profiles
+// whose account existed while the leak was open (the creation time inside their _id).
+const FIX_LIVE = new Date("2026-12-05T16:44:00Z");
+const createdBeforeFix = (p) => !!p._id && typeof p._id.getTimestamp === "function" && p._id.getTimestamp() < FIX_LIVE;
 
 const PATHS = [
     [
@@ -244,12 +254,15 @@ for (const [label, filter] of CATEGORIES) {
     line("on none of them", profiles.length - anyPath.length);
     const chatInviteShift = profiles.filter((p) => PATHS.slice(0, 4).some(([, test]) => test(p)));
     line("in a chat, an event invite list or a shift with someone else (1-3)", chatInviteShift.length);
-    if (anyPath.length) {
-        const ids = anyPath.slice(0, MAX_IDS).map((p) => String(p._id));
-        print(`         IDs on a path: ${ids.join(", ")}`);
-        if (anyPath.length > MAX_IDS)
-            print(`         ... and ${anyPath.length - MAX_IDS} more (raise MAX_IDS to list them)`);
-    }
+    line(
+        "on a path, and created before the fix went live (2026-12-05 16:44 UTC)",
+        anyPath.filter(createdBeforeFix).length,
+    );
+    // Guard against the BACKLOG 98 misread: every profile here was matched on its location, so each
+    // must have come back with its did. If not, the path counts above would be meaningless.
+    const withoutDid = profiles.filter((p) => typeof p.did !== "string" || p.did === "").length;
+    if (withoutDid)
+        print(`  WARNING: ${withoutDid} of these came back without a did; the path counts 1-3 and 5 are not reliable.`);
 }
 
 print("\nDone. Nothing was written.");

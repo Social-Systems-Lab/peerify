@@ -24,6 +24,35 @@ const valueEquals = (a: unknown, b: unknown): boolean => {
     return a === b;
 };
 
+const isRegExp = (value: unknown): value is RegExp => Object.prototype.toString.call(value) === "[object RegExp]";
+
+// $type with the alias names the scripts use. An array matches if any element has the type, as in MongoDB.
+const hasBsonType = (value: unknown, type: unknown): boolean => {
+    if (Array.isArray(type)) return type.some((t) => hasBsonType(value, t));
+    switch (type) {
+        case "string":
+            return typeof value === "string";
+        case "number":
+            return typeof value === "number";
+        case "double":
+            return typeof value === "number" && !Number.isInteger(value);
+        case "int":
+            return typeof value === "number" && Number.isInteger(value);
+        case "bool":
+            return typeof value === "boolean";
+        case "date":
+            return value instanceof Date;
+        case "object":
+            return !!value && typeof value === "object" && !Array.isArray(value) && !(value instanceof Date);
+        case "array":
+            return Array.isArray(value);
+        case "null":
+            return value === null;
+        default:
+            throw new Error(`fake-collection: unsupported $type ${String(type)}`);
+    }
+};
+
 const isOperatorObject = (condition: unknown): boolean =>
     !!condition &&
     typeof condition === "object" &&
@@ -54,7 +83,8 @@ const matchesCondition = (value: unknown, condition: unknown): boolean => {
     if (condition === null) {
         return value === null || value === undefined;
     }
-    if (condition instanceof RegExp) {
+    // Also a RegExp made in another realm (a mongosh script run in node:vm by fake-mongosh.ts).
+    if (isRegExp(condition)) {
         return typeof value === "string" && condition.test(value);
     }
     if (condition && typeof condition === "object" && !(condition instanceof Date) && !Array.isArray(condition)) {
@@ -90,6 +120,17 @@ const matchesCondition = (value: unknown, condition: unknown): boolean => {
                                     : matchesCondition(element, arg),
                             )
                         );
+                    case "$type":
+                        return Array.isArray(value)
+                            ? value.some((element) => hasBsonType(element, arg))
+                            : value !== undefined && hasBsonType(value, arg);
+                    case "$regex": {
+                        const pattern = isRegExp(arg) ? arg : new RegExp(String(arg), String(ops.$options ?? ""));
+                        const test = (v: unknown) => typeof v === "string" && pattern.test(v);
+                        return Array.isArray(value) ? value.some(test) : test(value);
+                    }
+                    case "$options":
+                        return true; // read with $regex
                     case "$gt":
                     case "$gte":
                     case "$lt":

@@ -430,6 +430,11 @@ Each item can become one GitHub issue: the heading is the issue title, and the r
   - the Offers map never uses a home-derived point;
   - the snap script is rehearsed on staging and run on prod with Tim's go-ahead;
   - a test checks that no personal profile shape carries a street or exact point, even for its owner.
+- **Stopgap for the Offers map (18 December 2026, local commit, for this week's release):** a personal profile's offer pin is now its stored point snapped to the 0.1° grid (`PERSONAL_OFFER_PIN_GRID_DEGREES`, `getOfferPinLocation`), at city level with no street, whatever the precision.
+  - **No offset on the grid point:** it is not moved by `offerPinOffset`. The grid point is public, so an offset added to it would give the offset away. With an older pin (the real point plus that offset), that reveals the home, and the same offset also moves the person's private space pins.
+  - **Shared grid points:** pins of people on the same grid point are spread by the map's existing 60–70 m same-point spread.
+  - **Unchanged:** venue offer pins.
+  - **Count script:** `scripts/count-personal-offer-pins.mongosh.js` (read-only, counts only) counts how many personal offers are on the map and how precisely those profiles' locations are stored.
 - **Related:** item 96 (one public location), item 98 (the F28 re-count is still needed for the past), item 30.
 
 ### 97. Show a space's type, and let its admins change it
@@ -830,6 +835,14 @@ Each item can become one GitHub issue: the heading is the issue title, and the r
   2. Fix the other affected scripts, or mark them as withdrawn.
   3. A test that scans every `*.mongosh.js` under `scripts/` and refuses `find(`/`findOne(` with a `{ projection:` second argument. The fake mongosh should treat the second argument as the projection, as mongosh does.
 - **Done when:** no repo script wraps the projection, the scan test is in the suite, and the F28 breach record carries the corrected counts.
+- **Status (18 December 2026, local commit, for this week's release):**
+  - **Fixed:** `count-personal-location-exposure` (counts only now, no account ids, with a warning if any profile comes back without its did, and a line per category for profiles created before the fix went live), `backfill-offer-pin-offsets` and `count-email-duplicates`.
+  - **In the repo now, fixed:** `check-profile-type` and `check-map-rules`.
+  - **Tests:**
+    - `scripts/mongosh-projection.test.ts` refuses the wrapped form in every `*.mongosh.js`, and checks that the installed mongosh still reads the second argument as the projection.
+    - `lib/testing/fake-mongosh.ts` runs a script the way mongosh 2.8.3 reads it. The fixed scripts are tested with it, including that the old form gives exactly the prod misreads.
+  - **Waiting for:** Tim's read-only prod run of the exposure count; then the breach record is corrected together (not edited yet).
+  - `count-bare-circles` and `count-tasks-in-review` (report folders only, never run) are withdrawn.
 
 ---
 

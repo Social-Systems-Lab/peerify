@@ -123,7 +123,7 @@ const padded = { email: { $type: "string", $regex: /^\s+\S|\S\s+$/ } };
 print("\n2. Addresses with leading or trailing spaces:");
 line("in total", count(padded));
 const paddedIds = circles
-    .find(padded, { projection: { _id: 1 } })
+    .find(padded, { _id: 1 })
     .limit(MAX_IDS)
     .toArray()
     .map((d) => d._id);
