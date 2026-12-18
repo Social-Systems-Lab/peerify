@@ -400,6 +400,24 @@ function capLocationToPrecision(location: Location): Location {
     }
 }
 
+// Personal profiles (display cap, Tim, 18 December 2026): everyone but the owner and platform admins
+// sees at most the city, whatever is stored: no street, no point (so no pin and no distance), and a
+// precision of City at most. Country and Region stay as chosen. Stored data is unchanged (BACKLOG 99's
+// snap script does that in January); saves already store only an area (lib/personal-location.ts).
+const PERSONAL_DISPLAY_PRECISION_CEILING = 2;
+export function capPersonalLocationForOthers(location: Location): Location {
+    const precision =
+        typeof location.precision === "number" && Number.isFinite(location.precision)
+            ? Math.min(Math.max(Math.trunc(location.precision), 0), PERSONAL_DISPLAY_PRECISION_CEILING)
+            : PERSONAL_DISPLAY_PRECISION_CEILING;
+    const area: Location = { precision };
+    if (location.country !== undefined) area.country = location.country;
+    if (location.countryCode !== undefined) area.countryCode = location.countryCode;
+    if (location.region !== undefined) area.region = location.region;
+    if (location.city !== undefined) area.city = location.city;
+    return capLocationToPrecision(area);
+}
+
 // Shared by redactLocationForViewer and redactCircleLocationForViewer below — bypass only when
 // the viewer IS the location's owner, or is a platform admin (mirrors the existing
 // mapVisible/searchable admin bypass elsewhere).
@@ -467,6 +485,10 @@ export function redactCircleLocationForViewer(
     }
     if (viewerBypassesLocationRedaction(circle.did, viewer)) {
         return circle.location;
+    }
+    // Personal profiles: the city at most, whatever is stored (capPersonalLocationForOthers).
+    if (circle.circleType === "user") {
+        return capPersonalLocationForOthers(circle.location);
     }
     // Artist, band, DJ and producer profiles (2026-11-30): a picked spot, or an exact location
     // confirmed under the old checkbox, is shown as an exact pin labelled with the city (no street name).

@@ -14,7 +14,7 @@ import {
 import { AdminInvitations, ChatRoomMembers, Circles, Members } from "./db";
 import { getFullProfileOwnerDids } from "./personal-profile-access";
 import { ObjectId } from "mongodb";
-import { redactLocationForViewer, viewerBypassesLocationRedaction, type LocationViewerContext } from "../utils";
+import { capPersonalLocationForOthers, viewerBypassesLocationRedaction, type LocationViewerContext } from "../utils";
 import { toPublicLocation } from "../utils/public-circle";
 import { getMetrics } from "../utils/metrics";
 import { SAFE_CIRCLE_PROJECTION } from "./circle";
@@ -93,7 +93,8 @@ const toPublicMemberLocations = (members: MemberDisplay[], viewer: LocationViewe
         if (!member.location || viewerBypassesLocationRedaction(member.userDid, viewer)) return member;
         return {
             ...member,
-            location: toPublicLocation(redactLocationForViewer(member.location, member.userDid, viewer)),
+            // A member row is always a personal profile: the city at most, whatever is stored.
+            location: toPublicLocation(capPersonalLocationForOthers(member.location)),
         };
     });
 

@@ -7,6 +7,8 @@
 // (testing/fake-db.ts) and the session and permission checks stubbed. Artists, venues and other
 // circles keep what they send; stored data isn't touched until the person saves their location; the
 // offer spot (BACKLOG 100) is unaffected.
+// Display cap (Tim, 2026-12-18): whatever is stored, everyone but the owner and platform admins sees a
+// personal profile's location at City at most: no street, no point (no pin, no distance).
 
 import { beforeEach, describe, expect, mock, test } from "bun:test";
 import { ObjectId } from "mongodb";
@@ -49,6 +51,9 @@ const { savePilotLocationAction } = await import("@/app/onboarding/pilot/actions
 const { saveLocationAction: saveWizardLocation } = await import("@/components/circle-wizard/actions");
 const { setOfferSpotAction } = await import("@/app/circles/[handle]/settings/presence/offer-spot-actions");
 const { toPersonalAreaLocation } = await import("@/lib/personal-location");
+const { redactCircleLocationForViewer, capPersonalLocationForOthers } = await import("@/lib/utils");
+const { toPublicCircle, toPublicCircleListItem } = await import("@/lib/utils/public-circle");
+const { getMembers } = await import("@/lib/data/member");
 
 const PERSON_ID = "64b200000000000000000001";
 const VENUE_ID = "64b200000000000000000002";
@@ -256,5 +261,118 @@ describe("what's not touched", () => {
         expect(result.success).toBe(true);
         const doc = (await (fakeDb.module as any).Circles.findOne({ _id: new ObjectId(PERSON_ID) })) as any;
         expect(doc.offerSpot.lngLat).toEqual(TAPPED);
+    });
+});
+
+describe("display cap: others see at most the city, whatever is stored", () => {
+    const OLD_STREET = "Gamla vägen 3";
+    const storedExact = () => person() as any;
+    const expectCityAtMost = (location: any, precision = 2) => {
+        expect(location === undefined).toBe(false);
+        expect(location.precision).toBe(precision);
+        expect(location.street === undefined).toBe(true);
+        expect(location.lngLat === undefined).toBe(true);
+        expect(location.exactConfirmedAt === undefined).toBe(true);
+        const json = JSON.stringify(location);
+        expect(json).not.toContain(OLD_STREET);
+        expect(json).not.toContain(String(OLD_HOME.lng));
+        expect(json).not.toContain(String(OLD_HOME.lat));
+    };
+
+    test("a stored, ticked Exact with a street: another person, signed in or not, gets the city only", () => {
+        for (const viewerDid of ["did:test:someone", undefined]) {
+            const location = redactCircleLocationForViewer(storedExact(), { viewerDid, viewerIsAdmin: false });
+            expectCityAtMost(location);
+            expect(location?.city).toBe("Solna");
+            expect(location?.country).toBe("Sweden");
+        }
+    });
+
+    test("Street, unticked Exact and City with a stored street: the city only", () => {
+        for (const location of [
+            { precision: 3, city: "Solna", street: OLD_STREET, lngLat: { ...OLD_HOME } },
+            { precision: 4, city: "Solna", street: OLD_STREET, lngLat: { ...OLD_HOME } },
+            { precision: 2, city: "Solna", street: OLD_STREET, lngLat: { ...OLD_HOME } },
+        ]) {
+            expectCityAtMost(
+                redactCircleLocationForViewer({ ...storedExact(), location }, { viewerDid: "did:test:x" }),
+            );
+        }
+    });
+
+    test("Region and Country stay coarser, with no city or point", () => {
+        const region = capPersonalLocationForOthers({
+            precision: 1,
+            region: "Stockholm",
+            city: "Solna",
+            country: "Sweden",
+            lngLat: { ...OLD_HOME },
+        });
+        expectCityAtMost(region, 1);
+        expect(region.city === undefined).toBe(true);
+        const country = capPersonalLocationForOthers({ precision: 0, region: "x", country: "Sweden" });
+        expect(country.precision).toBe(0);
+        expect(country.region === undefined).toBe(true);
+    });
+
+    test("the owner and platform admins still get the stored value", () => {
+        const owner = redactCircleLocationForViewer(storedExact(), { viewerDid: PERSON });
+        expect(owner?.lngLat).toEqual(OLD_HOME);
+        const admin = redactCircleLocationForViewer(storedExact(), { viewerDid: ADMIN, viewerIsAdmin: true });
+        expect(admin?.street).toBe(OLD_STREET);
+    });
+
+    test("profile page and list shapes for another person: the city at most", () => {
+        const page = toPublicCircle(storedExact(), {
+            viewerDid: "did:test:x",
+            viewerIsPlatformAdmin: false,
+            viewerCanManage: false,
+        });
+        expectCityAtMost(page.location);
+        const item = toPublicCircleListItem(storedExact(), { viewerDid: "did:test:x", viewerIsPlatformAdmin: false });
+        expectCityAtMost(item.location);
+    });
+
+    test("member rows (followers, crew): the city at most for another person, full for the member", async () => {
+        fakeDb.setAggregateResult("Members", [
+            { _id: new ObjectId(), circleId: VENUE_ID, userDid: PERSON, location: storedExact().location },
+        ]);
+        const [row] = await getMembers(VENUE_ID, "did:test:x");
+        expectCityAtMost(row.location);
+        const [own] = await getMembers(VENUE_ID, PERSON);
+        expect(own.location?.lngLat).toEqual(OLD_HOME);
+    });
+
+    test("venues and artists are not capped", () => {
+        const venueLocation = redactCircleLocationForViewer(
+            {
+                ...venue(),
+                did: "did:test:venue",
+                metadata: {
+                    peerify: {
+                        managedIdentity: true,
+                        identityType: "venue",
+                        venueProfile: { addressVisibility: "public" },
+                    },
+                },
+                location: {
+                    precision: 4,
+                    city: "Stockholm",
+                    street: STREET,
+                    lngLat: { ...TAPPED },
+                    exactConfirmedAt: new Date(),
+                },
+            } as any,
+            { viewerDid: "did:test:x" },
+        );
+        expect(venueLocation?.lngLat).toEqual(TAPPED);
+        const artistLocation = redactCircleLocationForViewer(
+            {
+                ...artist(),
+                location: { precision: 4, city: "Stockholm", lngLat: { ...TAPPED }, publicSpotAt: new Date() },
+            } as any,
+            { viewerDid: "did:test:x" },
+        );
+        expect(artistLocation?.lngLat).toEqual(TAPPED);
     });
 });
