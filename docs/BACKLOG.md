@@ -842,7 +842,13 @@ Each item can become one GitHub issue: the heading is the issue title, and the r
   - **Tests:**
     - `scripts/mongosh-projection.test.ts` refuses the wrapped form in every `*.mongosh.js`, and checks that the installed mongosh still reads the second argument as the projection.
     - `lib/testing/fake-mongosh.ts` runs a script the way mongosh 2.8.3 reads it. The fixed scripts are tested with it, including that the old form gives exactly the prod misreads.
-  - **Waiting for:** Tim's read-only prod run of the exposure count; then the breach record is corrected together (not edited yet).
+  - **Prod run done (Tim, 18 December 2026, 06:41Z):** 77 personal profiles.
+    - A (ticked): 4, 3 on a path, 2 created before the fix.
+    - B: 0.
+    - C (not ticked): 27, 25 on a path, 25 before the fix.
+    - Offers map: 0.
+  - **Corrected draft:** in the report `20261218-f28-record`, with what users were told in each period. The record itself waits for Tim, and so does the IMY decision.
+  - **Possible follow-up:** a read-only count for the period before 2026-10-19, when every personal profile's stored point and street went out, at any precision.
   - `count-bare-circles` and `count-tasks-in-review` (report folders only, never run) are withdrawn.
 
 ---

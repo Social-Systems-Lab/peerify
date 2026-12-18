@@ -6,7 +6,8 @@ Live at: https://peerify.one  ·  Staging: https://staging.peerify.one
 ## Current Status (2026-12-18)
 - **Prod is on `d12a3602`** (Share a song and its tweaks, admin links, Announcements megaphone), working (Tim, 2026-12-15).
 - **Week items (2026-12-15, cont. 2): pushed to `staging` (`d12a3602..3891b863`):** the Main tag for admins only, fresh play links (item 82), the upload crash guard (item 83). Items 1 and 2 were already live. See the 2026-12-15 (cont. 2) entry.
-- **BACKLOG 98 fixed and personal offer pins on the 0.1° grid; Region/Country get none (2026-12-18, cont. 2): pushed to `staging`. For this week's release.** The F28 breach record waits for Tim's prod run of the fixed exposure count. See the 2026-12-18 (cont. 2) entry.
+- **F28 record (2026-12-18, cont. 3): Tim's prod counts are in; corrected draft in `20261218-f28-record`; the record and the IMY decision are Tim's. Docs commit local, NOT pushed.**
+- **BACKLOG 98 fixed and personal offer pins on the 0.1° grid; Region/Country get none (2026-12-18, cont. 2): pushed to `staging`. For this week's release.** See the 2026-12-18 (cont. 2) entry.
 - **BACKLOG 96–99 docs (2026-12-18, cont.): pushed to `staging` (`d09f568d..4c5b78ef`).** 96 (one public location, Tim's decision), 97 (space types), 98 (P1, the mongosh projection trap), 99 (personal profiles store only an area). See the 2026-12-18 and 2026-12-18 (cont.) entries.
 - **the-secret-lounge is a working venue identity (corrected 2026-12-18).** The cont. 4 and 5 findings came from a script that read only its id. The fix script (`make-venue-identity.ts`, pushed `d09f568d`) is not needed: don't run it.
 - **Venue "Approximate" pin within about 1 km (2026-12-17, cont. 3): pushed to `staging` (`f68dae16..a000a238`); BACKLOG 95 pushed (`6300f91f`).**
@@ -102,6 +103,19 @@ Live at: https://peerify.one  ·  Staging: https://staging.peerify.one
   - **Reports:** `20261107-1225-r3-medium` and `-final`, `20261107-1548-followers-count-only` and `-final`. See the two 2026-11-07 entries.
 
 ---
+
+## 2026-12-18 (cont. 3) — F28 record: what users were told; corrected draft (docs only)
+
+Read-only code and git history. No database commands. Tim's prod runs (18 December): exposure count at 06:41Z, offer pins at 06:50Z.
+- **Wording history:**
+  - Until 2026-10-08 there was no tick: a precision slider defaulting to Exact, and "Your location is not publicly visible unless you choose".
+  - 2026-10-08 to 11-29: the tick "Show my exact location publicly". Ticked: "Anyone … will see your street address and exact map position"; not ticked: "Others see your city and an approximate map pin (within about 5 km)".
+  - From 11-29, for personal profiles: "people who can see you … see your street and exact position" / "others see only your town or city".
+- **Group A** ticked wording that covers the paths' recipients. The exception is any period before they ticked.
+- **Found:** the map picker has always stored the exact point and street at every precision. So before 2026-10-19, City, Region and Country profiles' points and streets went out too. The original record said "usually nothing more".
+- **The corrected draft for the record** (real counts, what was sent to whom, upper bounds, the one precision-2 Offers-map profile and its fix, the risk assessment, what points towards reporting) is in `20261218-f28-record.tar.gz`. The record itself is not edited; the IMY decision is Tim's.
+
+**State:** local docs commit, NOT pushed.
 
 ## 2026-12-18 (cont. 2) — BACKLOG 98 fixed; personal offer pins on the 0.1° grid (for this week's release)
 
