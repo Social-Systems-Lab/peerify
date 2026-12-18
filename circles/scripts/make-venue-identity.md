@@ -1,5 +1,7 @@
 # Run sheet: turn one plain circle into a venue (dry run first)
 
+> **Not needed: don't run (18 December 2026).** the-secret-lounge is already a working venue identity on prod. The check that said otherwise (`check-profile-type.mongosh.js`) misread it: it wrapped mongosh's projection in `{ projection: … }`, so only the id came back (BACKLOG 98). Its missing pin was only the Private display setting. If run, this script would refuse ("already a managed identity"). It stays in the repo for now; Tim decides whether to remove it.
+
 **Why:** the-secret-lounge on prod is a published circle with members, posts and an event, but it never went through Create → Add a space → Venue. It has no circleType, creator, modules or Peerify flags. So it isn't a venue: no venue location section in Settings, and no map pin. And in the browser, every access check on it fails, because it has no stored access rules.
 
 **What it changes:** only that one circle, and only fields it doesn't have yet. It gives it what a venue made through Create → Venue has:

@@ -149,6 +149,8 @@ Each room also sends every participant's id and profile, which feeds the @mentio
 | 25 | Data export | none exists | When built, "written by" only for the admin themselves |
 | 26 | Offer map pins | carry the venue's name, handle and picture | Fine (venue identity); leak test |
 
+**Private spaces share their address by message (Tim, 18 December 2026; BACKLOG 96):** a house venue, private space or place-to-stay offer stores no private address, only a public meeting spot near the home. After a guest is confirmed (spot confirmed, RSVP accepted or stay agreed), the host sends the real address in that guest's conversation, **as the venue** (path 8 above), never from their personal account. Peerify keeps no copy outside that message. A later convenience such as a saved "address message" template must not store the address either; it stays in the host's own message.
+
 ## d) Guest side
 
 - **Guests are visible to the host.** They're the ones getting in touch; the venue's admins see their name, handle and picture as today.

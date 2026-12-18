@@ -3,11 +3,11 @@
 Live at: https://peerify.one  ·  Staging: https://staging.peerify.one
 (This log was migrated from the Kamooni/Circles repo during the 2026-06 split; entries before ~June 2026 describe Kamooni lineage and shared Circles work.)
 
-## Current Status (2026-12-16)
+## Current Status (2026-12-18)
 - **Prod is on `d12a3602`** (Share a song and its tweaks, admin links, Announcements megaphone), working (Tim, 2026-12-15).
 - **Week items (2026-12-15, cont. 2): pushed to `staging` (`d12a3602..3891b863`):** the Main tag for admins only, fresh play links (item 82), the upload crash guard (item 83). Items 1 and 2 were already live. See the 2026-12-15 (cont. 2) entry.
-- **the-secret-lounge venue fix script (2026-12-17, cont. 5): built and tested, NOT run anywhere; local commit, NOT pushed yet.** See the 2026-12-17 (cont. 5) entry.
-- **the-secret-lounge isn't a venue identity (2026-12-17, cont. 4): read-only findings, a prod check script; BACKLOG 96 (one "On the map" choice, January). Docs commit local, NOT pushed yet.** See the 2026-12-17 (cont. 4) entry.
+- **One public location, space types, and a mongosh misread (2026-12-18): docs only; local commit, NOT pushed yet.** BACKLOG 96 rewritten (Tim's decision), 97 (space types), **98 (P1: the F28 breach record's "0 on any path" is not supported; re-run needed)**. See the 2026-12-18 entry.
+- **the-secret-lounge is a working venue identity (corrected 2026-12-18).** The cont. 4 and 5 findings came from a script that read only its id. The fix script (`make-venue-identity.ts`, pushed `d09f568d`) is not needed: don't run it.
 - **Venue "Approximate" pin within about 1 km (2026-12-17, cont. 3): pushed to `staging` (`f68dae16..a000a238`); BACKLOG 95 pushed (`6300f91f`).**
 - **Pre-freeze fixes (2026-12-17, cont. 2): pushed to `staging` (`b6542b45..f68dae16`); Tim's staging check passed, except the Approximate pin (cont. 3).** Team card note author, honest venue map labels and a real "Approximate" pin, neutral-spot hint, 250 m warning for venue pins, onboarding host hint; messaging plan saved as `docs/PROFILE_MESSAGING_PLAN.md`. See the 2026-12-17 (cont. 2) entry.
 - **"Sending as" in Messages (BACKLOG 23 stopgap, 2026-12-17, cont.): pushed to `staging` (`4a8d17f0..b6542b45`).** See the 2026-12-17 (cont.) entry.
@@ -101,6 +101,31 @@ Live at: https://peerify.one  ·  Staging: https://staging.peerify.one
   - **Reports:** `20261107-1225-r3-medium` and `-final`, `20261107-1548-followers-count-only` and `-final`. See the two 2026-11-07 entries.
 
 ---
+
+## 2026-12-18 — One public location for every space; space types; the-secret-lounge misread (docs only)
+
+Docs and code reading only. No database commands, no app code changed.
+
+**1. One public location (BACKLOG 96, rewritten as Tim's decision):**
+- Every space has one public location. House venues, private spaces and place-to-stay offers pick a public meeting spot near, not at, the home. The address goes to confirmed guests by message, as the venue.
+- The Private and Approximate displays are retired. For private types, the Full address field is disabled, with Tim's text, and the server refuses an address too.
+- January also brings a clean-up script (dry run first, written then) and an optional on-device "not too close to home" check that sends and stores nothing.
+- `docs/PROFILE_MESSAGING_PLAN.md` gets a note before section d: private spaces share their address by message, as the venue, after confirmation.
+
+**2. Space types (BACKLOG 97):**
+- Venues are venue profiles (circles with `managedIdentity` and `identityType: "venue"`). Explore always puts them under Venues.
+- Pop-ups and private spaces are a different record: documents in the `spaces` collection, owned by a person, with no page. Explore groups them by their `type`.
+- Venue tags (House venue, Studio…) are display-only labels.
+- Proposal: a type pill on the header and a type selector in Settings (`venueProfile.spaceType`). Recommend January, with item 96, rather than before the freeze.
+
+**3. the-secret-lounge was misread (BACKLOG 98, P1):**
+- `check-profile-type.mongosh.js` passed `{ projection: {…} }` as mongosh's second argument. mongosh takes that argument as the projection itself (checked in mongosh 2.8.3's code on this box), so only `_id` came back and every field read as unset.
+- `check-map-rules.mongosh.js` misread it the same way.
+- On prod it is a working venue identity. Its missing pin was only the Private display setting.
+- **The same mistake is in `scripts/count-personal-location-exposure.mongosh.js`:** `did` was never returned, so the F28 breach record's "0 on any of the six paths" (5 December) is not supported. That script needs fixing and a read-only prod re-run before the record is corrected.
+- The fix script from cont. 5 is not needed; its run sheet now says so. The count and rehearsal helpers in that report shouldn't be run.
+
+**State:** one local docs commit, NOT pushed. Report `20261218-space-types.tar.gz`.
 
 ## 2026-12-17 (cont. 5) — the-secret-lounge: how a bare circle happens; a fix script (not run)
 

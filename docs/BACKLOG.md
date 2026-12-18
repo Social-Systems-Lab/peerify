@@ -323,7 +323,7 @@ Each item can become one GitHub issue: the heading is the issue title, and the r
   - An area is a shaded circle (for example 500 m–1 km), placed by the host if possible, always within about 500 m of the real address, and can't be zoomed in on to find a street.
   - A location label written by the host ("Observatory, Cape Town"), shown in place of the looked-up address.
 - **Done when:** An event, offer or space set to area shows a circle on the map and the host's label on its page, and the precise coordinates never reach anyone not allowed to see the address.
-- **Next step (January 2027):** one "On the map" choice for venues instead of three settings (item 96).
+- **Next step (January 2027):** one public location for every space; house and private spaces pick a public meeting spot (item 96).
 - **Until then (17 December 2026):**
   - Venue Settings say what visitors get, and "Approximate" is a real pin 500 m–1 km from the map location, in a fixed direction per venue (keyed from the server secret; nothing stored); before, it gave no pin, like Private.
   - A neutral-spot hint above the map picker in Create Venue, venue Settings, offer settings and the onboarding location step.
@@ -364,21 +364,46 @@ Each item can become one GitHub issue: the heading is the issue title, and the r
 - **Background:** Personal profiles have a map visibility toggle; venues don't.
 - **Done when:** A venue can hide itself from the map and search with a toggle separate from offer visibility.
 
-### 96. One "On the map" choice for venues
-- **Area:** Map, Venues · **Type:** Feature · **Priority:** P2 · **Size:** M · **When:** January 2027, after the freeze
-- **Problem:** Today a venue's pin needs three settings to line up in venue Settings: "Public location display", the Map location precision slider, and the "Show my exact location publicly" tick. Tim himself missed them (the-secret-lounge, 17 December 2026).
+### 96. One public location for every space (decided 18 December 2026)
+- **Area:** Map, Venues, Spaces, Offers, Privacy · **Type:** Feature · **Priority:** P2 · **Size:** L · **When:** January 2027, after the freeze. Needs item 23/24 (messaging as a profile) for the address step.
+- **Problem:** A venue's pin needs three settings to line up ("Public location display", the precision slider, the "Show my exact location publicly" tick). Tim missed them himself: the-secret-lounge was hidden only by its Private display setting. And "Private" and "Approximate" both keep a home's real address and point in Peerify's database, where they don't need to be.
+- **Decision (Tim, 18 December 2026):** every space has **one public location**.
+  - A space with a public address (a venue, a pop-up) is pinned at that address.
+  - **House venues, private spaces and place-to-stay offers** pick a **public meeting spot near, but not at, the home** (a square, a station, a café). That spot is their pin and the only location Peerify stores.
+  - The real address goes to confirmed guests **by message, sent as the venue** (see docs/PROFILE_MESSAGING_PLAN.md).
+  - **The Private and Approximate displays are retired.** That also retires the "Approximate" offset (`getVenueApproximatePinOffset`), so item 95 lapses for venues; it still applies to Offers pin ids.
 - **Proposal:**
-  - One clear choice near the top of the location section: **"On the map: No pin · Pin within about 1 km · Pin where I place it"**, with the neutral-spot hint right there.
-  - It sets the stored fields together:
-    - No pin: `addressVisibility` private.
-    - Within about 1 km: `city_area`, the point kept.
-    - Where I place it: `public`, precision exact, exact confirmed.
-  - The three old controls go away or move under "More". The same choice in the Create Venue dialog, so a new venue is on the map as the host chose.
-  - Existing venues show the choice that matches what visitors get today. No stored value changes until the venue saves.
-  - Keep the 250 m warning (item 30 stopgaps), and a street field that stays private unless "Where I place it".
-- **Done when:** A venue's pin is set by one choice, a test checks each choice against what a signed-out visitor receives, and an existing venue's pin doesn't move until its owner saves.
-- **Related:** item 30 (area instead of a pin).
+  1. **Location section:** one map picker, labelled by type: "Address" for a venue or pop-up, "Public meeting spot (not your home)" for a house venue, private space or place-to-stay offer. "Public location display", the precision slider and the exact tick go away. Keep the neutral-spot hint and the 250 m warning.
+  2. **Full address for private spaces:** the field is shown but disabled, with this text: "Peerify doesn't store private addresses, to protect your location and identity. Pick a public meeting spot on the map instead. If this is a public address, such as a pop-up venue, choose that space type." The server refuses to store an address for these types too, not just the form.
+  3. **One-time "not too close to home" check, on the device:** after a meeting spot is picked, an optional button "Check it isn't too close to home (do this at home)" asks the browser for the current position once and compares the two on the device. If they are under about 300 m apart it warns "This spot is very close to where you are now. Pick one further away." The position is never sent to the server, stored or logged. It's only a warning; the owner decides. It sits next to the existing server-side 250 m check against the personal profile's own location.
+  4. **Clean-up script, dry run first** (`scripts/clear-private-space-addresses.ts`, node driver, the 14 December backfill style, run only with Tim's go-ahead):
+     - Counts, by type: house or private venue circles (today: venue tag "House venue" or display Private/Approximate; after item 97, type Private) with `venueProfile.address`, `location.street`, `exactConfirmedAt` or a stored point; private space documents with `location.street` (expected 0, since `toAreaOnlyLocation` drops it); and place-to-stay offers whose owner has a street stored.
+     - Prints counts and field names only: no names, handles, ids, addresses or coordinates.
+     - With `APPLY=1 EXPECT_COUNT=<n from the dry run>`: `$unset` of `venueProfile.address`, `location.street` and `location.exactConfirmedAt`, and of the stored point where it may be the home (display Private: no pin today, so visitors see no change). The owner is asked to pick a meeting spot at their next visit to Settings.
+     - It refuses if the count differs from `EXPECT_COUNT`, and touches only the listed fields. Backup first (`sudo peerify-backup --tag pre-clear-private-addresses`).
+     - Tests: the dry run writes nothing; it refuses a wrong count; it unsets only the listed fields; venues and pop-ups with public addresses are untouched.
+  5. **Existing venues:** a venue on display Public keeps its pin. A venue on Private or Approximate shows "Pick a public meeting spot" in Settings, and has no pin until it does.
+- **Done when:** every space type stores at most one public location; house and private spaces can't save an address (form and server); the clean-up script's dry run and apply are rehearsed on staging; a signed-out test checks each type's pin; and the on-device check is proven to send nothing.
+- **Related:** item 30 (area instead of a pin), item 97 (space types), items 23/24 (messaging as a profile), item 95. Replaces the earlier plan for this item (one "On the map: No pin · Pin within about 1 km · Pin where I place it" choice).
 
+### 97. Show a space's type, and let its admins change it
+- **Area:** Venues, Spaces, Map · **Type:** Feature · **Priority:** P2 · **Size:** M · **When:** January 2027, with item 96
+- **Problem:** Explore groups spaces as Venues, Pop-ups and Private spaces, but a venue's Settings show no type and can't change it. The venue tags (House venue, Studio, Outdoor, Other…) look like a type, but they are only category labels.
+- **How it works today (code at `d09f568d`):**
+  - **Venues** are venue profiles: circles marked `metadata.peerify.managedIdentity: true` with `identityType: "venue"`, made by Create → Add a space → Venue. Explore puts every venue profile under Venues; nothing stored can move it to another group.
+  - **Pop-ups and private spaces** are not profiles. They are documents in the separate `spaces` collection, owned by a person (`ownerDid`), with `type: "popup"` or `"private"`, made from the personal profile's Settings → Spaces. Explore groups them by that `type` (`getSpaceMapPins`, `spaceKind`). They have no page, posts, events or followers.
+  - **Venue tags** (`venueProfile.venueTags`) appear only on the venue's About and Home pages. No filter or rule reads them.
+  - So the-secret-lounge shows under Venues because it is a venue profile. Its age doesn't matter: a venue profile can't be a private space, because a private space is a different kind of record.
+- **Proposal:**
+  - (a) **Type pill on the profile header:** "Venue", "Pop-up" or "Private space", next to the name, for everyone.
+  - (b) **Type selector in Settings → About, admins only:** stored on the venue profile as `venueProfile.spaceType: "venue" | "popup" | "private"` (missing = venue, so nothing existing changes). Explore groups venue profiles by it. Spaces documents keep their own type; whether they later become profiles is a separate decision (SESSION_LOG "Secret Soirées").
+- **What changing type affects:**
+  - **Map group:** Explore's Venues, Pop-ups or Private spaces sub-filter.
+  - **Filters:** the Spaces sub-filter only. Act and genre filters are artist-only.
+  - **Location rules (item 96):** Venue or Pop-up allows a public address pinned at it. Private needs a public meeting spot, and the Full address field is disabled. Changing to Private asks for a meeting spot before saving; the old address and point are cleared in the same save, not kept.
+  - **Access:** none. Followers, events, posts, admins and the profile's visibility stay as they are. Under the messaging plan, a Private venue also hides who runs it (`hideHost`).
+- **Before the 23 December freeze?** Recommend waiting for January. The selector changes map grouping and location rules, which belong with item 96. On its own, a pill would say "Venue" on every venue profile, since no other type exists for profiles yet.
+- **Done when:** a venue profile's type is visible on its header and changeable by its admins, Explore groups it by that type, and changing to Private clears its address in the same save.
 ---
 
 ## Offers
@@ -742,6 +767,23 @@ Each item can become one GitHub issue: the heading is the issue title, and the r
 - **Problem:** A venue's "Approximate" pin (since 17 December 2026, `getVenueApproximatePinOffset` in `lib/utils.ts`) takes its fixed direction and distance from a key derived from `CIRCLES_JWT_SECRET`, as do the Offers pin ids (`lib/offer-pin-id.ts`). So the login secret can't be changed without moving every Approximate pin once, and someone who saw a pin before and after could narrow down the spot.
 - **Proposal:** A separate secret for pin offsets (for example `PEERIFY_PIN_OFFSET_SECRET`) in the staging and prod env files, set by Tim. Switch once, and as early as possible: the switch itself moves every Approximate pin once. Without the secret, no Approximate pin (as today without the JWT secret).
 - **Done when:** The login secret can be changed without moving any map pin, and a test checks that pins depend on the new secret, not the login secret.
+- **Note (18 December 2026):** item 96 retires the venue "Approximate" pin, so this then concerns only the Offers pin ids.
+
+### 98. mongosh scripts: `{ projection: … }` as the second argument returns only the id
+- **Area:** Scripts, Data checks · **Type:** Bug · **Priority:** P1 · **Size:** S · **When:** before any further prod check
+- **Problem:** In mongosh, `find(query, x)` and `findOne(query, x)` take `x` as the projection itself (mongosh 2.8.3 sets `options.projection = x`). `{ projection: { … } }` therefore asks for a field called "projection", and each document comes back with only `_id`. The node driver's `{ projection }` habit doesn't carry over. `find-erasure-orphans.mongosh.js` already warns about this; the scripts below don't follow it. The fake mongosh used to test them treated the second argument as options, so the tests didn't catch it.
+- **Affected (the second argument is wrapped):**
+  - `check-profile-type.mongosh.js` (report 20261217-secret-lounge): every field of the-secret-lounge read as "unset", so it was reported as a plain circle. **Wrong: it is a working venue identity.** Its "other secret profiles … not a venue" line was wrong the same way.
+  - `check-map-rules.mongosh.js` (report 20261217-host-contact-plan): R3 "venue identity FAIL" and R4 "map point FAIL" were wrong for the same reason.
+  - **`scripts/count-personal-location-exposure.mongosh.js` (in the repo; the F28 breach record of 5 December):** it asks for `{ _id, did }` and gets no `did`, so each "path" test (`set.has(p.did)`) was always false. **The breach record's "0 on any of the six paths" is not supported by that run.** The 71 and 30 totals (from `countDocuments`) stand.
+  - `count-bare-circles.mongosh.js` (report 20261217-secret-lounge-fix, not run): the field breakdown would read as all missing.
+  - `count-tasks-in-review.mongosh.js` (crew-polish, not run): the type, age, circle and organiser splits would read as 0.
+  - Harmless (asks only for `_id`): `backfill-offer-pin-offsets.mongosh.js`, `count-email-duplicates.mongosh.js`.
+- **Proposal:**
+  1. Fix `count-personal-location-exposure.mongosh.js` (pass the projection directly). Tim re-runs it read-only on prod, and the breach record is corrected with the new counts and a note on why the first count was wrong. If any path count is above 0, the IMY assessment is revisited.
+  2. Fix the other affected scripts, or mark them as withdrawn.
+  3. A test that scans every `*.mongosh.js` under `scripts/` and refuses `find(`/`findOne(` with a `{ projection:` second argument. The fake mongosh should treat the second argument as the projection, as mongosh does.
+- **Done when:** no repo script wraps the projection, the scan test is in the suite, and the F28 breach record carries the corrected counts.
 
 ---
 
