@@ -368,6 +368,38 @@ describe("createdBy is not ownership for a personal profile", () => {
     });
 });
 
+// Region or Country (Tim, 2026-12-18), or no coordinates: no offer pin at all, so the Offers count
+// doesn't give the person away either.
+describe("the Offers map for a personal profile without a pin point", () => {
+    for (const [label, location] of [
+        [
+            "set to Region",
+            { country: "Sweden", region: "Stockholm", city: "Stockholm", precision: 1, lngLat: { ...EXACT } },
+        ],
+        [
+            "set to Country",
+            { country: "Sweden", region: "Stockholm", city: "Stockholm", precision: 0, lngLat: { ...EXACT } },
+        ],
+        ["without coordinates", { country: "Sweden", city: "Stockholm", precision: 2 }],
+    ] as const) {
+        test(`${label}: no offer pins`, async () => {
+            form = "exact, ticked";
+            seed();
+            fakeDb.reset({ Circles: [{ ...person(), location }] });
+            expect(await getOfferMapPins()).toEqual([]);
+        });
+    }
+
+    test("set to City: the pin is there", async () => {
+        form = "exact, ticked";
+        seed();
+        fakeDb.reset({ Circles: [{ ...person(), location: { ...personLocation("exact, ticked"), precision: 2 } }] });
+        const pins = await getOfferMapPins();
+        expect(pins).toHaveLength(1);
+        expect(pins[0].location?.lngLat).toEqual(GRID_POINT);
+    });
+});
+
 describe("the Offers map without a stored offset", () => {
     beforeEach(() => {
         form = "exact, ticked";

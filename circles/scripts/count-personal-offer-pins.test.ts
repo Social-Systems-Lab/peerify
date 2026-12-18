@@ -46,6 +46,7 @@ const fixture = () => {
         circle({ location: loc({ precision: 3, street: STREET, lngLat: EXACT }) }),
         circle({ location: loc({ precision: 2, lngLat: EXACT }), offerPinOffset: OFFSET, publishStatus: "published" }),
         circle({ location: loc({ precision: 2 }) }), // no coordinates
+        circle({ location: loc({ precision: 1 }) }), // Region, no coordinates
         // Not on the map:
         circle({ location: loc({ precision: 4, lngLat: EXACT }), offersVisible: false }),
         circle({ location: loc({ precision: 4, lngLat: EXACT }), publishStatus: "draft" }),
@@ -97,21 +98,22 @@ describe("count-personal-offer-pins", () => {
         expect(exitCode).toBeNull();
         expect(output).not.toContain("WARNING");
         expect(counts(output)).toEqual({
-            "personal profiles with offers on the map": 5,
-            "  their pins (one per listed offer)": 6, // 2 + 1 + 1 + 1 + 1; the Show space isn't listed
+            "personal profiles with offers on the map": 6,
+            "  their pins (one per listed offer)": 7, // 2 + 1 + 1 + 1 + 1 + 1; the Show space isn't listed
             "venues with offers on the map (unchanged by the stopgap)": 1,
             "  their pins": 2,
             "with a street stored": 2,
             "precision 4 (exact), ticked to show publicly": 1,
             "precision 4 (exact), not ticked": 1,
             "precision 3 (street)": 1,
-            "precision 2 or coarser (city, region, country)": 2,
+            "precision 2 or coarser (city, region, country)": 3,
             "no precision stored": 0,
+            "  set to Region or Country: no offer pin since the 18 December stopgap": 1,
             "street stored or precision 3-4 (more than an area)": 3,
             "with coordinates: had a pin": 4,
             "  of which 200-400 m from the stored point (offset stored)": 3,
             "  of which on the ~5 km grid (no offset stored)": 1,
-            "without coordinates: no pin drawn": 1,
+            "without coordinates: no pin drawn": 2,
         });
         expect(output).toContain("Done. Nothing was written.");
     });

@@ -455,12 +455,16 @@ export const getOfferMapPins = async (viewerDid?: string): Promise<OfferMapPin[]
     const pins: OfferMapPin[] = [];
     for (const row of rows) {
         const isVenue = row.metadata?.peerify?.identityType === "venue";
+        const location = getOfferPinLocation(row);
+        // A personal profile without a pin point (set to Region or Country, or no coordinates) gets no
+        // offer pins at all (Tim, 2026-12-18): a pin without a point still adds to the Offers count.
+        if (row.circleType === "user" && !location?.lngLat) continue;
         // Retired types (Show space) are kept on the circle but never pinned, for any viewer.
         for (const offering of (row.tourTeamOfferings ?? []).filter(isListedOffering)) {
             pins.push({
                 // Opaque (F28): it doesn't contain or reveal the circle's id (lib/offer-pin-id.ts).
                 _id: getOfferPinId(String(row._id), String(offering.id)),
-                location: getOfferPinLocation(row),
+                location,
                 offerType: offering.type,
                 offerLabel: offering.type === "custom" ? offering.label : undefined,
                 ...(isVenue

@@ -433,6 +433,7 @@ Each item can become one GitHub issue: the heading is the issue title, and the r
 - **Stopgap for the Offers map (18 December 2026, local commit, for this week's release):** a personal profile's offer pin is now its stored point snapped to the 0.1° grid (`PERSONAL_OFFER_PIN_GRID_DEGREES`, `getOfferPinLocation`), at city level with no street, whatever the precision.
   - **No offset on the grid point:** it is not moved by `offerPinOffset`. The grid point is public, so an offset added to it would give the offset away. With an older pin (the real point plus that offset), that reveals the home, and the same offset also moves the person's private space pins.
   - **Shared grid points:** pins of people on the same grid point are spread by the map's existing 60–70 m same-point spread.
+  - **Region or Country (Tim, 18 December 2026):** no point and no offer pin at all (`getOfferMapPins` skips a personal profile without a pin point), so the Offers count doesn't give them away either. The same goes for a personal profile without coordinates.
   - **Unchanged:** venue offer pins.
   - **Count script:** `scripts/count-personal-offer-pins.mongosh.js` (read-only, counts only) counts how many personal offers are on the map and how precisely those profiles' locations are stored.
 - **Related:** item 96 (one public location), item 98 (the F28 re-count is still needed for the past), item 30.

@@ -6,7 +6,7 @@ Live at: https://peerify.one  ·  Staging: https://staging.peerify.one
 ## Current Status (2026-12-18)
 - **Prod is on `d12a3602`** (Share a song and its tweaks, admin links, Announcements megaphone), working (Tim, 2026-12-15).
 - **Week items (2026-12-15, cont. 2): pushed to `staging` (`d12a3602..3891b863`):** the Main tag for admins only, fresh play links (item 82), the upload crash guard (item 83). Items 1 and 2 were already live. See the 2026-12-15 (cont. 2) entry.
-- **BACKLOG 98 fixed and personal offer pins on the 0.1° grid (2026-12-18, cont. 2): local commit, NOT pushed yet. For this week's release.** The F28 breach record waits for Tim's prod run of the fixed exposure count. See the 2026-12-18 (cont. 2) entry.
+- **BACKLOG 98 fixed and personal offer pins on the 0.1° grid; Region/Country get none (2026-12-18, cont. 2): pushed to `staging`. For this week's release.** The F28 breach record waits for Tim's prod run of the fixed exposure count. See the 2026-12-18 (cont. 2) entry.
 - **BACKLOG 96–99 docs (2026-12-18, cont.): pushed to `staging` (`d09f568d..4c5b78ef`).** 96 (one public location, Tim's decision), 97 (space types), 98 (P1, the mongosh projection trap), 99 (personal profiles store only an area). See the 2026-12-18 and 2026-12-18 (cont.) entries.
 - **the-secret-lounge is a working venue identity (corrected 2026-12-18).** The cont. 4 and 5 findings came from a script that read only its id. The fix script (`make-venue-identity.ts`, pushed `d09f568d`) is not needed: don't run it.
 - **Venue "Approximate" pin within about 1 km (2026-12-17, cont. 3): pushed to `staging` (`f68dae16..a000a238`); BACKLOG 95 pushed (`6300f91f`).**
@@ -124,13 +124,14 @@ No database commands. Local commit, NOT pushed.
 **Personal offer pins (BACKLOG 99 stopgap):**
 - `getOfferPinLocation` now gives a personal profile the stored point snapped to the 0.1° grid, at city level, with no street.
 - **No offset:** it is not moved by `offerPinOffset`, because the grid point is public and that would give the offset away, and with an old pin, the home.
+- **Region or Country (Tim's choice, same day):** no point and no offer pin at all. `getOfferMapPins` skips a personal profile without a pin point (also one without coordinates), so the Offers count doesn't give them away. Mutation checks: no drop → 3 tests fail; no Region/Country branch → 1 + 2 fail.
 - **Unchanged:** venue offer pins.
-- **New read-only count:** `scripts/count-personal-offer-pins.mongosh.js`.
+- **New read-only count:** `scripts/count-personal-offer-pins.mongosh.js` (with a Region/Country line).
 - Updated `public-location.test.ts` and `personal-location-f28.test.ts`.
 
 **Mutation checks:** the wrapped form back in the exposure script; no personal branch; the offset added to the grid point; a fake that reads `{ projection }` as options. Each was caught.
 
-**State:** local commit, NOT pushed. Report `20261218-exposure-fixes.tar.gz`, with both prod commands and a staging check list.
+**State:** pushed to `staging` (two commits). Report `20261218-exposure-fixes.tar.gz`, with both prod commands and a staging check list.
 
 ## 2026-12-18 (cont.) — Personal profiles store only an area (BACKLOG 99, docs only)
 

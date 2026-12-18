@@ -285,7 +285,8 @@ export function getVenueApproximatePinOffset(did: string | undefined): OfferPinO
 //   redactCircleLocationForViewer applies to its profile pin): the real pin and the street;
 // - a personal profile (F28, Tim 2026-12-05; BACKLOG 99 stopgap, Tim 2026-12-18): never the real
 //   point and never a pin worked out from it with a small shift. The stored point snapped to the
-//   0.1° grid (about 11 km north-south, 6 km east-west in Sweden), city label, no street. Not moved
+//   0.1° grid (about 11 km north-south, 6 km east-west in Sweden), city label, no street; set to
+//   Region or Country, no point at all (and no offer pin: getOfferMapPins drops it). Not moved
 //   by offerPinOffset: the grid point is public knowledge, so an offset added to it would give the
 //   offset away, and with an older pin (the real point plus that same offset) the home. The same
 //   offset also moves the person's private space pins. Pins of several people sharing a grid point
@@ -309,9 +310,16 @@ export function getOfferPinLocation(
     const venueAddressPublic = getPeerifyVenueProfile(circle).addressVisibility === "public";
     const { street: _street, exactConfirmedAt: _confirmed, publicSpotAt: _spot, ...rest } = location;
     if (isPersonal) {
+        const precision = location.precision ?? 2;
+        // Region or Country (Tim, 2026-12-18): no point at all, and nothing finer than they chose.
+        // getOfferMapPins then leaves their offers off the map.
+        if (precision < 2) {
+            const { city: _city, lngLat: _lngLat, ...coarse } = rest;
+            return precision === 0 ? { ...coarse, region: undefined, precision } : { ...coarse, precision };
+        }
         return {
             ...rest,
-            precision: Math.min(location.precision ?? 2, 2),
+            precision: 2,
             lngLat: coarsenLngLat(location.lngLat, PERSONAL_OFFER_PIN_GRID_DEGREES),
         };
     }

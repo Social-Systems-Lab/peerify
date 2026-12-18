@@ -166,18 +166,33 @@ for (const ticked of [true, false]) {
         assert.equal(pin?.city, "Amsterdam", `${label}: the city`);
     }
 }
-for (const precision of [0, 1, 2, 3]) {
+for (const precision of [2, 3]) {
     const personal = {
         ...circleOf(undefined, "user", false),
         location: { ...exactLocation(false), precision },
     } as Circle;
     const pin = getOfferPinLocation(personal);
-    assert.ok((pin?.precision ?? 0) <= 2, `personal profile at precision ${precision}: at most city level`);
+    assert.equal(pin?.precision, 2, `personal profile at precision ${precision}: city level`);
     assert.deepEqual(
         pin?.lngLat,
         coarsenLngLat(EXACT, PERSONAL_OFFER_PIN_GRID_DEGREES),
         `personal profile at precision ${precision}: the grid point`,
     );
+}
+// Region or Country (Tim, 2026-12-18): no point at all, and nothing finer than chosen.
+for (const precision of [0, 1]) {
+    const personal = {
+        ...circleOf(undefined, "user", true),
+        location: { ...exactLocation(true), precision },
+    } as Circle;
+    const pin = getOfferPinLocation(personal);
+    const label = `personal profile at precision ${precision}`;
+    assert.equal(pin?.lngLat, undefined, `${label}: no point`);
+    assert.equal(pin?.city, undefined, `${label}: no city`);
+    assert.equal(pin?.street, undefined, `${label}: no street`);
+    assert.equal(pin?.exactConfirmedAt, undefined, `${label}: no opt-in timestamp`);
+    assert.equal(pin?.precision, precision, `${label}: its own precision`);
+    if (precision === 0) assert.equal(pin?.region, undefined, `${label}: no region`);
 }
 // A venue with a public address keeps its street and exact pin, but not the opt-in timestamp.
 assert.equal(

@@ -137,6 +137,10 @@ line(
 );
 line("no precision stored", circles.countDocuments(and(personalOnMap, { "location.precision": { $exists: false } })));
 line(
+    "  set to Region or Country: no offer pin since the 18 December stopgap",
+    circles.countDocuments(and(personalOnMap, { "location.precision": { $lt: 2 } })),
+);
+line(
     "street stored or precision 3-4 (more than an area)",
     circles.countDocuments(and(personalOnMap, { $or: [hasStreet, { "location.precision": { $gte: 3 } }] })),
 );
