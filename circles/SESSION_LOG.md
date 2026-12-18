@@ -6,7 +6,8 @@ Live at: https://peerify.one  ·  Staging: https://staging.peerify.one
 ## Current Status (2026-12-18)
 - **Prod is on `d12a3602`** (Share a song and its tweaks, admin links, Announcements megaphone), working (Tim, 2026-12-15).
 - **Week items (2026-12-15, cont. 2): pushed to `staging` (`d12a3602..3891b863`):** the Main tag for admins only, fresh play links (item 82), the upload crash guard (item 83). Items 1 and 2 were already live. See the 2026-12-15 (cont. 2) entry.
-- **F28 record (2026-12-18, cont. 3): Tim's prod counts are in; corrected draft in `20261218-f28-record`; the record and the IMY decision are Tim's. Docs commit local, NOT pushed.**
+- **F28 (2026-12-18, cont. 4): count for the period before the 19 Oct fixes written (waits for Tim's prod run); draft record revision 2 in `20261218-f28-period`; the record and the IMY decision are Tim's. Local commit, NOT pushed.**
+- **F28 record (2026-12-18, cont. 3): Tim's prod counts are in; corrected draft in `20261218-f28-record`; the record and the IMY decision are Tim's.**
 - **BACKLOG 98 fixed and personal offer pins on the 0.1° grid; Region/Country get none (2026-12-18, cont. 2): pushed to `staging`. For this week's release.** See the 2026-12-18 (cont. 2) entry.
 - **BACKLOG 96–99 docs (2026-12-18, cont.): pushed to `staging` (`d09f568d..4c5b78ef`).** 96 (one public location, Tim's decision), 97 (space types), 98 (P1, the mongosh projection trap), 99 (personal profiles store only an area). See the 2026-12-18 and 2026-12-18 (cont.) entries.
 - **the-secret-lounge is a working venue identity (corrected 2026-12-18).** The cont. 4 and 5 findings came from a script that read only its id. The fix script (`make-venue-identity.ts`, pushed `d09f568d`) is not needed: don't run it.
@@ -103,6 +104,19 @@ Live at: https://peerify.one  ·  Staging: https://staging.peerify.one
   - **Reports:** `20261107-1225-r3-medium` and `-final`, `20261107-1548-followers-count-only` and `-final`. See the two 2026-11-07 entries.
 
 ---
+
+## 2026-12-18 (cont. 4) — F28: the 19 October fixes, a count for the period before them (read-only, docs and a script)
+
+No database commands.
+- **The fixes:** `57a82f66` (picker name search) and `b2473dd4` (chat, event invites and picker, shifts, bookmarks), both 2026-10-19, put on main the same day as `76d5a9c9` and `d21e4a83`.
+  - The prod deploy isn't logged. Prod ran them by the 2026-11-02 release (rollback point `03249c6d`), most likely from the ~10-23 cutover.
+  - Before `57a82f66`, `getCirclesBySearchQueryAction` had no login check, used the query as a regex and returned any circle's `SAFE_CIRCLE_PROJECTION`, location included. So every personal profile's stored location could be found by name.
+- **IMY-2026-19477:** filed 2026-09-25 (follow-ups by 10-09; lines from `ccca2c46`, no longer in this file). The 2026-11-08 notification covered round 3 (M6 chat peers via checkAuth, M5, M2), not `getCirclesByIds`/`ByDids` or name search before 10-19.
+  - The 9 and 21 October supplements aren't in the repo or the outbox. So the pre-10-19 exposure is not shown as notified; at best it is partly notified, if the 21 Oct text named the fixes.
+- **New script:** `scripts/count-personal-location-before-oct19.mongosh.js` with its test (6). It counts personal profiles with a stored point or street, at any precision, created before `FIX_LIVE` (default 2026-11-02T15:17Z), on paths 1–4; path 5 is all of them.
+- **Draft record revision 2:** the Offers-map profile is Tim's own (founder and controller), so it is out of the risk assessment. Report `20261218-f28-period.tar.gz`.
+
+**State:** local commit, NOT pushed.
 
 ## 2026-12-18 (cont. 3) — F28 record: what users were told; corrected draft (docs only)
 

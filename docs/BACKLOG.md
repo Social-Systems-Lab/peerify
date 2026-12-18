@@ -848,7 +848,12 @@ Each item can become one GitHub issue: the heading is the issue title, and the r
     - C (not ticked): 27, 25 on a path, 25 before the fix.
     - Offers map: 0.
   - **Corrected draft:** in the report `20261218-f28-record`, with what users were told in each period. The record itself waits for Tim, and so does the IMY decision.
-  - **Possible follow-up:** a read-only count for the period before 2026-10-19, when every personal profile's stored point and street went out, at any precision.
+  - **Count for the period before the 2026-10-19 fixes reached prod:** `scripts/count-personal-location-before-oct19.mongosh.js` (read-only, counts only, tested in the fake mongosh). Waits for Tim's prod run.
+    - The fixes: `57a82f66` (picker name search) and `b2473dd4` (paths 1–4), on main as `76d5a9c9` and `d21e4a83`.
+    - Prod: between 2026-10-19 and 2026-11-02, most likely the ~10-23 cutover.
+    - Before the fix, name search returned any personal profile's whole stored location to anyone signed in.
+  - **Notification status:** the 9 and 21 October IMY supplements aren't in the repo. Nothing here shows the pre-10-19 exposure was notified. Report `20261218-f28-period`.
+  - **The one Offers-map personal profile is Tim's own** (founder and controller), not a third party.
   - `count-bare-circles` and `count-tasks-in-review` (report folders only, never run) are withdrawn.
 
 ---
