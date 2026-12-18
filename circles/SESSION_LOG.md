@@ -6,7 +6,7 @@ Live at: https://peerify.one  ·  Staging: https://staging.peerify.one
 ## Current Status (2026-12-18)
 - **Prod is on `d12a3602`** (Share a song and its tweaks, admin links, Announcements megaphone), working (Tim, 2026-12-15).
 - **Week items (2026-12-15, cont. 2): pushed to `staging` (`d12a3602..3891b863`):** the Main tag for admins only, fresh play links (item 82), the upload crash guard (item 83). Items 1 and 2 were already live. See the 2026-12-15 (cont. 2) entry.
-- **F28 (2026-12-18, cont. 4): count for the period before the 19 Oct fixes written (waits for Tim's prod run); draft record revision 2 in `20261218-f28-period`; the record and the IMY decision are Tim's. Local commit, NOT pushed.**
+- **F28 CLOSED (2026-12-18, cont. 5): final record next to the original (`20261205-f28-location-exposure/RECORD-FINAL-20261218.md`). Tim's decision: not reported to IMY, recorded under Art. 33(5). Remedial step: BACKLOG 99 in January. Docs commit local, NOT pushed.**
 - **F28 record (2026-12-18, cont. 3): Tim's prod counts are in; corrected draft in `20261218-f28-record`; the record and the IMY decision are Tim's.**
 - **BACKLOG 98 fixed and personal offer pins on the 0.1° grid; Region/Country get none (2026-12-18, cont. 2): pushed to `staging`. For this week's release.** See the 2026-12-18 (cont. 2) entry.
 - **BACKLOG 96–99 docs (2026-12-18, cont.): pushed to `staging` (`d09f568d..4c5b78ef`).** 96 (one public location, Tim's decision), 97 (space types), 98 (P1, the mongosh projection trap), 99 (personal profiles store only an area). See the 2026-12-18 and 2026-12-18 (cont.) entries.
@@ -104,6 +104,29 @@ Live at: https://peerify.one  ·  Staging: https://staging.peerify.one
   - **Reports:** `20261107-1225-r3-medium` and `-final`, `20261107-1548-followers-count-only` and `-final`. See the two 2026-11-07 entries.
 
 ---
+
+## 2026-12-18 (cont. 5) — F28 record finalised: not reported to IMY (docs only)
+
+No database commands.
+- **Tim's prod run of the pre-19-October count** (14:22Z, `FIX_LIVE` default 2026-11-02T15:17Z, so upper bounds):
+  - 36 personal profiles with a stored point and street: 28 exact, 0 street level, 8 city or coarser;
+  - 33 on paths 1–4;
+  - all 36 reachable by name search for any signed-in user;
+  - 27 of the exact and 5 of the city-or-coarser created before 2026-10-19.
+- **Tim's decision (2026-12-18):** not reported to IMY; recorded internally under GDPR Art. 33(5).
+  - **His reasons:**
+    - most affected profiles were created by the team or belong to people known to it;
+    - very few users, all signed in;
+    - the data was in background responses only;
+    - no evidence of access;
+    - fixed since late October / 2 November;
+    - IMY took no further action on the related November notification.
+  - **Also recorded:**
+    - it could not be confirmed whether the 21 October supplement covered this period;
+    - the remedial step is BACKLOG 99, in January.
+- **The final record:** `~/cc-reports/outbox/20261205-f28-location-exposure/RECORD-FINAL-20261218.md`, next to the original (not overwritten). Copy in `20261218-f28-final.tar.gz`.
+
+**State:** local docs commit, NOT pushed.
 
 ## 2026-12-18 (cont. 4) — F28: the 19 October fixes, a count for the period before them (read-only, docs and a script)
 

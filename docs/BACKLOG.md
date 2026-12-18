@@ -854,6 +854,11 @@ Each item can become one GitHub issue: the heading is the issue title, and the r
     - Before the fix, name search returned any personal profile's whole stored location to anyone signed in.
   - **Notification status:** the 9 and 21 October IMY supplements aren't in the repo. Nothing here shows the pre-10-19 exposure was notified. Report `20261218-f28-period`.
   - **The one Offers-map personal profile is Tim's own** (founder and controller), not a third party.
+  - **Final (2026-12-18):**
+    - **Pre-19-October count (Tim, prod 14:22Z, upper bounds):** 36 profiles with a stored point and street (28 exact, 0 street, 8 city or coarser), 33 on paths 1–4, all 36 reachable by name search. 27 exact and 5 city or coarser were created before 2026-10-19.
+    - **Decision:** **not reported to IMY**, recorded internally under Art. 33(5).
+    - **The record:** `~/cc-reports/outbox/20261205-f28-location-exposure/RECORD-FINAL-20261218.md`, next to the original.
+    - **Remedial step:** item 99, in January.
   - `count-bare-circles` and `count-tasks-in-review` (report folders only, never run) are withdrawn.
 
 ---
