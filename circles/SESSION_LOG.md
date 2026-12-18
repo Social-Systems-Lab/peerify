@@ -6,7 +6,8 @@ Live at: https://peerify.one  ·  Staging: https://staging.peerify.one
 ## Current Status (2026-12-18)
 - **Prod is on `d12a3602`** (Share a song and its tweaks, admin links, Announcements megaphone), working (Tim, 2026-12-15).
 - **Week items (2026-12-15, cont. 2): pushed to `staging` (`d12a3602..3891b863`):** the Main tag for admins only, fresh play links (item 82), the upload crash guard (item 83). Items 1 and 2 were already live. See the 2026-12-15 (cont. 2) entry.
-- **Offer spots (2026-12-18, cont. 6): built on staging for this week's release (BACKLOG 100); local commit, NOT pushed.** Staging checklist in `20261218-offer-spots.tar.gz`.
+- **Personal location stopgap (2026-12-18, cont. 7): personal profiles save only an area (City at most, no street, point on the 0.1° grid); for this week's release; local commit, NOT pushed.** Existing stored data untouched (BACKLOG 99 script in January). Staging checklist in `20261218-personal-location-stopgap.tar.gz`.
+- **Offer spots (2026-12-18, cont. 6): pushed to `staging` (`ced211b0..32438d23`) for this week's release (BACKLOG 100).** Staging checklist in `20261218-offer-spots.tar.gz`.
 - **F28 CLOSED (2026-12-18, cont. 5): final record next to the original (`20261205-f28-location-exposure/RECORD-FINAL-20261218.md`). Tim's decision: not reported to IMY, recorded under Art. 33(5). Remedial step: BACKLOG 99 in January. Pushed (`ced211b0`).**
 - **F28 record (2026-12-18, cont. 3): Tim's prod counts are in; corrected draft in `20261218-f28-record`; the record and the IMY decision are Tim's.**
 - **BACKLOG 98 fixed and personal offer pins on the 0.1° grid; Region/Country get none (2026-12-18, cont. 2): pushed to `staging`. For this week's release.** See the 2026-12-18 (cont. 2) entry.
@@ -103,6 +104,28 @@ Live at: https://peerify.one  ·  Staging: https://staging.peerify.one
   - The followers/Team card staging checks were run by Tim on 2026-11-07, before the prod release. All passed.
   - **Venue contacts in notifications:** prod count 0 (2026-11-06 07:26Z).
   - **Reports:** `20261107-1225-r3-medium` and `-final`, `20261107-1548-followers-count-only` and `-final`. See the two 2026-11-07 entries.
+
+---
+
+## 2026-12-18 (cont. 7) — Personal location stopgap: personal profiles save only an area (staging, local commit)
+
+**Tim's brief:** for this week's release, before BACKLOG 99 in January; personal profiles only.
+- Settings → About: precision only Country, Region or City; no "Show my exact location publicly" tick; the map stays for picking the city.
+- Server: every save of a personal profile's location caps precision at City, drops the street and `exactConfirmedAt`, and stores the point snapped to the 0.1° grid, never the tapped point. Every save path.
+- Existing stored data untouched (the January snap script). Offer spots (100) unaffected.
+
+**Built:**
+- **`lib/personal-location.ts` (new):** `toPersonalAreaLocation`, an allow-list rebuild: precision capped at 2 (a missing or odd value becomes City), country / countryCode / region / city names, and `lngLat` snapped to the 0.1° grid (`PERSONAL_OFFER_PIN_GRID_DEGREES`). Street, `exactConfirmedAt`, `publicSpotAt` and anything else are dropped; null (a cleared location) passes through. Plus `PERSONAL_AREA_NOTE`.
+- **Server, one choke point:** `updateCircle` (when the stored circle is `circleType: "user"`) and `createCircle` (for `circleType: "user"`) in `lib/data/circle.ts` call it. Every location save goes through these: Settings → About (`saveAbout`), the onboarding location step, the pilot onboarding, the circle wizard. No other code writes `Circles.location` directly (checked: signup inserts no location; the other `Circles.updateOne` calls don't touch it).
+- **Picker (`location-picker.tsx`, audience `"personal"`, used by Settings → About on a personal profile and the pilot onboarding):** the slider stops at City and shows three levels; the tick and its two lines are gone; a short note under the map; the form value never carries a street or exact opt-in. Opening Settings on an old Street/Exact location moves the form value to City without the street. The tapped point is still sent in the save request (the map pin stays where it was tapped); the server snaps it before storing.
+- **Unchanged:** artists (their exact public spot), venues, events, spaces, posts, the other picker audiences, the offer spot.
+
+**Existing Exact/Street profiles until they save (or the January script):** displayed exactly as before; nothing new is exposed. Others: ticked Exact still shows the street and exact pin to people who can see the profile; unticked Exact shows the city and a coarse pin; Street shows the street name with no pin. The owner still sees the stored value. Any save of their About or onboarding location stores the area.
+
+**Tests:** `app/personal-location-stopgap.test.ts` (16: each save path stores only the area, never the tapped point or a street; Region/Country kept; clearing works; a name-only save leaves stored data alone; venue, artist and offer spot unchanged) and `location-picker-personal-area.test.tsx` (9).
+- **Mutation checks, 9 of 9 caught:** no cap in `updateCircle`; none in `createCircle`; the cap on all circles; max precision 3; no snap; street kept; the picker's tick shown; slider to Exact; the picker keeping the street.
+
+**State:** local commit, NOT pushed. Staging checklist in `20261218-personal-location-stopgap.tar.gz`.
 
 ---
 

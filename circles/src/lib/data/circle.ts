@@ -55,6 +55,7 @@ import {
 import { buildVerifiedUserSet } from "@/lib/auth/verification";
 import { isCommunityGuidelinesCompleted } from "@/lib/community-guidelines";
 import { normalizeArtistSpotMarker } from "@/lib/artist-map-spot";
+import { toPersonalAreaLocation } from "@/lib/personal-location";
 import { getOfferPinId, OFFER_PIN_ID_PATTERN } from "@/lib/offer-pin-id";
 
 // Reaches anonymous viewers (e.g. the circle layout ships the whole document to the client), so
@@ -804,6 +805,10 @@ export const createCircle = async (circle: Circle, authenticatedUserDid: string)
             metadata: circle.metadata,
         });
     }
+    // Personal profiles store only an area: City at most, no street, the point on the 0.1° grid.
+    if ((circle.circleType ?? "circle") === "user" && circle.location) {
+        circle.location = toPersonalAreaLocation(circle.location);
+    }
 
     // Set default enabled modules based on circle type
     let defaultModules = getDefaultModules(circle.circleType ?? "circle");
@@ -1091,6 +1096,11 @@ export const updateCircle = async (circle: Partial<Circle>, authenticatedUserDid
             circleType: existingCircle.circleType,
             metadata: circleWithoutId.metadata ?? existingCircle.metadata,
         });
+    }
+    // Personal profiles store only an area: City at most, no street, the point on the 0.1° grid,
+    // never the tapped point (lib/personal-location.ts). Every location save path ends here.
+    if (existingCircle.circleType === "user" && circleWithoutId.location) {
+        circleWithoutId.location = toPersonalAreaLocation(circleWithoutId.location);
     }
 
     // Check for handle conflict if handle is being updated

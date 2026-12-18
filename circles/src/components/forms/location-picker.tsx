@@ -26,6 +26,7 @@ import {
     toPickedArtistSpot,
 } from "@/lib/artist-map-spot";
 import { checkArtistSpotNearPersonalLocationAction } from "./artist-spot-actions";
+import { PERSONAL_AREA_NOTE, PERSONAL_LOCATION_MAX_PRECISION } from "@/lib/personal-location";
 
 export const precisionLevels = [
     { name: "Country", icon: Globe, zoom: 3 },
@@ -86,6 +87,10 @@ const LocationPicker: React.FC<LocationPickerProps> = ({
     // Current Location" (that is usually home). Only a pick changes the value (toPickedArtistSpot): an old location shown here is
     // left exactly as stored until the owner picks a spot, so it keeps its grid pin or no pin.
     const artistSpot = profileLocation && audience === "artist-spot";
+    // Personal profiles (stopgap, Tim, 18 December 2026, before BACKLOG 99): Country, Region or City
+    // only, no "Show my exact location publicly" tick, and no street sent. The server also caps and
+    // snaps every personal save (toPersonalAreaLocation, lib/personal-location.ts).
+    const personalArea = profileLocation && audience === "personal";
     // Artist spot only: the picked spot is within 250 m of the person's own personal-profile location
     // (checkArtistSpotNearPersonalLocationAction). A warning; saving doesn't depend on it. The counter
     // drops answers to older picks that arrive late.
@@ -110,22 +115,31 @@ const LocationPicker: React.FC<LocationPickerProps> = ({
     const [precision, setPrecision] = useState<PrecisionLevel>(
         approximatePin || artistSpot
             ? 4
-            : ((value?.precision as PrecisionLevel) ?? (profileLocation ? PROFILE_DEFAULT_PRECISION : 4)),
+            : personalArea
+              ? (Math.min(
+                    value?.precision ?? PROFILE_DEFAULT_PRECISION,
+                    PERSONAL_LOCATION_MAX_PRECISION,
+                ) as PrecisionLevel)
+              : ((value?.precision as PrecisionLevel) ?? (profileLocation ? PROFILE_DEFAULT_PRECISION : 4)),
     );
     // Profile locations only: the owner's explicit opt-in to showing the exact location publicly.
-    const [exactConfirmed, setExactConfirmed] = useState<boolean>(!!value?.exactConfirmedAt);
+    const [exactConfirmed, setExactConfirmed] = useState<boolean>(!personalArea && !!value?.exactConfirmedAt);
     const exactCheckboxId = React.useId();
     // Adds or removes exactConfirmedAt so it's only ever present on a confirmed, exact location.
     const withExactOptIn = useCallback(
         (location: Location): Location => {
             if (!profileLocation) return location;
+            if (personalArea) {
+                const { exactConfirmedAt: _noOptIn, street: _noStreet, ...area } = location;
+                return area;
+            }
             if (location.precision === 4 && exactConfirmed) {
                 return { ...location, exactConfirmedAt: value?.exactConfirmedAt ?? new Date() };
             }
             const { exactConfirmedAt: _removed, ...rest } = location;
             return rest;
         },
-        [profileLocation, exactConfirmed, value?.exactConfirmedAt],
+        [profileLocation, personalArea, exactConfirmed, value?.exactConfirmedAt],
     );
     const [mapboxKey] = useAtom(mapboxKeyAtom);
     const [isLoading, setIsLoading] = useState(false);
@@ -322,7 +336,11 @@ const LocationPicker: React.FC<LocationPickerProps> = ({
             // Only update if we have an actual location and precision or opt-in has changed. Never
             // for an artist spot: only a pick changes it (see artistSpot above).
             const wantsConfirmed = profileLocation && precision === 4 && exactConfirmed;
-            if (!artistSpot && (value.precision !== precision || wantsConfirmed !== !!value.exactConfirmedAt)) {
+            const hasHiddenStreet = personalArea && !!value.street;
+            if (
+                !artistSpot &&
+                (value.precision !== precision || wantsConfirmed !== !!value.exactConfirmedAt || hasHiddenStreet)
+            ) {
                 onChange(withExactOptIn({ ...value, precision }));
             }
 
@@ -553,7 +571,7 @@ const LocationPicker: React.FC<LocationPickerProps> = ({
                             <Label>Location Precision</Label>
                             <Slider
                                 min={0}
-                                max={4}
+                                max={personalArea ? PERSONAL_LOCATION_MAX_PRECISION : 4}
                                 step={1}
                                 value={[precision]}
                                 onValueChange={(value) => setPrecision(value[0] as PrecisionLevel)}
@@ -561,7 +579,10 @@ const LocationPicker: React.FC<LocationPickerProps> = ({
                             />
                         </div>
                         <div className="flex justify-between px-1">
-                            {precisionLevels.map((level, index) => {
+                            {(personalArea
+                                ? precisionLevels.slice(0, PERSONAL_LOCATION_MAX_PRECISION + 1)
+                                : precisionLevels
+                            ).map((level, index) => {
                                 const IconComponent = level.icon;
                                 return (
                                     <div
@@ -613,7 +634,13 @@ const LocationPicker: React.FC<LocationPickerProps> = ({
                 </p>
             )}
 
-            {profileLocation && !artistSpot && (compact || precision === 4) && (
+            {personalArea && !compact && (
+                <p className="text-xs text-muted-foreground" data-testid="personal-area-note">
+                    {PERSONAL_AREA_NOTE}
+                </p>
+            )}
+
+            {profileLocation && !artistSpot && !personalArea && (compact || precision === 4) && (
                 <div className="space-y-1 rounded-md border p-3">
                     <div className="flex items-center gap-2">
                         <Checkbox
