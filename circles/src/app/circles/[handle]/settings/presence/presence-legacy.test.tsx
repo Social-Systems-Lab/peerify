@@ -33,6 +33,8 @@ mock.module("@/lib/auth/auth", () => ({
 }));
 const realCircle = await import("@/lib/data/circle");
 mock.module("@/lib/data/circle", () => ({ ...realCircle, getCircleByHandle: async () => circle }));
+// The personal offer spot read (2026-12-18): no database here.
+mock.module("@/lib/data/offer-spot", () => ({ getOfferSpot: async () => undefined, setOfferSpot: async () => false }));
 // Neither the form nor the banner is under test.
 mock.module("@/components/forms/circle-settings/presence-settings-form", () => ({
     PresenceSettingsForm: () => <div data-presence-form="" />,

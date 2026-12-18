@@ -5,6 +5,8 @@ import { getCircleByHandle } from "@/lib/data/circle";
 import { features } from "@/lib/data/constants";
 import { isPeerifyVenueIdentity } from "@/lib/peerify/artist-profile";
 import { usesPresenceSettings } from "@/lib/legacy-offers-needs";
+import { getOfferSpot } from "@/lib/data/offer-spot";
+import { coarsenLngLat, PERSONAL_OFFER_PIN_GRID_DEGREES } from "@/lib/utils";
 
 type PageProps = {
     params: Promise<{ handle: string }>;
@@ -40,6 +42,15 @@ export default async function PresenceSettingsPage(props: PageProps) {
 
     const isUser = circle.circleType === "user";
     const isVenue = isPeerifyVenueIdentity(circle);
+    // Personal profiles: the saved offer spot (owner only, checked above) and the profile's area on
+    // the 0.1° grid to start the spot map nearby.
+    const spot = isUser ? await getOfferSpot(String(circle._id)) : undefined;
+    const offerSpot = spot ? { lngLat: spot.lngLat, label: spot.label } : undefined;
+    const lngLat = circle.location?.lngLat;
+    const offerSpotCenter =
+        isUser && lngLat && Number.isFinite(lngLat.lng) && Number.isFinite(lngLat.lat)
+            ? coarsenLngLat(lngLat, PERSONAL_OFFER_PIN_GRID_DEGREES)
+            : undefined;
 
     return (
         <div className="container py-6">
@@ -49,7 +60,7 @@ export default async function PresenceSettingsPage(props: PageProps) {
                     ? "Ways I can contribute to visiting artists."
                     : "Describe your opportunities and what support your circle or project needs."}
             </p>
-            <PresenceSettingsForm circle={circle} />
+            <PresenceSettingsForm circle={circle} offerSpot={offerSpot} offerSpotCenter={offerSpotCenter} />
         </div>
     );
 }

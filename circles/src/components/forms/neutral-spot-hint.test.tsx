@@ -2,7 +2,8 @@
 // Tim, 2026-12-17 (until item 30, an area instead of a pin): the neutral-spot hint ("Place your pin
 // at a neutral spot nearby, like a park, a corner or a shop, not your front door. Guests get your
 // address only when you confirm them.") above the map picker in Create Venue and venue Settings, and
-// in offer settings (no picker there: offer pins come from the profile's map location).
+// in venue offer settings (no picker there: offer pins come from the venue's map location). Personal
+// offer settings have the offer spot picker instead (2026-12-18).
 // Rendered on the server; nothing is read from or written to a database.
 
 import { describe, expect, mock, test } from "bun:test";
@@ -33,6 +34,7 @@ mock.module("@/components/ui/dialog", () => ({
 }));
 
 const { NEUTRAL_SPOT_HINT, OFFER_PIN_SOURCE_NOTE } = await import("@/lib/profile-location-copy");
+const { OFFER_SPOT_PICKER_HINT } = await import("@/lib/offer-spot");
 const { CreatePeerifyVenueDialog } = await import("@/components/global-create/create-peerify-venue-dialog");
 const { AboutSettingsForm } = await import("@/components/forms/circle-settings/about-settings-form");
 const { PresenceSettingsForm } = await import("@/components/forms/circle-settings/presence-settings-form");
@@ -84,11 +86,17 @@ describe("the neutral-spot hint", () => {
         expect(html.indexOf(NEUTRAL_SPOT_HINT) < html.indexOf("Map location")).toBe(true);
     });
 
-    test("offer settings, for a venue and for a person: the hint and where the pin comes from", () => {
-        for (const circle of [VENUE, PERSON]) {
-            const html = render(<PresenceSettingsForm circle={circle} />);
-            expect(html).toContain(`${NEUTRAL_SPOT_HINT} ${OFFER_PIN_SOURCE_NOTE}`);
-        }
+    test("venue offer settings: the hint and where the pin comes from", () => {
+        const html = render(<PresenceSettingsForm circle={VENUE} />);
+        expect(html).toContain(`${NEUTRAL_SPOT_HINT} ${OFFER_PIN_SOURCE_NOTE}`);
+    });
+
+    // Offer spots (Tim, 2026-12-18): a person picks their own public spot for offer pins, so their
+    // Offers settings show the spot picker's wording instead of "pins come from your map location".
+    test("personal offer settings: the offer spot picker instead", () => {
+        const html = render(<PresenceSettingsForm circle={PERSON} />);
+        expect(html).toContain(OFFER_SPOT_PICKER_HINT);
+        expect(html).not.toContain(OFFER_PIN_SOURCE_NOTE);
     });
 
     test("not on artist Settings (artists have their own spot hint)", () => {

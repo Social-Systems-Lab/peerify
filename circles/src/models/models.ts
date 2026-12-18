@@ -952,6 +952,19 @@ export const circleSchema = z.object({
     // (lib/data/circle.ts), never changed, and stripped from client input by createCircle and
     // updateCircle. Not in SAFE_CIRCLE_PROJECTION or the public allow-lists.
     offerPinOffset: z.object({ bearingDeg: z.number(), distanceM: z.number() }).optional(),
+    // Personal profiles' offer spot (Tim, 2026-12-18): a public spot the owner picks for all their
+    // offer pins (a park, corner, shop or landmark, not their home), shown exactly on the Offers map
+    // with its short label. Only the point and the label: no street, no offset, no grid. Server-only
+    // apart from that pin: not in SAFE_CIRCLE_PROJECTION or the public allow-lists, so a profile is
+    // never linked to its anonymous offer pins. Written only by setOfferSpot (lib/data/offer-spot.ts);
+    // createCircle and updateCircle strip it from client input. See lib/offer-spot.ts.
+    offerSpot: z
+        .object({
+            lngLat: z.object({ lng: z.number(), lat: z.number() }),
+            label: z.string(),
+            setAt: z.date(),
+        })
+        .optional(),
     userGroups: z.array(userGroupSchema).default([]).optional(),
     enabledModules: z.array(z.string()).default([]).optional(),
     accessRules: accessRulesSchema.optional(),
@@ -1275,6 +1288,9 @@ export type OfferMapPin = {
     circleName?: string;
     circleHandle?: string;
     circlePicture?: FileInfo;
+    // A personal profile's chosen offer spot (lib/offer-spot.ts): the owner's own label for the
+    // spot, shown instead of the town. Only on pins that sit exactly on a chosen spot.
+    spotLabel?: string;
     // Client-computed only (map-explorer.tsx's groupIdentityOfferPins) — never set by
     // getOfferMapPins/the server. Populated for every identity-bearing (circleHandle-present)
     // pin, always including this pin's own offerType/offerLabel as one entry, so consumers can

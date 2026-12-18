@@ -45,7 +45,8 @@ type CrewOfferMapPreviewProps = {
 export default function CrewOfferMapPreview({ pin }: CrewOfferMapPreviewProps) {
     const Icon = getTourTeamOfferingIcon({ type: pin.offerType });
     const label = getTourTeamOfferingLabel({ type: pin.offerType, label: pin.offerLabel });
-    const locationLabel = getFullLocationName(pin.location);
+    // A chosen offer spot shows its own label (lib/offer-spot.ts); other pins show the area.
+    const locationLabel = pin.spotLabel || getFullLocationName(pin.location);
     const isVenue = Boolean(pin.circleHandle);
     const isGrouped = Boolean(pin.groupedOfferings && pin.groupedOfferings.length > 1);
 

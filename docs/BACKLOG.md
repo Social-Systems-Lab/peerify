@@ -438,6 +438,21 @@ Each item can become one GitHub issue: the heading is the issue title, and the r
   - **Count script:** `scripts/count-personal-offer-pins.mongosh.js` (read-only, counts only) counts how many personal offers are on the map and how precisely those profiles' locations are stored.
 - **Related:** item 96 (one public location), item 98 (the F28 re-count is still needed for the past), item 30.
 
+
+### 100. Offer spots: personal profiles pick a public spot for their offer pins
+- **Area:** Offers, Map, Privacy · **Type:** Feature · **Priority:** P1 · **When:** this week's release, by 22 December 2026 (Tim, 18 December 2026)
+- **Status: built on staging (2026-12-18), local commit, not pushed yet.** Report `20261218-offer-spots`.
+- **What it does:**
+  - **The picker:** in a personal profile's Offers settings, a map picker: *"Pick a public spot near you: a park, corner, shop or landmark, not your home. People see this spot exactly."*
+  - **What's stored:** only the tapped point and a short label (`Circle.offerSpot`). No street, no offset, no grid, and no reverse geocoding.
+  - **One spot per person,** shared by all their offers.
+  - **The home check:** a button *"Check it isn't too close to home (do this at home)"*. The browser compares its current position with the spot and warns under 300 m; the position is never sent or stored.
+  - **Without a spot:** the 0.1° grid pin, as before. Region/Country profiles get no pin unless they choose a spot.
+  - **On the map:** Explore shows the spot exactly, with its label instead of the town. Venue offers are unchanged.
+- **Privacy:**
+  - **Kept apart from the profile:** the spot never appears with the profile (not in `SAFE_CIRCLE_PROJECTION` or the public allow-lists). Otherwise it would link a person to their anonymous offer pins.
+  - **One way in:** only `setOfferSpotAction` (owner, `edit_about`, personal profiles only) writes it. `updateCircle` and `createCircle` strip it.
+- **Later, with item 99:** "Other personal offers pin at the area centre" can become "a chosen spot or the area centre". The onboarding location hint still says offer pins come from the profile location (true only without a spot).
 ### 97. Show a space's type, and let its admins change it
 - **Area:** Venues, Spaces, Map · **Type:** Feature · **Priority:** P2 · **Size:** M · **When:** January 2027, with item 96
 - **Problem:** Explore groups spaces as Venues, Pop-ups and Private spaces, but a venue's Settings show no type and can't change it. The venue tags (House venue, Studio, Outdoor, Other…) look like a type, but they are only category labels.

@@ -6,7 +6,8 @@ Live at: https://peerify.one  ·  Staging: https://staging.peerify.one
 ## Current Status (2026-12-18)
 - **Prod is on `d12a3602`** (Share a song and its tweaks, admin links, Announcements megaphone), working (Tim, 2026-12-15).
 - **Week items (2026-12-15, cont. 2): pushed to `staging` (`d12a3602..3891b863`):** the Main tag for admins only, fresh play links (item 82), the upload crash guard (item 83). Items 1 and 2 were already live. See the 2026-12-15 (cont. 2) entry.
-- **F28 CLOSED (2026-12-18, cont. 5): final record next to the original (`20261205-f28-location-exposure/RECORD-FINAL-20261218.md`). Tim's decision: not reported to IMY, recorded under Art. 33(5). Remedial step: BACKLOG 99 in January. Docs commit local, NOT pushed.**
+- **Offer spots (2026-12-18, cont. 6): built on staging for this week's release (BACKLOG 100); local commit, NOT pushed.** Staging checklist in `20261218-offer-spots.tar.gz`.
+- **F28 CLOSED (2026-12-18, cont. 5): final record next to the original (`20261205-f28-location-exposure/RECORD-FINAL-20261218.md`). Tim's decision: not reported to IMY, recorded under Art. 33(5). Remedial step: BACKLOG 99 in January. Pushed (`ced211b0`).**
 - **F28 record (2026-12-18, cont. 3): Tim's prod counts are in; corrected draft in `20261218-f28-record`; the record and the IMY decision are Tim's.**
 - **BACKLOG 98 fixed and personal offer pins on the 0.1° grid; Region/Country get none (2026-12-18, cont. 2): pushed to `staging`. For this week's release.** See the 2026-12-18 (cont. 2) entry.
 - **BACKLOG 96–99 docs (2026-12-18, cont.): pushed to `staging` (`d09f568d..4c5b78ef`).** 96 (one public location, Tim's decision), 97 (space types), 98 (P1, the mongosh projection trap), 99 (personal profiles store only an area). See the 2026-12-18 and 2026-12-18 (cont.) entries.
@@ -104,6 +105,43 @@ Live at: https://peerify.one  ·  Staging: https://staging.peerify.one
   - **Reports:** `20261107-1225-r3-medium` and `-final`, `20261107-1548-followers-count-only` and `-final`. See the two 2026-11-07 entries.
 
 ---
+
+## 2026-12-18 (cont. 6) — Offer spots: personal profiles pick a public spot for their offer pins (staging, local commit)
+
+**Tim's brief:**
+- in the personal offer settings, a map picker for a public spot shown exactly, storing only the point and a short label;
+- an on-device "too close to home" check (300 m);
+- one spot per person unless per-offer is just as simple;
+- no spot keeps the 0.1° grid, and Region/Country get no pin;
+- venue offers unchanged.
+
+For this week's release (by 22 December).
+
+**Built (BACKLOG 100):**
+- **Stored field:** `Circle.offerSpot` `{ lngLat, label, setAt }`. Server-only: not in `SAFE_CIRCLE_PROJECTION` or the public allow-lists. Stripped by `createCircle` and `updateCircle`.
+- **Rules:** `lib/offer-spot.ts`: parse (point to 6 decimals, a one-line label of at most 60 characters, nothing else kept), validity, haversine distance, the 300 m check, the wording.
+- **Reads and writes:** `lib/data/offer-spot.ts` (`getOfferSpot`, `setOfferSpot`, personal profiles only) and `settings/presence/offer-spot-actions.ts` (`setOfferSpotAction`: session, `edit_about`, parse).
+- **Map pin:** `getOfferPinLocation`, for a personal profile with a valid spot, gives exactly the spot, with no area names and `exactPin`. `getOfferMapPins` adds `spotLabel`, and the offer preview shows it instead of the town.
+- **Picker:** `offer-spot-picker.tsx`. Tap the map to set the point; no reverse geocoding (the search only moves the map). The label field, Save spot and Remove spot buttons save on their own action. The home check runs in the browser only.
+- **Settings page:** the personal Offers card shows the picker instead of "Your offer pins come from your profile's map location". The page reads the spot for the owner and starts the map on the area's 0.1° grid point.
+- **Choices:**
+  - **One spot per person,** not per offer: simpler for the owner and the home check, and one person never puts several exact points on the map.
+  - **A Region/Country profile that chooses a spot gets that spot**, since it's an explicit choice.
+  - **Same-point pins:** several offers on one spot are still spread about 60–70 m apart by the existing same-point jitter, so they can be clicked.
+
+**Tests:** `lib/offer-spot.test.ts` (10), `app/offer-spots.test.ts` (14), `offer-spot-picker.test.tsx` (6). Updated: `neutral-spot-hint.test.tsx` and `presence-legacy.test.tsx` (a stub for the spot read).
+- **Mutation checks, 9 of 9 caught:**
+  - no spot branch;
+  - the spot pin keeps area names;
+  - `updateCircle` doesn't strip the field;
+  - the safe projection includes it;
+  - the page centres on the stored point;
+  - the parse keeps extra fields;
+  - no personal-only filter;
+  - the picker reverse-geocodes on a tap;
+  - a 100 m threshold.
+
+**State:** local commit, NOT pushed. Staging checklist in `20261218-offer-spots.tar.gz`.
 
 ## 2026-12-18 (cont. 5) — F28 record finalised: not reported to IMY (docs only)
 

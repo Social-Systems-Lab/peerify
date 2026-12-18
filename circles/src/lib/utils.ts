@@ -6,6 +6,7 @@ import { twMerge } from "tailwind-merge";
 import { getModuleFeatures, features } from "./data/constants";
 import { isPeerifyVenueIdentity, getPeerifyVenueProfile } from "./peerify/artist-profile";
 import { hasPublicArtistSpot, toPublicArtistSpotLocation, usesArtistMapSpot } from "./artist-map-spot";
+import { getValidOfferSpot } from "./offer-spot";
 
 export function cn(...inputs: ClassValue[]) {
     return twMerge(clsx(inputs));
@@ -283,7 +284,8 @@ export function getVenueApproximatePinOffset(did: string | undefined): OfferPinO
 // every viewer, logged out included:
 // - a venue that confirmed "exact" and whose addressVisibility is "public" (the same ceiling
 //   redactCircleLocationForViewer applies to its profile pin): the real pin and the street;
-// - a personal profile (F28, Tim 2026-12-05; BACKLOG 99 stopgap, Tim 2026-12-18): never the real
+// - a personal profile with a chosen offer spot (lib/offer-spot.ts): exactly that spot, no area names;
+// - any other personal profile (F28, Tim 2026-12-05; BACKLOG 99 stopgap, Tim 2026-12-18): never the real
 //   point and never a pin worked out from it with a small shift. The stored point snapped to the
 //   0.1° grid (about 11 km north-south, 6 km east-west in Sweden), city label, no street; set to
 //   Region or Country, no point at all (and no offer pin: getOfferMapPins drops it). Not moved
@@ -299,14 +301,23 @@ export function getVenueApproximatePinOffset(did: string | undefined): OfferPinO
 // exactConfirmedAt and publicSpotAt never go out on any of these.
 // Venue is decided by identityType alone, the same test getOfferMapPins uses to attach identity.
 export function getOfferPinLocation(
-    circle: Pick<Circle, "location" | "metadata" | "offerPinOffset"> & Partial<Pick<Circle, "circleType">>,
+    circle: Pick<Circle, "location" | "metadata" | "offerPinOffset"> &
+        Partial<Pick<Circle, "circleType" | "offerSpot">>,
 ): Location | undefined {
+    const isVenue = circle.metadata?.peerify?.identityType === "venue";
+    const isPersonal = circle.circleType === "user";
+    // A personal profile's chosen offer spot (lib/offer-spot.ts, Tim 2026-12-18): exactly that point,
+    // whatever the profile's own location or precision, and nothing from the profile's location (no
+    // town, region or country, since the spot can be elsewhere; the pin carries the spot's own label).
+    // exactPin lets the Explore map zoom in close, as for an artist spot.
+    const spot = isPersonal ? getValidOfferSpot(circle.offerSpot) : undefined;
+    if (spot) {
+        return { precision: 2, lngLat: { lng: spot.lngLat.lng, lat: spot.lngLat.lat }, exactPin: true } as Location;
+    }
     const location = circle.location;
     if (!location) {
         return location;
     }
-    const isVenue = circle.metadata?.peerify?.identityType === "venue";
-    const isPersonal = circle.circleType === "user";
     const venueAddressPublic = getPeerifyVenueProfile(circle).addressVisibility === "public";
     const { street: _street, exactConfirmedAt: _confirmed, publicSpotAt: _spot, ...rest } = location;
     if (isPersonal) {

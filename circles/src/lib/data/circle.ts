@@ -26,6 +26,7 @@ import { isPeerifyArtistIdentity } from "@/lib/peerify/artist-profile";
 import { toLimitedPersonalListItem } from "@/lib/peerify/personal-profile-access";
 import { getAcceptedConnectionDids, getFullProfileOwnerDids } from "./personal-profile-access";
 import { getMetrics } from "../utils/metrics";
+import { getValidOfferSpot } from "../offer-spot";
 import {
     escapeRegex,
     stripSearchAt,
@@ -369,6 +370,8 @@ const OFFER_MAP_PIN_PROJECTION = {
     offerPinOffset: 1,
     // getOfferPinLocation: a personal profile's pin is never the real point (F28).
     circleType: 1,
+    // A personal profile's chosen offer spot (lib/offer-spot.ts): the pin point and its label only.
+    offerSpot: 1,
 } as const;
 
 type OfferMapCircleRow = {
@@ -381,6 +384,7 @@ type OfferMapCircleRow = {
     picture?: FileInfo;
     metadata?: { peerify?: { identityType?: string; venueProfile?: { addressVisibility?: string } } };
     offerPinOffset?: Circle["offerPinOffset"];
+    offerSpot?: Circle["offerSpot"];
 };
 
 // Offer-pin location (getOfferPinLocation, lib/utils.ts) is decoupled entirely from the profile's own location.precision-gated
@@ -456,6 +460,8 @@ export const getOfferMapPins = async (viewerDid?: string): Promise<OfferMapPin[]
     for (const row of rows) {
         const isVenue = row.metadata?.peerify?.identityType === "venue";
         const location = getOfferPinLocation(row);
+        // Only a pin that sits on a chosen spot carries the spot's label (never the profile's town).
+        const spot = row.circleType === "user" ? getValidOfferSpot(row.offerSpot) : undefined;
         // A personal profile without a pin point (set to Region or Country, or no coordinates) gets no
         // offer pins at all (Tim, 2026-12-18): a pin without a point still adds to the Offers count.
         if (row.circleType === "user" && !location?.lngLat) continue;
@@ -467,6 +473,7 @@ export const getOfferMapPins = async (viewerDid?: string): Promise<OfferMapPin[]
                 location,
                 offerType: offering.type,
                 offerLabel: offering.type === "custom" ? offering.label : undefined,
+                ...(spot ? { spotLabel: spot.label } : {}),
                 ...(isVenue
                     ? { circleName: row.name, circleHandle: row.handle, circlePicture: row.picture }
                     : {}),
@@ -788,6 +795,8 @@ export const createCircle = async (circle: Circle, authenticatedUserDid: string)
     circle.userGroups = defaultUserGroups;
     // Only ever set by ensureOfferPinOffset.
     delete circle.offerPinOffset;
+    // Only ever set by setOfferSpot (lib/data/offer-spot.ts).
+    delete circle.offerSpot;
     // The artist map spot marker is kept only on an artist identity's location (lib/artist-map-spot.ts).
     if (circle.location) {
         circle.location = normalizeArtistSpotMarker(circle.location, {
@@ -1075,6 +1084,7 @@ export const updateCircle = async (circle: Partial<Circle>, authenticatedUserDid
     delete circleWithoutId.email; // Email should likely be updated via a separate, dedicated process if needed
     delete circleWithoutId.circleType; // CircleType should not change after creation
     delete circleWithoutId.offerPinOffset; // Set once by ensureOfferPinOffset, never changed
+    delete circleWithoutId.offerSpot; // Only set by setOfferSpot (lib/data/offer-spot.ts)
     // The artist map spot marker is kept only on an artist identity's location (lib/artist-map-spot.ts).
     if (circleWithoutId.location) {
         circleWithoutId.location = normalizeArtistSpotMarker(circleWithoutId.location, {

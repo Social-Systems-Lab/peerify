@@ -4,7 +4,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Form } from "@/components/ui/form";
 import { useToast } from "@/components/ui/use-toast";
-import { Circle, TourTeamOffering } from "@/models/models";
+import { Circle, LngLat, TourTeamOffering } from "@/models/models";
 import { useRouter } from "next/navigation";
 import { useForm, Controller, Control } from "react-hook-form";
 import { savePresence, setOffersVisibleAction } from "@/app/circles/[handle]/settings/presence/actions";
@@ -28,6 +28,7 @@ import Link from "next/link";
 import { skillsV2, skillCategoryLabels, SkillCategory } from "@/lib/data/skills-v2";
 import { VENUE_OFFER_MODAL_TYPES } from "@/lib/data/tour-team-offerings";
 import { OfferManager } from "./offer-manager";
+import { OfferSpotPicker } from "./offer-spot-picker";
 import { useUnsavedChangesGuard } from "@/components/utils/use-unsaved-changes-guard";
 import { isPeerifyVenueIdentity } from "@/lib/peerify/artist-profile";
 import { cn } from "@/lib/utils";
@@ -35,6 +36,10 @@ import { NEUTRAL_SPOT_HINT, OFFER_PIN_SOURCE_NOTE } from "@/lib/profile-location
 
 interface PresenceSettingsFormProps {
     circle: Circle;
+    // Personal profiles: the saved offer spot (lib/offer-spot.ts), read for the owner by the page, and
+    // the profile's area to start the spot map nearby. Neither is on `circle`.
+    offerSpot?: { lngLat: LngLat; label: string };
+    offerSpotCenter?: LngLat;
 }
 
 const skillNameByHandle = new Map(skillsV2.map((skill) => [skill.handle, skill.name]));
@@ -243,7 +248,11 @@ const OffersVisibleToggle = ({
     );
 };
 
-export function PresenceSettingsForm({ circle }: PresenceSettingsFormProps): React.ReactElement {
+export function PresenceSettingsForm({
+    circle,
+    offerSpot,
+    offerSpotCenter,
+}: PresenceSettingsFormProps): React.ReactElement {
     const { toast } = useToast();
     // Saved on its own, never by Save Changes: see OffersVisibleToggle.
     const [offersVisible, setOffersVisible] = useState(circle.offersVisible === true);
@@ -459,9 +468,15 @@ export function PresenceSettingsForm({ circle }: PresenceSettingsFormProps): Rea
                                     save/discard unrelated unsaved edits below, and the form's own Save
                                     Changes button must never reset it back to a stale default value. */}
                                 <OffersVisibleToggle visible={offersVisible} onSave={saveOffersVisible} />
-                                <p className="text-sm text-muted-foreground" data-testid="neutral-spot-hint">
-                                    {NEUTRAL_SPOT_HINT} {OFFER_PIN_SOURCE_NOTE}
-                                </p>
+                                {/* Offer spot (Tim, 2026-12-18): one public spot for all the person's
+                                    offer pins, saved by its own button. Without one, pins show only
+                                    the area (lib/offer-spot.ts). */}
+                                <OfferSpotPicker
+                                    circleId={String(circle._id ?? "")}
+                                    handle={circle.handle}
+                                    initialSpot={offerSpot}
+                                    initialCenter={offerSpotCenter}
+                                />
                                 <Controller
                                     name="tourTeamOfferings"
                                     control={form.control as unknown as Control}
