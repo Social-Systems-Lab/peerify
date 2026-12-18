@@ -14,7 +14,7 @@ import {
 import { AdminInvitations, ChatRoomMembers, Circles, Members } from "./db";
 import { getFullProfileOwnerDids } from "./personal-profile-access";
 import { ObjectId } from "mongodb";
-import { capPersonalLocationForOthers, viewerBypassesLocationRedaction, type LocationViewerContext } from "../utils";
+import { capPersonalLocationForOthers, viewerOwnsPersonalLocation, type LocationViewerContext } from "../utils";
 import { toPublicLocation } from "../utils/public-circle";
 import { getMetrics } from "../utils/metrics";
 import { SAFE_CIRCLE_PROJECTION } from "./circle";
@@ -90,7 +90,8 @@ export const isCircleAdminOfAny = async (userDid: string, circleIds?: string[]):
 // LocationPicker's "Exact" default). The member's own row and admins keep the full location.
 const toPublicMemberLocations = (members: MemberDisplay[], viewer: LocationViewerContext): MemberDisplay[] =>
     members.map((member) => {
-        if (!member.location || viewerBypassesLocationRedaction(member.userDid, viewer)) return member;
+        // Only the member themself gets the stored value; platform admins get the city like everyone else.
+        if (!member.location || viewerOwnsPersonalLocation(member.userDid, viewer)) return member;
         return {
             ...member,
             // A member row is always a personal profile: the city at most, whatever is stored.

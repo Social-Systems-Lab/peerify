@@ -1,8 +1,8 @@
 // Run: IS_BUILD=true bun test src/app/personal-location-f28.test.ts
 // F28 (Tim, 2026-12-05): a personal profile's street and coordinates went to other people through
 // chat, event invite lists, shifts, bookmarks, the name-search pickers and the Offers map. Only the
-// owner and platform admins may ever receive them, and exactConfirmedAt never leaves the server for
-// anyone else. Every request below is called for real and its whole response is serialised and
+// owner may ever receive them (platform admins too until 18 December 2026), and exactConfirmedAt never
+// leaves the server for anyone else. Every request below is called for real and its whole response is serialised and
 // searched, for each way a personal location can be saved:
 //   - exact, ticked "Show my exact location publicly" (precision 4 + exactConfirmedAt);
 //   - street level (precision 3);
@@ -337,7 +337,8 @@ for (const savedForm of Object.keys(SAVED_FORMS) as SavedForm[]) {
             expect(await getOfferDetailsForMember("A".repeat(22), STRANGER)).toBeNull();
         });
 
-        test("the owner and a platform admin still get the whole location", async () => {
+        // Since 18 December 2026 (Tim): only the owner; a platform admin gets the city like everyone else.
+        test("the owner still gets the whole location; a platform admin only the city", async () => {
             sessionDid = PERSON;
             chatDocs = [message()];
             const own = exposure(await chat.fetchRecentMessagesAction(CONVERSATION_ID));
@@ -345,9 +346,9 @@ for (const savedForm of Object.keys(SAVED_FORMS) as SavedForm[]) {
             expect(own.pin).toBe(true);
             sessionDid = ADMIN;
             const admin = exposure(await getCircleMembersAction("host"));
-            expect(admin.street).toBe(true);
-            expect(admin.pin).toBe(true);
-            expect(admin.exactConfirmedAt).toBe(savedForm === "exact, ticked");
+            expect(admin.street).toBe(false);
+            expect(admin.pin).toBe(false);
+            expect(admin.exactConfirmedAt).toBe(false);
         });
     });
 }

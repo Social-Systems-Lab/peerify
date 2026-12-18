@@ -35,6 +35,7 @@ import {
     OFFER_PIN_OFFSET_MIN_METERS,
     redactCircleLocationForViewer,
     viewerBypassesLocationRedaction,
+    viewerOwnsPersonalLocation,
 } from "../utils";
 import { toPublicCircleListItem, toPublicLocation } from "../utils/public-circle";
 import { isListedOffering } from "./tour-team-offerings";
@@ -718,7 +719,12 @@ export const getCirclesWithMetrics = async (
     // gets its location at city level at most — never street or lngLat, whatever precision is
     // stored. redactCircleLocationForViewer first, for the venue addressVisibility ceiling.
     circles = circles.map((circle) => {
-        if (viewerBypassesLocationRedaction(circle.did, viewer)) return circle;
+        // A personal profile's stored location goes to its owner only, not to platform admins.
+        const keepsStored =
+            circle.circleType === "user"
+                ? viewerOwnsPersonalLocation(circle.did, viewer)
+                : viewerBypassesLocationRedaction(circle.did, viewer);
+        if (keepsStored) return circle;
         // Allow-listed fields and public metadata only; location without street or pin.
         const item = toPublicCircleListItem(circle, { viewerDid: userDid, viewerIsPlatformAdmin: viewer.viewerIsAdmin });
         if (item === circle) return circle;

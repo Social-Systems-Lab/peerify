@@ -6,7 +6,7 @@ Live at: https://peerify.one  ·  Staging: https://staging.peerify.one
 ## Current Status (2026-12-18)
 - **Prod is on `d12a3602`** (Share a song and its tweaks, admin links, Announcements megaphone), working (Tim, 2026-12-15).
 - **Week items (2026-12-15, cont. 2): pushed to `staging` (`d12a3602..3891b863`):** the Main tag for admins only, fresh play links (item 82), the upload crash guard (item 83). Items 1 and 2 were already live. See the 2026-12-15 (cont. 2) entry.
-- **Personal location stopgap (2026-12-18, cont. 7 and 8): personal profiles save only an area (City at most, no street, point on the 0.1° grid), and others see at most the city whatever is stored; for this week's release; pushed to `staging` after Tim's go.** Existing stored data untouched (BACKLOG 99 script in January). Staging checklist in `20261218-personal-location-stopgap.tar.gz`.
+- **Personal location stopgap (2026-12-18, cont. 7–9): personal profiles save only an area (City at most, no street, point on the 0.1° grid), and everyone but the owner, platform admins included, sees at most the city whatever is stored; for this week's release; pushed to `staging` after Tim's go.** Existing stored data untouched (BACKLOG 99 script in January). Staging checklist in `20261218-personal-location-stopgap.tar.gz`.
 - **Offer spots (2026-12-18, cont. 6): pushed to `staging` (`ced211b0..32438d23`) for this week's release (BACKLOG 100).** Staging checklist in `20261218-offer-spots.tar.gz`.
 - **F28 CLOSED (2026-12-18, cont. 5): final record next to the original (`20261205-f28-location-exposure/RECORD-FINAL-20261218.md`). Tim's decision: not reported to IMY, recorded under Art. 33(5). Remedial step: BACKLOG 99 in January. Pushed (`ced211b0`).**
 - **F28 record (2026-12-18, cont. 3): Tim's prod counts are in; corrected draft in `20261218-f28-record`; the record and the IMY decision are Tim's.**
@@ -104,6 +104,21 @@ Live at: https://peerify.one  ·  Staging: https://staging.peerify.one
   - The followers/Team card staging checks were run by Tim on 2026-11-07, before the prod release. All passed.
   - **Venue contacts in notifications:** prod count 0 (2026-11-06 07:26Z).
   - **Reports:** `20261107-1225-r3-medium` and `-final`, `20261107-1548-followers-count-only` and `-final`. See the two 2026-11-07 entries.
+
+---
+
+## 2026-12-18 (cont. 9) — Personal locations: platform admins capped too (staging)
+
+**Tim's go:** cap platform admins too, so only the owner sees their own stored location; push to staging.
+
+**Changed:**
+- **`viewerOwnsPersonalLocation` (`lib/utils.ts`):** owner only, no admin bypass. `redactCircleLocationForViewer` checks it for `circleType: "user"` before the old owner/admin bypass, which still applies to every other circle.
+- **The admin "whole document" shortcuts now cap a personal profile's location:** `toPublicCircle` (platform admin or `viewerCanManage`, not the owner) and `toPublicCircleListItem` (platform admin) return the whole circle with the location at the city (`withPersonalLocationCapped`); `getCirclesWithMetrics` keeps the stored value for the owner only; member rows for the member only.
+- **Feed profile embeds (`toFeedProfileLocation`):** only the owner keeps the full value. The embeds don't always carry `circleType`, so platform admins now get the city line for every author there, venues included (a feed shows nothing finer).
+- **Unchanged for admins:** venues, artists and other circles (full view, as before); the admin panel (it never sends locations).
+- **Old tests updated to the new rule:** `personal-location-f28.test.ts` (admin gets no street, pin or `exactConfirmedAt`) and `location-leaks-2.test.ts` (admin gets the rest of the document, not the street or pin).
+
+**Tests:** 25 in `app/personal-location-stopgap.test.ts` (admin: redaction, profile and list shapes, member rows; admin still gets a venue's stored location). Mutation checks 4 of 4 caught (each admin shortcut put back).
 
 ---
 

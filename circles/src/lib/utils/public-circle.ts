@@ -1,7 +1,7 @@
 import type { Circle, Location } from "@/models/models";
 import { toPublicOffers } from "@/lib/legacy-offers-needs";
 import { checkPublicContactEmail } from "@/lib/peerify/artist-contact-email";
-import { redactCircleLocationForViewer } from "@/lib/utils";
+import { capPersonalLocationForOthers, redactCircleLocationForViewer } from "@/lib/utils";
 import { isListedOffering } from "@/lib/data/tour-team-offerings";
 import { showsParentCircleBadge } from "@/lib/peerify/parent-circle-badge";
 
@@ -190,6 +190,15 @@ export function toPublicCircle(
     options: PublicCircleOptions = {},
 ): Circle {
     const { viewerDid, viewerIsPlatformAdmin, viewerCanManage } = viewer;
+    // A personal profile's stored location goes to its owner only: anyone else who gets the whole
+    // circle here (a platform admin) gets its location at the city at most (Tim, 18 December 2026).
+    if (
+        circle.circleType === "user" &&
+        !(!!viewerDid && circle.did === viewerDid) &&
+        (viewerIsPlatformAdmin || viewerCanManage)
+    ) {
+        return withPersonalLocationCapped(circle);
+    }
     if (
         viewerIsPlatformAdmin ||
         viewerCanManage ||
@@ -252,7 +261,12 @@ const PUBLIC_LIST_EXTRA_FIELDS = [
 // can go close (F20, toPublicArtistSpotLocation). Output only; it tells nothing the pin doesn't.
 const PUBLIC_LIST_LOCATION_FIELDS = [...PUBLIC_LOCATION_FIELDS, "street", "lngLat", "exactPin"] as const;
 
-// A personal profile's location in a list, for anyone but its owner and platform admins (F28): the
+// A copy of a personal circle with its location capped at the city (capPersonalLocationForOthers).
+const withPersonalLocationCapped = <T extends Circle>(circle: T): T =>
+    circle.location ? { ...circle, location: capPersonalLocationForOthers(circle.location) } : circle;
+
+// A personal profile's location in a list, for anyone but its owner (F28; platform admins too since
+// 18 December 2026): the
 // town, region and country fields only, labelled city level at most.
 const PERSONAL_LIST_PRECISION_CEILING = 2;
 const toPersonalListLocation = (location: Location): Location => {
@@ -286,8 +300,12 @@ export function toPublicCircleListItem<T extends Circle>(circle: T, viewer: Omit
     const { viewerDid, viewerIsPlatformAdmin } = viewer;
     const isPersonal = circle.circleType === "user";
     const isOwner = !!viewerDid && (circle.did === viewerDid || (!isPersonal && circle.createdBy === viewerDid));
-    if (viewerIsPlatformAdmin || isOwner) {
+    if (isOwner) {
         return circle;
+    }
+    if (viewerIsPlatformAdmin) {
+        // Admins get the whole entry, but a personal profile's location only at the city (owner only).
+        return isPersonal ? withPersonalLocationCapped(circle) : circle;
     }
     const item = pickPresent(circle as AnyRecord, [...PUBLIC_CIRCLE_FIELDS, ...PUBLIC_LIST_EXTRA_FIELDS]) as T;
     dropHiddenParent(circle, item);

@@ -437,7 +437,7 @@ Each item can become one GitHub issue: the heading is the issue title, and the r
   - **Unchanged:** venue offer pins.
   - **Count script:** `scripts/count-personal-offer-pins.mongosh.js` (read-only, counts only) counts how many personal offers are on the map and how precisely those profiles' locations are stored.
 - **Stopgap for saving (18 December 2026, for this week's release):** every save of a personal profile's location now stores only an area: precision at most City, no street or `exactConfirmedAt`, the point snapped to the 0.1° grid (`toPersonalAreaLocation`, `lib/personal-location.ts`, called by `updateCircle`/`createCircle` for `circleType: "user"`, so every save path). Settings → About offers only Country, Region or City, without the "Show my exact location publicly" tick; the map stays until the "Your area" search.
-  - **Display cap (same day, Tim):** whatever is stored, everyone but the owner and platform admins sees a personal profile's location at the city at most, with no street or point (`capPersonalLocationForOthers`, `lib/utils.ts`, in `redactCircleLocationForViewer` and member rows).
+  - **Display cap (same day, Tim):** whatever is stored, everyone but the owner, platform admins included, sees a personal profile's location at the city at most, with no street or point (`capPersonalLocationForOthers`, `lib/utils.ts`, in `redactCircleLocationForViewer` and member rows).
   - **Not done here:** existing stored data (still the snap script above; old backups too).
   - **January:** the "Your area" search replaces the map; the snap script; the server refusal in "Done when" can build on `toPersonalAreaLocation`.
 - **Related:** item 96 (one public location), item 98 (the F28 re-count is still needed for the past), item 30.

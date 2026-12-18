@@ -28,7 +28,12 @@ import {
     getCircleByHandle,
     resolveViewerIsAdmin,
 } from "./circle";
-import { redactCircleLocationForViewer, viewerBypassesLocationRedaction, type LocationViewerContext } from "../utils";
+import {
+    redactCircleLocationForViewer,
+    viewerBypassesLocationRedaction,
+    viewerOwnsPersonalLocation,
+    type LocationViewerContext,
+} from "../utils";
 import { toIdentityCircle, toPublicLocation, toPublicMetadata } from "../utils/public-circle";
 import { getUserByDid } from "./user";
 import { getFullProfileOwnerDids } from "./personal-profile-access";
@@ -472,12 +477,15 @@ type LocationBearingContent = {
 // circle) reach anonymous visitors, and nothing in a feed needs more than the city line the
 // author side panel shows — so, like the public profile pages (toPublicCircle), street and lngLat
 // are dropped whatever precision the owner has stored. Stored precision is mostly LocationPicker's
-// "Exact" default, not a disclosure choice. Owner and platform admins keep the full location.
+// "Exact" default, not a disclosure choice. Only the owner keeps the full location: these embeds
+// don't always carry circleType, so platform admins get the city line too (personal locations go to
+// their owner only, Tim, 18 December 2026; a feed shows nothing finer anyway).
 function toFeedProfileLocation(
-    owner: Pick<Circle, "location" | "did" | "metadata">,
+    owner: Pick<Circle, "location" | "did" | "metadata"> & Partial<Pick<Circle, "circleType">>,
     viewer: LocationViewerContext,
 ): Location | undefined {
-    if (!owner.location || viewerBypassesLocationRedaction(owner.did, viewer)) return owner.location;
+    if (!owner.location || viewerOwnsPersonalLocation(owner.did, viewer)) return owner.location;
+    viewer = { ...viewer, viewerIsAdmin: false };
     // redactCircleLocationForViewer, not the plain redactLocationForViewer — the owner can be a
     // venue circle (managed identities post/comment/react as themselves via their own did), which
     // needs the extra addressVisibility-based ceiling (see that function's own comment in lib/utils.ts).

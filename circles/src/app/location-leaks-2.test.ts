@@ -363,11 +363,18 @@ describe("event artists, invited users and the member picker", async () => {
         expect(leaks(bands)).toEqual(NO_LEAKS);
     });
 
-    test("the invitee themself and a platform admin still get the whole document", async () => {
+    // Since 18 December 2026 (Tim) a platform admin gets the rest of the document but a personal
+    // profile's location only at the city: the stored location goes to its owner only.
+    test("the invitee themself gets the whole document; a platform admin all but the street and pin", async () => {
         signedInAs(OWNER);
         expect(leaks(await getInvitedUsersAction("host", EVENT_ID))).toEqual({ ...ALL_LEAKS, venueAddress: false });
         signedInAs(ADMIN);
-        expect(leaks(await getCircleMembersAction("host"))).toEqual({ ...ALL_LEAKS, venueAddress: false });
+        expect(leaks(await getCircleMembersAction("host"))).toEqual({
+            ...ALL_LEAKS,
+            venueAddress: false,
+            street: false,
+            exactPin: false,
+        });
     });
 });
 

@@ -400,8 +400,8 @@ function capLocationToPrecision(location: Location): Location {
     }
 }
 
-// Personal profiles (display cap, Tim, 18 December 2026): everyone but the owner and platform admins
-// sees at most the city, whatever is stored: no street, no point (so no pin and no distance), and a
+// Personal profiles (display cap, Tim, 18 December 2026): everyone but the owner, platform admins
+// included, sees at most the city, whatever is stored: no street, no point (so no pin and no distance), and a
 // precision of City at most. Country and Region stay as chosen. Stored data is unchanged (BACKLOG 99's
 // snap script does that in January); saves already store only an area (lib/personal-location.ts).
 const PERSONAL_DISPLAY_PRECISION_CEILING = 2;
@@ -416,6 +416,12 @@ export function capPersonalLocationForOthers(location: Location): Location {
     if (location.region !== undefined) area.region = location.region;
     if (location.city !== undefined) area.city = location.city;
     return capLocationToPrecision(area);
+}
+
+// A personal profile's stored location goes to its owner only, never to platform admins (Tim,
+// 18 December 2026). Use with capPersonalLocationForOthers for everyone else.
+export function viewerOwnsPersonalLocation(ownerDid: string | undefined, viewer: LocationViewerContext): boolean {
+    return !!viewer.viewerDid && !!ownerDid && viewer.viewerDid === ownerDid;
 }
 
 // Shared by redactLocationForViewer and redactCircleLocationForViewer below — bypass only when
@@ -483,12 +489,15 @@ export function redactCircleLocationForViewer(
     if (!circle.location) {
         return circle.location;
     }
+    // Personal profiles: the stored value for the owner only; everyone else, platform admins
+    // included, the city at most, whatever is stored (capPersonalLocationForOthers).
+    if (circle.circleType === "user") {
+        return viewerOwnsPersonalLocation(circle.did, viewer)
+            ? circle.location
+            : capPersonalLocationForOthers(circle.location);
+    }
     if (viewerBypassesLocationRedaction(circle.did, viewer)) {
         return circle.location;
-    }
-    // Personal profiles: the city at most, whatever is stored (capPersonalLocationForOthers).
-    if (circle.circleType === "user") {
-        return capPersonalLocationForOthers(circle.location);
     }
     // Artist, band, DJ and producer profiles (2026-11-30): a picked spot, or an exact location
     // confirmed under the old checkbox, is shown as an exact pin labelled with the city (no street name).

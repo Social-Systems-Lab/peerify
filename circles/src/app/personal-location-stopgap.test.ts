@@ -7,8 +7,8 @@
 // (testing/fake-db.ts) and the session and permission checks stubbed. Artists, venues and other
 // circles keep what they send; stored data isn't touched until the person saves their location; the
 // offer spot (BACKLOG 100) is unaffected.
-// Display cap (Tim, 2026-12-18): whatever is stored, everyone but the owner and platform admins sees a
-// personal profile's location at City at most: no street, no point (no pin, no distance).
+// Display cap (Tim, 2026-12-18): whatever is stored, everyone but the owner, platform admins included,
+// sees a personal profile's location at City at most: no street, no point (no pin, no distance).
 
 import { beforeEach, describe, expect, mock, test } from "bun:test";
 import { ObjectId } from "mongodb";
@@ -315,11 +315,32 @@ describe("display cap: others see at most the city, whatever is stored", () => {
         expect(country.region === undefined).toBe(true);
     });
 
-    test("the owner and platform admins still get the stored value", () => {
+    test("only the owner gets the stored value; a platform admin gets the city", () => {
         const owner = redactCircleLocationForViewer(storedExact(), { viewerDid: PERSON });
         expect(owner?.lngLat).toEqual(OLD_HOME);
+        expect(owner?.street).toBe(OLD_STREET);
         const admin = redactCircleLocationForViewer(storedExact(), { viewerDid: ADMIN, viewerIsAdmin: true });
-        expect(admin?.street).toBe(OLD_STREET);
+        expectCityAtMost(admin);
+    });
+
+    test("a platform admin's whole-profile and list shapes: the city at most; the owner's are whole", () => {
+        const page = toPublicCircle(storedExact(), {
+            viewerDid: ADMIN,
+            viewerIsPlatformAdmin: true,
+            viewerCanManage: false,
+        });
+        expectCityAtMost(page.location);
+        expect(page.handle).toBe("person");
+        const item = toPublicCircleListItem(storedExact(), { viewerDid: ADMIN, viewerIsPlatformAdmin: true });
+        expectCityAtMost(item.location);
+        const own = toPublicCircle(storedExact(), {
+            viewerDid: PERSON,
+            viewerIsPlatformAdmin: false,
+            viewerCanManage: true,
+        });
+        expect(own.location?.lngLat).toEqual(OLD_HOME);
+        const ownItem = toPublicCircleListItem(storedExact(), { viewerDid: PERSON, viewerIsPlatformAdmin: false });
+        expect(ownItem.location?.street).toBe(OLD_STREET);
     });
 
     test("profile page and list shapes for another person: the city at most", () => {
@@ -341,6 +362,27 @@ describe("display cap: others see at most the city, whatever is stored", () => {
         expectCityAtMost(row.location);
         const [own] = await getMembers(VENUE_ID, PERSON);
         expect(own.location?.lngLat).toEqual(OLD_HOME);
+        await (fakeDb.module as any).Circles.insertOne({
+            _id: new ObjectId(),
+            did: ADMIN,
+            handle: "admin",
+            circleType: "user",
+            isAdmin: true,
+        });
+        const [asAdmin] = await getMembers(VENUE_ID, ADMIN);
+        expectCityAtMost(asAdmin.location);
+    });
+
+    test("a platform admin still gets a venue's stored location", () => {
+        const location = redactCircleLocationForViewer(
+            {
+                ...venue(),
+                location: { precision: 4, city: "Stockholm", street: STREET, lngLat: { ...TAPPED } },
+            } as any,
+            { viewerDid: ADMIN, viewerIsAdmin: true },
+        );
+        expect(location?.street).toBe(STREET);
+        expect(location?.lngLat).toEqual(TAPPED);
     });
 
     test("venues and artists are not capped", () => {
