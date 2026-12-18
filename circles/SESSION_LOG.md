@@ -6,6 +6,7 @@ Live at: https://peerify.one  ·  Staging: https://staging.peerify.one
 ## Current Status (2026-12-18)
 - **Prod is on `d12a3602`** (Share a song and its tweaks, admin links, Announcements megaphone), working (Tim, 2026-12-15).
 - **Week items (2026-12-15, cont. 2): pushed to `staging` (`d12a3602..3891b863`):** the Main tag for admins only, fresh play links (item 82), the upload crash guard (item 83). Items 1 and 2 were already live. See the 2026-12-15 (cont. 2) entry.
+- **Personal profiles store only an area (2026-12-18, cont.): BACKLOG 99, docs only; local commit, NOT pushed yet.**
 - **One public location, space types, and a mongosh misread (2026-12-18): docs only; local commit, NOT pushed yet.** BACKLOG 96 rewritten (Tim's decision), 97 (space types), **98 (P1: the F28 breach record's "0 on any path" is not supported; re-run needed)**. See the 2026-12-18 entry.
 - **the-secret-lounge is a working venue identity (corrected 2026-12-18).** The cont. 4 and 5 findings came from a script that read only its id. The fix script (`make-venue-identity.ts`, pushed `d09f568d`) is not needed: don't run it.
 - **Venue "Approximate" pin within about 1 km (2026-12-17, cont. 3): pushed to `staging` (`f68dae16..a000a238`); BACKLOG 95 pushed (`6300f91f`).**
@@ -101,6 +102,19 @@ Live at: https://peerify.one  ·  Staging: https://staging.peerify.one
   - **Reports:** `20261107-1225-r3-medium` and `-final`, `20261107-1548-followers-count-only` and `-final`. See the two 2026-11-07 entries.
 
 ---
+
+## 2026-12-18 (cont.) — Personal profiles store only an area (BACKLOG 99, docs only)
+
+Code reading only. No database commands, no app code changed.
+- **Precision changes display only:** the picker sends the exact point and street, and the save stores them. Others get them capped at read time; the owner and platform admins get the stored value (Tim's City pin near his house).
+- **Exception:** the Offers map moves a personal profile's exact point by 200–400 m whatever the precision, so personal offers are pinned near home.
+- **BACKLOG 99** (linked to 96):
+  - a "Your area" search for personal profiles, storing the area name and its centre;
+  - the table of every feature that reads a personal location, and whether an area is enough;
+  - a dry-run-first snap script (counts only, grid snap, node driver).
+- **Losing their meaning:** the 250 m warnings against the personal location, replaced by item 96's on-device check.
+
+**State:** a second local docs commit, NOT pushed. Report `20261218-personal-location.tar.gz`.
 
 ## 2026-12-18 — One public location for every space; space types; the-secret-lounge misread (docs only)
 

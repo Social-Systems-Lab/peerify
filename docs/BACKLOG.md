@@ -384,7 +384,53 @@ Each item can become one GitHub issue: the heading is the issue title, and the r
      - Tests: the dry run writes nothing; it refuses a wrong count; it unsets only the listed fields; venues and pop-ups with public addresses are untouched.
   5. **Existing venues:** a venue on display Public keeps its pin. A venue on Private or Approximate shows "Pick a public meeting spot" in Settings, and has no pin until it does.
 - **Done when:** every space type stores at most one public location; house and private spaces can't save an address (form and server); the clean-up script's dry run and apply are rehearsed on staging; a signed-out test checks each type's pin; and the on-device check is proven to send nothing.
-- **Related:** item 30 (area instead of a pin), item 97 (space types), items 23/24 (messaging as a profile), item 95. Replaces the earlier plan for this item (one "On the map: No pin · Pin within about 1 km · Pin where I place it" choice).
+- **Related:** item 30 (area instead of a pin), item 97 (space types), item 99 (personal profiles store only an area), items 23/24 (messaging as a profile), item 95. Replaces the earlier plan for this item (one "On the map: No pin · Pin within about 1 km · Pin where I place it" choice).
+
+### 99. Personal profiles store only an area, never an exact location
+- **Area:** Profiles, Map, Offers, Privacy · **Type:** Feature · **Priority:** P2 · **Size:** M · **When:** January 2027, with item 96 (decided by Tim, 18 December 2026)
+- **Problem:** precision only changes what is *shown*; the exact point is always stored.
+  - **The picker:** the map picker (`location-picker.tsx`) always sends the exact point it was given, plus the reverse-geocoded street name. The precision slider only changes the `precision` number.
+  - **The save:** the personal-profile save (`saveAbout`, `toUsableLocation`) stores all of it.
+  - **What others get:** at read time, `redactCircleLocationForViewer` / `capLocationToPrecision` hide the street and point from other people (City: no pin, no street).
+  - **What the owner gets:** the owner and platform admins get the stored value, which is why Tim's own City setting still shows the pin near his house.
+  - **The exception:** the **Offers map** uses the exact point whatever the precision. A personal profile's offer pin is that point moved 200–400 m in a fixed direction (`getOfferPinLocation`, `offerPinOffset`), so a person with offers on City still has a pin a few hundred metres from home.
+- **Decision:** personal profiles get a single **"Your area"** search instead of the map, pin, precision slider and "Show my exact location publicly" tick.
+  - **The search:** city by default, optionally a suburb or ward in larger cities.
+  - **What's stored:** only the area's name (country, region, city, optional suburb) and the area's own centre point from the geocoder, never anything derived from the home.
+  - **Who keeps the map:** venues, pop-ups and events keep the map and pin (public places). Private spaces and offers keep the map but must use a public meeting spot (item 96).
+- **Every feature that reads a personal profile's location, and whether an area is enough:**
+
+| Feature | Reads | Area enough? |
+|---|---|---|
+| The owner's own About / Settings / onboarding location step | own stored location | Yes: it becomes the "Your area" search |
+| Personal profile page for connections and superadmins | stored, capped by precision | Yes: city or suburb is what most people show today |
+| Distance origin: Explore and circle lists "near" sort (`getMetrics`), feed "x km from your location", event detail distance, Events panel "Near" sort | the viewer's **own** point | Yes: km-level sorting. The wording becomes "from your area". Inside a big city, a suburb keeps it useful |
+| Follower lists | no distance shown (since 24 November) | Unaffected |
+| Chat, event invites, shifts, bookmarks, picker search (the F28 paths) | already redacted to the chosen precision | Yes. The F28 risk disappears, since nothing exact is stored |
+| **Offers map, personal offers** | exact point + 200–400 m offset | **No longer from home.** Place-to-stay and show-space offers use a public meeting spot (item 96). Other personal offers pin at the area centre + offset |
+| Pledge dialog prefill | city, region, country as text | Yes |
+| 250 m warnings (venue pin `warnNearPersonal`, artist spot `isSpotNearPersonalLocation`) | the personal exact point | **No: they lose their meaning.** Replaced by item 96's on-device "not too close to home" check |
+| Explore map | personal profiles never shown | Unaffected |
+| Private space pins | the owner's `offerPinOffset` applied to the picked point, not the profile location | Unaffected (item 96 moves them to a meeting spot) |
+| Post locations | each post's own chosen location | Out of scope |
+
+- **Snap script, dry run first** (`scripts/snap-personal-locations-to-area.ts`, node driver, not mongosh, because of item 98; the 14 December backfill style):
+  - **Dry run (default):** counts personal profiles (`circleType: "user"`) with any of `location.street`, `precision >= 3`, `exactConfirmedAt`, `publicSpotAt`, or a point that isn't on the area grid. One line per field, plus the total. **Counts only:** no names, handles, ids, cities or coordinates.
+  - **`APPLY=1 EXPECT_COUNT=<n>`:**
+    - unsets `street`, `exactConfirmedAt` and `publicSpotAt`;
+    - sets `precision` to 2 (or 3 where a suburb is kept, once the search exists);
+    - snaps `lngLat` to the 0.1° area grid (as `toAreaOnlyLocation` does for private spaces), with no outside geocoding call;
+    - keeps the country, region and city names and `offerPinOffset`.
+  - **On the next save:** the person's "Your area" search replaces the grid point with the area's real centre.
+  - **Safety:** it refuses if the count differs from `EXPECT_COUNT`; backup first (`sudo peerify-backup --tag pre-snap-personal-locations`).
+  - **Tests:** the dry run writes nothing; it refuses a wrong count; it changes only the listed fields; venues, artists and other circles are untouched.
+  - **Backups:** older backups still hold the exact points until they age out under the backup retention. Say so in the privacy record.
+- **Done when:**
+  - personal profiles save only an area (form and server: the server refuses a street or a non-area point for `circleType: "user"`);
+  - the Offers map never uses a home-derived point;
+  - the snap script is rehearsed on staging and run on prod with Tim's go-ahead;
+  - a test checks that no personal profile shape carries a street or exact point, even for its owner.
+- **Related:** item 96 (one public location), item 98 (the F28 re-count is still needed for the past), item 30.
 
 ### 97. Show a space's type, and let its admins change it
 - **Area:** Venues, Spaces, Map · **Type:** Feature · **Priority:** P2 · **Size:** M · **When:** January 2027, with item 96
