@@ -6,6 +6,7 @@ Live at: https://peerify.one  ·  Staging: https://staging.peerify.one
 ## Current Status (2026-12-19)
 - **Prod is on `d12a3602`** (Share a song and its tweaks, admin links, Announcements megaphone), working (Tim, 2026-12-15).
 - **Week items (2026-12-15, cont. 2): pushed to `staging` (`d12a3602..3891b863`):** the Main tag for admins only, fresh play links (item 82), the upload crash guard (item 83). Items 1 and 2 were already live. See the 2026-12-15 (cont. 2) entry.
+- **BACKLOG 96 (2026-12-19, cont. 2, docs only): venues get one exact public pin like artists; dry-run count of Private/Approximate/below-Exact venues first. Full suite on `0e12b761`: 3,127 pass, 1 known fail, build OK.**
 - **Personal location stopgap, no snap (2026-12-19): personal profiles keep the point exactly as tapped (no 0.1° snap); still no street or exact opt-in, City at most; new note under the map, also in onboarding; display cap unchanged. Pushed to `staging` (`1e28d936`).** See the 2026-12-19 entry. **Old location line removed from personal profiles; the BACKLOG 99 script removes `publicSpotAt` too (2026-12-19, cont.): pushed to `staging`.**
 - **Personal location stopgap (2026-12-18, cont. 7–9): personal profiles save only an area (City at most, no street; the 0.1° snap was dropped on 2026-12-19), and everyone but the owner, platform admins included, sees at most the city whatever is stored; for this week's release; pushed to `staging` after Tim's go.** Existing stored data untouched (BACKLOG 99 script in January). Staging checklist in `20261218-personal-location-stopgap.tar.gz`.
 - **Offer spots (2026-12-18, cont. 6): pushed to `staging` (`ced211b0..32438d23`) for this week's release (BACKLOG 100).** Staging checklist in `20261218-offer-spots.tar.gz`.
@@ -105,6 +106,16 @@ Live at: https://peerify.one  ·  Staging: https://staging.peerify.one
   - The followers/Team card staging checks were run by Tim on 2026-11-07, before the prod release. All passed.
   - **Venue contacts in notifications:** prod count 0 (2026-11-06 07:26Z).
   - **Reports:** `20261107-1225-r3-medium` and `-final`, `20261107-1548-followers-count-only` and `-final`. See the two 2026-11-07 entries.
+
+---
+
+## 2026-12-19 (cont. 2) — BACKLOG 96: venues get one exact public pin, like artists (docs only)
+
+**Tim's decision:** venues get one exact public pin like artists: no precision slider, no "show exact" tick, no separate "Public location display". House and private venues use a public meeting spot. Before the slider goes, a dry-run count of venues on Private/Approximate or below Exact, so none of their pins becomes exact and public without the owner choosing a spot first.
+
+**Added to BACKLOG 96:** the decision; the read-only, counts-only dry run (by `addressVisibility`, missing defaults to `private`, and by precision below 4 or no `exactConfirmedAt`); those venues get no pin and a prompt to pick a spot until the owner places one; only Public + confirmed Exact venues keep their pin. No code changed.
+
+**Full suite on `0e12b761`** (one file at a time): 340 files, 3,127 pass, 1 fail (the known `participation-readiness`); `altcha` passed this run (flaky); build exit 0.
 
 ---
 
