@@ -656,6 +656,7 @@ Each item can become one GitHub issue: the heading is the issue title, and the r
 - **Problem:** Compact song rows can't skip within a song. Since 14 December 2026 they are used everywhere a song plays on a profile: the Music tab, the About page and Discover.
 - **Proposal:** Consider a seek bar on the song that's playing, as the Playlist has.
 - **Done when:** Decided, and if yes: the playing song in a compact list can be skipped forward and back.
+- **Status: done on staging (19 December 2026, Tim: yes), local commit.** `SongSeekBar` (`song-seek-bar.tsx`) under the playing song in `TrackRow` (Music tab, About page) and `TrackPreviewRow` (Discover's expanded card, map popup), like the Playlist's: shown once the song starts, kept while paused part-way, gone when it ends.
 
 ### 85. Share a song
 - **Area:** Music, Sharing · **Type:** Feature · **Priority:** P1 · **Size:** S–M

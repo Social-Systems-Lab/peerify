@@ -11,6 +11,7 @@ import { Loader2, MessageCircle, Pause, Play } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Circle, UserPrivate } from "@/models/models";
 import { useExclusiveAudio, useSongFadeWait } from "@/lib/audio/use-exclusive-audio";
+import { SongSeekBar } from "./song-seek-bar";
 import { SONG_UNAVAILABLE_LABEL } from "@/lib/peerify/song-availability";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { SongCommentsPanel } from "./song-comments-panel";
@@ -164,7 +165,7 @@ export const TrackRow: React.FC<TrackRowProps> = ({
             data-highlight-comment={openComments && highlightCommentId ? highlightCommentId : undefined}
             data-highlighted={isHighlighted ? "true" : undefined}
             className={cn(
-                "group flex scroll-mt-24 flex-col gap-0.5 rounded-md px-1.5 py-1.5 transition-colors duration-700 hover:bg-gray-50 sm:flex-row sm:items-center sm:gap-2",
+                "group flex scroll-mt-24 flex-col gap-0.5 rounded-md px-1.5 py-1.5 transition-colors duration-700 hover:bg-gray-50 sm:flex-row sm:flex-wrap sm:items-center sm:gap-2",
                 isHighlighted && "bg-orange-50 ring-2 ring-orange-300",
             )}
         >
@@ -248,6 +249,8 @@ export const TrackRow: React.FC<TrackRowProps> = ({
                     manage={canManage ? { album, albums } : undefined}
                 />
             </div>
+            {/* BACKLOG 84: on its own line under the row, lined up with the title. */}
+            <SongSeekBar audioRef={audioRef} title={title} durationSec={durationSec} className="pl-[52px]" />
             <audio
                 ref={audioRef}
                 src={streamUrl}

@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import { Loader2, MessageCircle, Pause, Play } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useExclusiveAudio, useSongFadeWait } from "@/lib/audio/use-exclusive-audio";
+import { SongSeekBar } from "./song-seek-bar";
 import { Circle, UserPrivate } from "@/models/models";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -80,7 +81,7 @@ export const TrackPreviewRow: React.FC<TrackPreviewRowProps> = ({
     };
 
     return (
-        <li className="group flex items-center gap-3 rounded-md px-1.5 py-1.5 hover:bg-gray-50">
+        <li className="group flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md px-1.5 py-1.5 hover:bg-gray-50">
             <button
                 type="button"
                 onClick={togglePlay}
@@ -133,6 +134,8 @@ export const TrackPreviewRow: React.FC<TrackPreviewRowProps> = ({
                     triggerClassName="h-8 w-8"
                 />
             )}
+            {/* BACKLOG 84: on its own line under the row, lined up with the title. */}
+            <SongSeekBar audioRef={audioRef} title={title} durationSec={durationSec} className="pl-11" />
             <audio
                 ref={audioRef}
                 src={streamUrl}
