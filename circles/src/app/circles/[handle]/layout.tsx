@@ -27,6 +27,7 @@ import { showsParentCircleBadge } from "@/lib/peerify/parent-circle-badge";
 import { isPersonalProfile, toLimitedPersonalProfile } from "@/lib/peerify/personal-profile-access";
 import { canViewFullPersonalProfile } from "@/lib/data/personal-profile-access";
 import { PersonalProfilePlaceholder } from "@/components/modules/home/personal-profile-placeholder";
+import { getArtistProfilePreview } from "@/lib/peerify/profile-preview";
 
 type Props = { params: Promise<{ handle: string }>; children: React.ReactNode };
 
@@ -196,6 +197,29 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
         };
     }
     const description = circle.description ?? circle.mission;
+
+    // A published artist profile (Tim, 2026-12-19, the same way as Share a song): link previews
+    // (og:/twitter: tags, read by WhatsApp and the like) get the name, profile picture and "Listen on
+    // Peerify" (getArtistProfilePreview). The page's own description (search engines) stays the
+    // artist's. Venues and other circles: as before.
+    const artistPreview = getArtistProfilePreview(circle);
+    if (artistPreview) {
+        const { title: previewTitle, description: previewDescription, url, images } = artistPreview;
+        return {
+            title,
+            description,
+            icons,
+            openGraph: {
+                title: previewTitle,
+                description: previewDescription,
+                url,
+                siteName: appConfig.name,
+                type: "profile",
+                images,
+            },
+            twitter: { card: "summary", title: previewTitle, description: previewDescription, images },
+        };
+    }
 
     return {
         title,

@@ -668,6 +668,7 @@ Each item can become one GitHub issue: the heading is the issue title, and the r
   - Link previews (WhatsApp, Messages, social): "<song> · <artist>", "Listen on Peerify" and the artist's profile picture. Nothing else; drafts, made-up ids and other artists' songs get the page's usual preview.
   - Only for published artist profiles whose Music tab is open to everyone. Never on drafts.
 - **Done when:** A fan can share a song from any song row, and the link opens that song and previews well in messaging apps.
+- **Artist profile links too (19 December 2026, staging, local commit):** a link to a published artist profile (`/circles/<handle>`, `/home` and every other tab) used to unfurl with the name and the whole bio but no picture. It now previews like a shared song: the artist's name, profile picture (its own or the default for its type; never an SVG) and "Listen on Peerify" (`getArtistProfilePreview`, `lib/peerify/profile-preview.ts`, in the circle layout's `generateMetadata`). The page's own description for search engines stays the bio. Drafts (site name only), personal profiles (name only), venues and other circles unchanged.
 - **Status:** On staging 15 December 2026. Tim's staging check passed (iPhone share sheet, WhatsApp preview, the link landing on the song); his tweaks (highlight until the first tap or scroll, share menu on touch devices only) are on staging too.
 
 ---
