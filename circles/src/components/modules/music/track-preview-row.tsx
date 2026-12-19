@@ -1,9 +1,9 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { MessageCircle, Pause, Play } from "lucide-react";
+import { Loader2, MessageCircle, Pause, Play } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { useExclusiveAudio } from "@/lib/audio/use-exclusive-audio";
+import { useExclusiveAudio, useSongFadeWait } from "@/lib/audio/use-exclusive-audio";
 import { Circle, UserPrivate } from "@/models/models";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -47,6 +47,8 @@ export const TrackPreviewRow: React.FC<TrackPreviewRowProps> = ({
     isFavorite,
 }) => {
     const audioRef = useExclusiveAudio();
+    // BACKLOG 76: "loading" while the song it replaced fades out.
+    const fadeWait = useSongFadeWait(audioRef);
     const [isPlaying, setIsPlaying] = useState(false);
     // Play asks for a fresh link (item 82, use-fresh-song-play.ts). The song can't be played: the only
     // time the button is grey, and the row says "not available" as the Playlist does (with a toast).
@@ -95,7 +97,13 @@ export const TrackPreviewRow: React.FC<TrackPreviewRowProps> = ({
                           : "bg-orange-100 text-orange-700 hover:bg-[#FE801B] hover:text-white group-hover:bg-[#FE801B] group-hover:text-white",
                 )}
             >
-                {isPlaying ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4 pl-0.5" />}
+                {fadeWait ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                ) : isPlaying ? (
+                    <Pause className="h-4 w-4" />
+                ) : (
+                    <Play className="h-4 w-4 pl-0.5" />
+                )}
             </button>
             <span className="flex-1 truncate text-sm text-gray-700">
                 {title}

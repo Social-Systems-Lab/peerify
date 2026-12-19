@@ -3,7 +3,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { ChevronDown, ChevronUp, Loader2, Pause, Play } from "lucide-react";
 import { getPublicPlaceLabel } from "@/lib/utils";
-import { useExclusiveAudio } from "@/lib/audio/use-exclusive-audio";
+import { useExclusiveAudio, useSongFadeWait } from "@/lib/audio/use-exclusive-audio";
 import { cancelFade, fadeOutPlayingAudio } from "@/lib/audio/fade";
 import { getTracksForCirclePreviewAction, TrackPreview } from "@/components/modules/circles/map-explorer-actions";
 import { getSongStreamUrlAction } from "@/components/modules/music/song-stream-actions";
@@ -154,6 +154,8 @@ function ArtistCardPlayButton({
     const [track, setTrack] = useState<TrackPreview | null>(null);
     const [isPlaying, setIsPlaying] = useState(false);
     const audioRef = useExclusiveAudio();
+    // BACKLOG 76: "loading" while the song it replaced fades out.
+    const fadeWait = useSongFadeWait(audioRef);
     // Set right before the lazy fetch kicks off on a user tap; consumed once the fetched track's
     // <audio> element mounts (see the effect below) to start playback automatically — without
     // this flag, a track loaded some other way (there isn't one today, but nothing here should
@@ -260,7 +262,7 @@ function ArtistCardPlayButton({
                 aria-label={isPlaying ? `Pause ${artistName}` : `Play ${artistName}`}
                 className="flex h-9 w-9 items-center justify-center rounded-full bg-orange-500 text-white transition-colors hover:bg-orange-600 disabled:opacity-70"
             >
-                {status === "loading" ? (
+                {status === "loading" || fadeWait ? (
                     <Loader2 className="h-4 w-4 animate-spin" />
                 ) : isPlaying ? (
                     <Pause className="h-4 w-4" />

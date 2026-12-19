@@ -1,6 +1,14 @@
 # Audio fade between songs: parked plan
 
-**Status:** parked on 2026-12-11. To pick up after backlog item 72 (more songs, albums and featured songs). Nothing is built.
+**Status:** built on staging on 2026-12-19 (BACKLOG 76), as below with Tim's decisions. Waiting for the iPhone device test ("Suggested order", step 2) to settle decision 3.
+
+**As built (2026-12-19):**
+- `src/lib/audio/audio-graph.ts`: the shared context (unlocked and resumed on every tap), `gainFor` (connects once, only while the context is running and only for same-origin songs), gain ramps, and the switches `SONG_FADES_ENABLED` (decision 2's fallback) and `SONG_FADES_ON_IOS` (decision 3: set to `false` if the lock-screen test fails). It also sets `navigator.audioSession.type = "playback"` once a song is connected (risk 3).
+- `src/lib/audio/audio-manager.ts`: the handover as in "Proposed design" §2. One change: a song that was **resumed** part-way goes back to where it was resumed, not to 0:00.
+- `src/lib/audio/fade.ts`: the scroll-away and close fades ramp the gain (timer, not rAF) where the song is connected; otherwise the old volume ramp.
+- `src/lib/audio/ovation-tick.ts`: uses the shared context.
+- The four players (Playlist, compact song rows, Discover's preview rows and compact row) show the spinner while the new song waits for the fade.
+- Tests: `src/lib/audio/audio-manager.test.ts`.
 
 ## Tim's decisions (2026-12-11)
 

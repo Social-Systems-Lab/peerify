@@ -7,10 +7,10 @@
 // line under the title, each with a 40px tap area; from the sm breakpoint everything is on one line.
 
 import React, { useEffect, useRef, useState } from "react";
-import { MessageCircle, Pause, Play } from "lucide-react";
+import { Loader2, MessageCircle, Pause, Play } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Circle, UserPrivate } from "@/models/models";
-import { useExclusiveAudio } from "@/lib/audio/use-exclusive-audio";
+import { useExclusiveAudio, useSongFadeWait } from "@/lib/audio/use-exclusive-audio";
 import { SONG_UNAVAILABLE_LABEL } from "@/lib/peerify/song-availability";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { SongCommentsPanel } from "./song-comments-panel";
@@ -92,6 +92,8 @@ export const TrackRow: React.FC<TrackRowProps> = ({
     highlight,
 }) => {
     const audioRef = useExclusiveAudio();
+    // BACKLOG 76: "loading" while the song it replaced fades out.
+    const fadeWait = useSongFadeWait(audioRef);
     const rowRef = useRef<HTMLLIElement>(null);
     const [isPlaying, setIsPlaying] = useState(false);
     // Play asks for a fresh link (item 82, use-fresh-song-play.ts). The audio won't load (e.g. its file
@@ -185,7 +187,13 @@ export const TrackRow: React.FC<TrackRowProps> = ({
                               : "bg-orange-100 text-orange-700 hover:bg-[#FE801B] hover:text-white group-hover:bg-[#FE801B] group-hover:text-white",
                     )}
                 >
-                    {isPlaying ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4 pl-0.5" />}
+                    {fadeWait ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : isPlaying ? (
+                        <Pause className="h-4 w-4" />
+                    ) : (
+                        <Play className="h-4 w-4 pl-0.5" />
+                    )}
                 </button>
                 <div className="min-w-0 flex-1">
                     <div className="flex min-w-0 items-center gap-2">

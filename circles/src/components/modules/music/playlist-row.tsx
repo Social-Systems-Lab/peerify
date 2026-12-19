@@ -11,7 +11,7 @@ import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Loader2, Pause, Play } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { useExclusiveAudio } from "@/lib/audio/use-exclusive-audio";
+import { useExclusiveAudio, useSongFadeWait } from "@/lib/audio/use-exclusive-audio";
 import { useToast } from "@/components/ui/use-toast";
 import { SONG_UNAVAILABLE_LABEL, SONG_UNAVAILABLE_TOAST } from "@/lib/peerify/song-availability";
 import type { PlaylistItem } from "@/lib/data/track-favorites";
@@ -41,6 +41,8 @@ export const isUnplayableSource = (error: unknown, el?: HTMLAudioElement | null)
 
 export const PlaylistRow: React.FC<PlaylistRowProps> = ({ item, onRemoved, onRestored }) => {
     const audioRef = useExclusiveAudio();
+    // BACKLOG 76: "loading" while the song it replaced fades out.
+    const fadeWait = useSongFadeWait(audioRef);
     const { toast } = useToast();
     const [isPlaying, setIsPlaying] = useState(false);
     const [isLoading, setIsLoading] = useState(false);
@@ -175,7 +177,7 @@ export const PlaylistRow: React.FC<PlaylistRowProps> = ({ item, onRemoved, onRes
                         isUnavailable && "cursor-not-allowed bg-gray-400 hover:bg-gray-400",
                     )}
                 >
-                    {isLoading ? (
+                    {isLoading || fadeWait ? (
                         <Loader2 className="h-4 w-4 animate-spin" />
                     ) : isPlaying ? (
                         <Pause className="h-4 w-4" />

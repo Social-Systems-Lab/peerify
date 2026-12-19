@@ -633,7 +633,8 @@ Each item can become one GitHub issue: the heading is the issue title, and the r
 
 ### 76. Audio fade between songs
 - **Area:** Music, Player · **Type:** Feature · **Priority:** P2 · **Size:** S–M
-- **Plan:** Parked in `docs/AUDIO_FADE_PLAN.md`, with Tim's decisions (11 December 2026). Nothing is built.
+- **Plan:** `docs/AUDIO_FADE_PLAN.md`, with Tim's decisions (11 December 2026).
+- **Status: built on staging (19 December 2026), local commit.** Old song fades out over 1.5 s, then the new one fades in over 0.5 s (strict order), through one shared Web Audio graph, with an instant-change fallback. **Still open:** the iPhone device test (lock screen, silent switch, phone call, background) to settle decision 3; if lock-screen playback breaks, set `SONG_FADES_ON_IOS = false` in `audio-graph.ts`.
 - **When:** After item 72.
 - **Done when:** As described in the plan.
 

@@ -16,8 +16,11 @@
 // Deliberately does not try to bypass the iOS hardware silent switch: WebKit's
 // default "ambient" audio session category already respects it, which is the
 // correct behavior for a decorative micro-interaction sound, not something to
-// route around.
-let sharedAudioCtx: AudioContext | null = null;
+// route around. (Once a song has been routed through Web Audio, audio-graph.ts sets the session to
+// "playback" so music behaves as the plain <audio> element did; the tick then follows that too.)
+// Since BACKLOG 76 the site's one AudioContext (audio-graph.ts), shared with the song fades: iOS
+// refuses more than a few per page.
+import { getSharedAudioContext } from "./audio-graph";
 
 // A real clap/click is a broadband noise transient, not a pitched tone — a sine
 // oscillator (the previous approach) inherently reads as a soft "boop" no matter
@@ -38,18 +41,9 @@ function createNoiseBurstBuffer(ctx: AudioContext): AudioBuffer {
 export function playOvationTick(): void {
     if (typeof window === "undefined") return;
 
-    const AudioContextCtor = window.AudioContext || (window as any).webkitAudioContext;
-    if (!AudioContextCtor) return;
-
     try {
-        if (!sharedAudioCtx) {
-            sharedAudioCtx = new AudioContextCtor();
-        }
-        if (sharedAudioCtx.state === "suspended") {
-            sharedAudioCtx.resume().catch(() => {});
-        }
-
-        const ctx = sharedAudioCtx;
+        const ctx = getSharedAudioContext();
+        if (!ctx) return;
         const now = ctx.currentTime;
 
         const noise = ctx.createBufferSource();
