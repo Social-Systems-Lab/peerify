@@ -533,7 +533,7 @@ Each item can become one GitHub issue: the heading is the issue title, and the r
 
 ### 45. Small UI fixes
 - **Area:** UI · **Type:** UI · **Priority:** P2–P3 · **Size:** S each
-  - A "Draft" label on the hero image of draft circles.
+  - ✓ Done (19 December 2026, staging): a "Draft — not visible to others yet." banner on every page of a draft circle, for those who can edit it (who can publish), with "Go to Publish" to the publish card in Settings → About (`DraftCircleBanner`, `showsDraftCircleBanner`). Managed artist and venue drafts keep their own banner with its Publish button; it now opens with the same line. Not shown on personal profiles, published or pending-verification circles. (Was: a "Draft" label on the hero image of draft circles.)
   - Clearer selection ticks when adding an admin or moderator.
   - A more distinct "Act as" button in the profile switcher.
   - Hide the Community comment box from people who aren't allowed to comment (the server already blocks them).

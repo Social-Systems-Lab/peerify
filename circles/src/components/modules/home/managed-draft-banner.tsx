@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { PublishManagedProfileButton } from "@/components/profiles/publish-managed-profile-button";
-import { DRAFT_BANNER_READY, draftBannerStillNeeded } from "@/lib/peerify/draft-banner-copy";
+import { DRAFT_BANNER_READY, DRAFT_NOT_VISIBLE, draftBannerStillNeeded } from "@/lib/peerify/draft-banner-copy";
 
 type ManagedDraftBannerProps = {
     circleId?: string;
@@ -26,7 +26,7 @@ export function ManagedDraftBanner({ circleId, missing, showContinueSetup }: Man
             className="mb-4 flex flex-col gap-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950 sm:flex-row sm:items-center sm:justify-between"
         >
             <p>
-                <span className="font-semibold">Draft profile</span> — only admins and moderators can see this.{" "}
+                <span className="font-semibold">{DRAFT_NOT_VISIBLE}</span>{" "}
                 {stillNeeded ?? DRAFT_BANNER_READY}
             </p>
             <div className="flex shrink-0 items-center gap-2">

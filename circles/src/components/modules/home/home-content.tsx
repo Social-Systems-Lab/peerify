@@ -22,6 +22,8 @@ import { BarChart3, Settings, Users } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ManagedDraftBanner } from "./managed-draft-banner";
+import { DraftCircleBanner } from "./draft-circle-banner";
+import { showsDraftCircleBanner } from "@/lib/peerify/draft-banner-copy";
 import { SetPasswordPrompt } from "./set-password-prompt";
 import { VerifyAccountButton } from "../auth/verify-account-button";
 import JoinCrewDialog from "./join-crew-dialog";
@@ -369,6 +371,9 @@ export default function HomeContent({
                                 !pilotArtistCirclePublishReady && Boolean(isOwnAutoProvisionedArtistCircle)
                             }
                         />
+                    )}
+                    {!showManagedDraftBanner && showsDraftCircleBanner(circle, authorizedToEdit) && circle.handle && (
+                        <DraftCircleBanner handle={circle.handle} />
                     )}
                     <div className={`relative flex ${isCompact ? "flex-col items-center justify-center" : "flex-row"}`}>
                         <div

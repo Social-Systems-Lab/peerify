@@ -10,3 +10,18 @@ const lowerFirst = (text: string) => text.charAt(0).toLowerCase() + text.slice(1
 
 export const draftBannerStillNeeded = (missing: string[]): string =>
     `Still needed before it can be published: ${missing.map(lowerFirst).join(", ")}.`;
+
+// BACKLOG 45 (Tim, 19 December 2026): every draft circle's own pages tell its admins, in one clear
+// line, that nobody else can see it yet, with a way to where they publish.
+export const DRAFT_NOT_VISIBLE = "Draft — not visible to others yet.";
+// Settings → About holds the publish (or "Submit for verification") card for every circle type.
+export const DRAFT_PUBLISH_ANCHOR = "publish";
+export const draftPublishHref = (handle: string): string =>
+    `/circles/${encodeURIComponent(handle)}/settings/about#${DRAFT_PUBLISH_ANCHOR}`;
+
+// Shown only to those who can edit the circle (edit_about: the ones who can publish it), on a
+// draft that isn't a personal profile. Pending verification and published circles get nothing.
+export const showsDraftCircleBanner = (
+    circle: { circleType?: string; publishStatus?: string } | null | undefined,
+    authorizedToEdit: boolean,
+): boolean => Boolean(authorizedToEdit && circle && circle.circleType !== "user" && circle.publishStatus === "draft");

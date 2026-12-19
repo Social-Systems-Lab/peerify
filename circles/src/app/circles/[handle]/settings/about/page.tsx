@@ -23,6 +23,7 @@ import { getPendingDetachCircleRequest } from "@/lib/data/circle-detach";
 import { getAdminMembers, getMember, getMembers } from "@/lib/data/member";
 import { publishCircleAction, republishCircleAction, submitCircleForVerificationAction } from "./actions";
 import { UnpublishCircleCard } from "./unpublish-circle-card";
+import { DRAFT_PUBLISH_ANCHOR } from "@/lib/peerify/draft-banner-copy";
 import { CircleVerificationThreadCard } from "./circle-verification-thread-card";
 import { CircleStructureCard } from "./circle-structure-card";
 import { AdminsListCard, type PendingAdminInvitationDisplay } from "./admins-list-card";
@@ -203,7 +204,8 @@ export default async function AboutSettingsPage(props: PageProps) {
                 />
             ) : null}
             {showWorkflowCard ? (
-                <div className="mb-6 rounded-lg border bg-white p-4 shadow-sm">
+                // The Draft banners on the circle's pages link here (draftPublishHref, BACKLOG 45).
+                <div id={DRAFT_PUBLISH_ANCHOR} className="mb-6 scroll-mt-20 rounded-lg border bg-white p-4 shadow-sm">
                     <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
                         <div className="space-y-2">
                             {/* usesPilotPublishFlow is the simple one-way draft->published toggle
