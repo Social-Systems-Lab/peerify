@@ -1,7 +1,7 @@
 // Run: IS_BUILD=true bun test src/app/personal-location-stopgap.test.ts
 // Personal location stopgap (Tim, 2026-12-18, before BACKLOG 99 in January): every save of a personal
 // profile's location stores only an area: precision at most City, no street, no exactConfirmedAt or
-// publicSpotAt, and the point snapped to the 0.1° grid, never the tapped point. Checked on every save
+// publicSpotAt. The point is stored exactly as tapped (Tim, 2026-12-19: no 0.1° snap). Checked on every save
 // path (Settings → About, the onboarding location step, the pilot onboarding, the circle wizard, and
 // updateCircle/createCircle directly for any other caller), with the database in memory
 // (testing/fake-db.ts) and the session and permission checks stubbed. Artists, venues and other
@@ -62,7 +62,6 @@ const PERSON = "did:test:person";
 const ADMIN = "did:test:admin";
 const STREET = "Hemgatan 12";
 const TAPPED = { lng: 18.064312, lat: 59.334591 };
-const GRID = { lng: 18.1, lat: 59.3 };
 const OLD_HOME = { lng: 17.951234, lat: 59.401234 };
 
 // What the map picker sends for a tap at Exact with the old tick.
@@ -120,14 +119,12 @@ const stored = async (id: string) =>
 const expectArea = (location: any, precision = 2) => {
     expect(location === undefined).toBe(false);
     expect(location.precision).toBe(precision);
-    expect(location.lngLat).toEqual(GRID);
+    expect(location.lngLat).toEqual(TAPPED);
     expect(Object.keys(location).sort()).toEqual(
         ["city", "country", "countryCode", "lngLat", "precision", "region"].filter((k) => k in location).sort(),
     );
     const json = JSON.stringify(location);
     expect(json).not.toContain(STREET);
-    expect(json).not.toContain(String(TAPPED.lng));
-    expect(json).not.toContain(String(TAPPED.lat));
     expect("street" in location).toBe(false);
     expect("exactConfirmedAt" in location).toBe(false);
     expect("publicSpotAt" in location).toBe(false);
@@ -143,14 +140,14 @@ beforeEach(() => {
 });
 
 describe("toPersonalAreaLocation", () => {
-    test("Exact with a street becomes City on the grid, names kept", () => {
+    test("Exact with a street becomes City, names kept, the point exactly as tapped", () => {
         expect(toPersonalAreaLocation(tappedExact() as any)).toEqual({
             precision: 2,
             country: "Sweden",
             countryCode: "SE",
             region: "Stockholm",
             city: "Stockholm",
-            lngLat: GRID,
+            lngLat: TAPPED,
         });
     });
     test("Country, Region and City are kept as chosen; a missing or odd precision is City", () => {
@@ -208,7 +205,7 @@ describe("every save path stores only the area for a personal profile", () => {
         expectArea(await stored(String(created._id)));
     });
 
-    test("Region and Country stay as chosen, still on the grid", async () => {
+    test("Region and Country stay as chosen, the point as tapped", async () => {
         await updateCircle({ _id: PERSON_ID, location: { ...tappedExact(), precision: 1 } as any }, PERSON);
         expectArea(await stored(PERSON_ID), 1);
         await updateCircle({ _id: PERSON_ID, location: { ...tappedExact(), precision: 0 } as any }, PERSON);
@@ -228,7 +225,7 @@ describe("every save path stores only the area for a personal profile", () => {
 });
 
 describe("what's not touched", () => {
-    test("existing data stays as stored until the person saves a location (the January script snaps it)", async () => {
+    test("existing data stays as stored until the person saves a location (the January script removes stored streets and exact opt-ins)", async () => {
         await updateCircle({ _id: PERSON_ID, name: "Renamed" }, PERSON);
         const location = await stored(PERSON_ID);
         expect(location.precision).toBe(4);
@@ -286,6 +283,32 @@ describe("display cap: others see at most the city, whatever is stored", () => {
             expect(location?.city).toBe("Solna");
             expect(location?.country).toBe("Sweden");
         }
+    });
+
+    test("a newly saved tapped point stays where it was put for the owner, and is hidden from everyone else", async () => {
+        await saveAbout({ _id: PERSON_ID, name: "Person", handle: "person", location: tappedExact() });
+        const circle = { ...person(), location: await stored(PERSON_ID) } as any;
+        expect(redactCircleLocationForViewer(circle, { viewerDid: PERSON })?.lngLat).toEqual(TAPPED);
+        for (const viewer of [
+            { viewerDid: "did:test:someone", viewerIsAdmin: false },
+            { viewerDid: undefined, viewerIsAdmin: false },
+            { viewerDid: ADMIN, viewerIsAdmin: true },
+        ]) {
+            const location = redactCircleLocationForViewer(circle, viewer);
+            expect(location?.precision).toBe(2);
+            expect(location?.city).toBe("Stockholm");
+            expect(location?.lngLat === undefined).toBe(true);
+            const json = JSON.stringify(location);
+            expect(json).not.toContain(String(TAPPED.lng));
+            expect(json).not.toContain(String(TAPPED.lat));
+            expect(json).not.toContain(STREET);
+        }
+        const page = toPublicCircle(circle, {
+            viewerDid: ADMIN,
+            viewerIsPlatformAdmin: true,
+            viewerCanManage: false,
+        } as any);
+        expect(JSON.stringify(page)).not.toContain(String(TAPPED.lng));
     });
 
     test("Street, unticked Exact and City with a stored street: the city only", () => {

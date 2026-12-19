@@ -811,7 +811,7 @@ export const createCircle = async (circle: Circle, authenticatedUserDid: string)
             metadata: circle.metadata,
         });
     }
-    // Personal profiles store only an area: City at most, no street, the point on the 0.1° grid.
+    // Personal profiles: City at most, no street or exact opt-in, the point as tapped.
     if ((circle.circleType ?? "circle") === "user" && circle.location) {
         circle.location = toPersonalAreaLocation(circle.location);
     }
@@ -1103,8 +1103,8 @@ export const updateCircle = async (circle: Partial<Circle>, authenticatedUserDid
             metadata: circleWithoutId.metadata ?? existingCircle.metadata,
         });
     }
-    // Personal profiles store only an area: City at most, no street, the point on the 0.1° grid,
-    // never the tapped point (lib/personal-location.ts). Every location save path ends here.
+    // Personal profiles: City at most, no street or exact opt-in, the point as tapped (no snap since
+    // 19 December 2026; lib/personal-location.ts). Every location save path ends here.
     if (existingCircle.circleType === "user" && circleWithoutId.location) {
         circleWithoutId.location = toPersonalAreaLocation(circleWithoutId.location);
     }

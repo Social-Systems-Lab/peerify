@@ -1,11 +1,12 @@
 // Run: IS_BUILD=true bun test src/components/forms/location-picker-personal-area.test.tsx
 // Personal location stopgap (Tim, 2026-12-18, before BACKLOG 99): LocationPicker with audience
-// "personal" (Settings → About and the pilot onboarding on a personal profile) offers only Country,
+// "personal" (Settings → About and both onboarding location steps on a personal profile) offers only Country,
 // Region or City, has no "Show my exact location publicly" tick, and sends no street or exact opt-in.
 // Opening it on an old Street/Exact location moves the form value to City without the street (the
 // server caps it anyway). Other audiences (venues, circles, artists) are unchanged. Mounts the real
 // picker in jsdom; mapbox-gl is a stub and no key is set, so no map is created.
 
+import { readFileSync } from "node:fs";
 import { describe, expect, mock, test } from "bun:test";
 // @ts-ignore jsdom ships no type declarations (it comes in with isomorphic-dompurify)
 import { JSDOM } from "jsdom";
@@ -80,8 +81,8 @@ describe("LocationPicker, personal profile", () => {
         expect(html).toContain("Location Precision");
     });
 
-    test("compact (pilot onboarding): no tick either", async () => {
-        const { html } = await mount({
+    test("compact (onboarding): no tick either, the same note", async () => {
+        const { html, sliderMax } = await mount({
             value: { ...base, precision: 2 },
             onChange: () => undefined,
             compact: true,
@@ -89,6 +90,22 @@ describe("LocationPicker, personal profile", () => {
             audience: "personal",
         });
         expect(html).not.toContain("Show my exact location publicly");
+        expect(html).toContain(PERSONAL_AREA_NOTE);
+        expect(sliderMax === null || sliderMax === "2").toBe(true);
+    });
+
+    test("the note has Tim's wording (19 December)", () => {
+        expect(PERSONAL_AREA_NOTE).toBe(
+            "Your pin is only used to show things near you. Others see only your town or city. For extra privacy, pick a nearby public spot instead of your home.",
+        );
+    });
+
+    test("both onboarding location steps open the picker as a personal profile", () => {
+        const legacy = readFileSync("src/components/onboarding/profile-location-step.tsx", "utf8");
+        expect(legacy).toContain('audience="personal"');
+        expect(legacy).toContain("profileLocation");
+        const pilot = readFileSync("src/components/onboarding/pilot/frames/location-step.tsx", "utf8");
+        expect(pilot).toContain("profileLocation audience={audience}");
     });
 
     const old: [string, Location][] = [

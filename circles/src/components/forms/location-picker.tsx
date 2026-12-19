@@ -88,8 +88,8 @@ const LocationPicker: React.FC<LocationPickerProps> = ({
     // left exactly as stored until the owner picks a spot, so it keeps its grid pin or no pin.
     const artistSpot = profileLocation && audience === "artist-spot";
     // Personal profiles (stopgap, Tim, 18 December 2026, before BACKLOG 99): Country, Region or City
-    // only, no "Show my exact location publicly" tick, and no street sent. The server also caps and
-    // snaps every personal save (toPersonalAreaLocation, lib/personal-location.ts).
+    // only, no "Show my exact location publicly" tick, and no street sent. The server also caps every
+    // personal save (toPersonalAreaLocation, lib/personal-location.ts); the tapped point is kept.
     const personalArea = profileLocation && audience === "personal";
     // Artist spot only: the picked spot is within 250 m of the person's own personal-profile location
     // (checkArtistSpotNearPersonalLocationAction). A warning; saving doesn't depend on it. The counter
@@ -634,7 +634,7 @@ const LocationPicker: React.FC<LocationPickerProps> = ({
                 </p>
             )}
 
-            {personalArea && !compact && (
+            {personalArea && (
                 <p className="text-xs text-muted-foreground" data-testid="personal-area-note">
                     {PERSONAL_AREA_NOTE}
                 </p>

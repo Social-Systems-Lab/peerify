@@ -3,10 +3,11 @@
 Live at: https://peerify.one  ·  Staging: https://staging.peerify.one
 (This log was migrated from the Kamooni/Circles repo during the 2026-06 split; entries before ~June 2026 describe Kamooni lineage and shared Circles work.)
 
-## Current Status (2026-12-18)
+## Current Status (2026-12-19)
 - **Prod is on `d12a3602`** (Share a song and its tweaks, admin links, Announcements megaphone), working (Tim, 2026-12-15).
 - **Week items (2026-12-15, cont. 2): pushed to `staging` (`d12a3602..3891b863`):** the Main tag for admins only, fresh play links (item 82), the upload crash guard (item 83). Items 1 and 2 were already live. See the 2026-12-15 (cont. 2) entry.
-- **Personal location stopgap (2026-12-18, cont. 7–9): personal profiles save only an area (City at most, no street, point on the 0.1° grid), and everyone but the owner, platform admins included, sees at most the city whatever is stored; for this week's release; pushed to `staging` after Tim's go.** Existing stored data untouched (BACKLOG 99 script in January). Staging checklist in `20261218-personal-location-stopgap.tar.gz`.
+- **Personal location stopgap, no snap (2026-12-19): personal profiles keep the point exactly as tapped (no 0.1° snap); still no street or exact opt-in, City at most; new note under the map, also in onboarding; display cap unchanged. Pushed to `staging` (Tim's go in the request).** See the 2026-12-19 entry.
+- **Personal location stopgap (2026-12-18, cont. 7–9): personal profiles save only an area (City at most, no street; the 0.1° snap was dropped on 2026-12-19), and everyone but the owner, platform admins included, sees at most the city whatever is stored; for this week's release; pushed to `staging` after Tim's go.** Existing stored data untouched (BACKLOG 99 script in January). Staging checklist in `20261218-personal-location-stopgap.tar.gz`.
 - **Offer spots (2026-12-18, cont. 6): pushed to `staging` (`ced211b0..32438d23`) for this week's release (BACKLOG 100).** Staging checklist in `20261218-offer-spots.tar.gz`.
 - **F28 CLOSED (2026-12-18, cont. 5): final record next to the original (`20261205-f28-location-exposure/RECORD-FINAL-20261218.md`). Tim's decision: not reported to IMY, recorded under Art. 33(5). Remedial step: BACKLOG 99 in January. Pushed (`ced211b0`).**
 - **F28 record (2026-12-18, cont. 3): Tim's prod counts are in; corrected draft in `20261218-f28-record`; the record and the IMY decision are Tim's.**
@@ -104,6 +105,21 @@ Live at: https://peerify.one  ·  Staging: https://staging.peerify.one
   - The followers/Team card staging checks were run by Tim on 2026-11-07, before the prod release. All passed.
   - **Venue contacts in notifications:** prod count 0 (2026-11-06 07:26Z).
   - **Reports:** `20261107-1225-r3-medium` and `-final`, `20261107-1548-followers-count-only` and `-final`. See the two 2026-11-07 entries.
+
+---
+
+## 2026-12-19 — Personal location stopgap: no grid snap, new note (staging)
+
+**Tim's decision:** the 0.1° snap is confusing (the pin jumps several km). Personal profiles store the point exactly where the person taps, like offer spots. Everything else stays: no street or `exactConfirmedAt` stored, precision capped at City (Country / Region / City slider), no "show exact" tick, and the display cap (everyone but the owner, platform admins included, sees city at most, no pin, no distance).
+
+**Changed:**
+- **`toPersonalAreaLocation` (`lib/personal-location.ts`):** keeps a valid tapped point as is; an invalid point is still dropped. The `PERSONAL_LOCATION_GRID_DEGREES` constant is gone.
+- **The note under the map (`PERSONAL_AREA_NOTE`):** "Your pin is only used to show things near you. Others see only your town or city. For extra privacy, pick a nearby public spot instead of your home." It now shows in compact mode too, so both onboarding location steps get it.
+- **Legacy onboarding location step (`profile-location-step.tsx`):** opens the picker as a personal profile (`profileLocation audience="personal"`), so the same Country / Region / City slider and no tick; its "You can adjust the precision level to control how specific your location appears to others" line is gone (others see the city at most). The pilot onboarding step already used the personal picker.
+- **Unchanged:** the Offers map still snaps a personal offer pin (without an offer spot) to the 0.1° grid when it reads it; the offer spot map's starting point is snapped too; venues, artists and other circles.
+- **BACKLOG 99:** the January plan no longer snaps points; the January script only removes stored streets and `exactConfirmedAt` (open question: `publicSpotAt`).
+
+**Tests:** `app/personal-location-stopgap.test.ts` (26): every save path stores the tapped point as tapped, no street or opt-in; a newly saved point is the owner's only (others and admins get the city, no point). `location-picker-personal-area.test.tsx` (11): the note in compact mode, the wording, both onboarding steps use the personal picker. Mutation check: putting a 0.1° rounding back fails 9 tests.
 
 ---
 

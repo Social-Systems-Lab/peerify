@@ -397,6 +397,7 @@ Each item can become one GitHub issue: the heading is the issue title, and the r
 - **Decision:** personal profiles get a single **"Your area"** search instead of the map, pin, precision slider and "Show my exact location publicly" tick.
   - **The search:** city by default, optionally a suburb or ward in larger cities.
   - **What's stored:** only the area's name (country, region, city, optional suburb) and the area's own centre point from the geocoder, never anything derived from the home.
+  - **Changed 19 December 2026 (Tim):** no snapping. While the map stays, a personal profile stores the point exactly where the person taps, so the pin stays where they put it (like offer spots); others never see it (the display cap below). Still no street or exact opt-in stored.
   - **Who keeps the map:** venues, pop-ups and events keep the map and pin (public places). Private spaces and offers keep the map but must use a public meeting spot (item 96).
 - **Every feature that reads a personal profile's location, and whether an area is enough:**
 
@@ -414,32 +415,28 @@ Each item can become one GitHub issue: the heading is the issue title, and the r
 | Private space pins | the owner's `offerPinOffset` applied to the picked point, not the profile location | Unaffected (item 96 moves them to a meeting spot) |
 | Post locations | each post's own chosen location | Out of scope |
 
-- **Snap script, dry run first** (`scripts/snap-personal-locations-to-area.ts`, node driver, not mongosh, because of item 98; the 14 December backfill style):
-  - **Dry run (default):** counts personal profiles (`circleType: "user"`) with any of `location.street`, `precision >= 3`, `exactConfirmedAt`, `publicSpotAt`, or a point that isn't on the area grid. One line per field, plus the total. **Counts only:** no names, handles, ids, cities or coordinates.
-  - **`APPLY=1 EXPECT_COUNT=<n>`:**
-    - unsets `street`, `exactConfirmedAt` and `publicSpotAt`;
-    - sets `precision` to 2 (or 3 where a suburb is kept, once the search exists);
-    - snaps `lngLat` to the 0.1° area grid (as `toAreaOnlyLocation` does for private spaces), with no outside geocoding call;
-    - keeps the country, region and city names and `offerPinOffset`.
-  - **On the next save:** the person's "Your area" search replaces the grid point with the area's real centre.
-  - **Safety:** it refuses if the count differs from `EXPECT_COUNT`; backup first (`sudo peerify-backup --tag pre-snap-personal-locations`).
+- **Cleanup script, dry run first** (`scripts/strip-personal-location-streets.ts`, node driver, not mongosh, because of item 98; the 14 December backfill style). **Changed 19 December 2026 (Tim): it no longer snaps points.** It only removes stored streets and exact opt-ins:
+  - **Dry run (default):** counts personal profiles (`circleType: "user"`) with `location.street`, and with `location.exactConfirmedAt`. One line per field, plus the total. **Counts only:** no names, handles, ids, cities or coordinates.
+  - **`APPLY=1 EXPECT_COUNT=<n>`:** unsets `location.street` and `location.exactConfirmedAt`. It leaves `lngLat`, `precision`, the country, region and city names and `offerPinOffset` as stored. (Others already see city at most whatever the stored precision, through the display cap.) Open question for Tim: whether `publicSpotAt`, if any personal profile has one, counts as an exact opt-in too.
+  - **Safety:** it refuses if the count differs from `EXPECT_COUNT`; backup first (`sudo peerify-backup --tag pre-strip-personal-streets`).
   - **Tests:** the dry run writes nothing; it refuses a wrong count; it changes only the listed fields; venues, artists and other circles are untouched.
   - **Backups:** older backups still hold the exact points until they age out under the backup retention. Say so in the privacy record.
 - **Done when:**
-  - personal profiles save only an area (form and server: the server refuses a street or a non-area point for `circleType: "user"`);
+  - personal profiles never save a street or exact opt-in (form and server; the tapped point is kept, 19 December 2026);
   - the Offers map never uses a home-derived point;
-  - the snap script is rehearsed on staging and run on prod with Tim's go-ahead;
-  - a test checks that no personal profile shape carries a street or exact point, even for its owner.
+  - the cleanup script is rehearsed on staging and run on prod with Tim's go-ahead;
+  - a test checks that no personal profile shape carries a street, even for its owner, and no shape for anyone but the owner carries the point.
 - **Stopgap for the Offers map (18 December 2026, local commit, for this week's release):** a personal profile's offer pin is now its stored point snapped to the 0.1° grid (`PERSONAL_OFFER_PIN_GRID_DEGREES`, `getOfferPinLocation`), at city level with no street, whatever the precision.
   - **No offset on the grid point:** it is not moved by `offerPinOffset`. The grid point is public, so an offset added to it would give the offset away. With an older pin (the real point plus that offset), that reveals the home, and the same offset also moves the person's private space pins.
   - **Shared grid points:** pins of people on the same grid point are spread by the map's existing 60–70 m same-point spread.
   - **Region or Country (Tim, 18 December 2026):** no point and no offer pin at all (`getOfferMapPins` skips a personal profile without a pin point), so the Offers count doesn't give them away either. The same goes for a personal profile without coordinates.
   - **Unchanged:** venue offer pins.
   - **Count script:** `scripts/count-personal-offer-pins.mongosh.js` (read-only, counts only) counts how many personal offers are on the map and how precisely those profiles' locations are stored.
-- **Stopgap for saving (18 December 2026, for this week's release):** every save of a personal profile's location now stores only an area: precision at most City, no street or `exactConfirmedAt`, the point snapped to the 0.1° grid (`toPersonalAreaLocation`, `lib/personal-location.ts`, called by `updateCircle`/`createCircle` for `circleType: "user"`, so every save path). Settings → About offers only Country, Region or City, without the "Show my exact location publicly" tick; the map stays until the "Your area" search.
+- **Stopgap for saving (18 December 2026, for this week's release):** every save of a personal profile's location now stores only an area: precision at most City, no street or `exactConfirmedAt` (`toPersonalAreaLocation`, `lib/personal-location.ts`, called by `updateCircle`/`createCircle` for `circleType: "user"`, so every save path). Settings → About offers only Country, Region or City, without the "Show my exact location publicly" tick; the map stays until the "Your area" search.
+  - **No snap (19 December 2026, Tim):** the 0.1° snap made the pin jump several km, so the point is stored exactly as tapped. The note under the map (Settings → About and both onboarding location steps) now reads: "Your pin is only used to show things near you. Others see only your town or city. For extra privacy, pick a nearby public spot instead of your home." The Offers map is unchanged: a personal offer pin without an offer spot is still the stored point snapped to the 0.1° grid when it is read.
   - **Display cap (same day, Tim):** whatever is stored, everyone but the owner, platform admins included, sees a personal profile's location at the city at most, with no street or point (`capPersonalLocationForOthers`, `lib/utils.ts`, in `redactCircleLocationForViewer` and member rows).
-  - **Not done here:** existing stored data (still the snap script above; old backups too).
-  - **January:** the "Your area" search replaces the map; the snap script; the server refusal in "Done when" can build on `toPersonalAreaLocation`.
+  - **Not done here:** existing stored data (the cleanup script above removes stored streets and exact opt-ins; old backups too).
+  - **January:** the "Your area" search replaces the map; the cleanup script; the server refusal in "Done when" can build on `toPersonalAreaLocation`.
 - **Related:** item 96 (one public location), item 98 (the F28 re-count is still needed for the past), item 30.
 
 

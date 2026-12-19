@@ -65,12 +65,11 @@ export default function ProfileLocationStep({ userData, nextStep, prevStep }: On
                             value={location} 
                             onChange={setLocation}
                             compact={true}
+                            profileLocation
+                            audience="personal"
                         />
                     </CardContent>
                 </Card>
-                <p className="text-center text-sm text-gray-500">
-                    You can adjust the precision level to control how specific your location appears to others
-                </p>
             </div>
 
             <div className="flex justify-between pt-4">
