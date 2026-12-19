@@ -100,6 +100,25 @@ describe("LocationPicker, personal profile", () => {
         );
     });
 
+    test("the old location line is gone from personal profiles; artist and circle texts stay", () => {
+        const OLD = "If you choose a location, this will help with location-based information";
+        for (const file of [
+            "src/components/forms/circle-settings/about-settings-form.tsx",
+            "src/components/onboarding/profile-location-step.tsx",
+            "src/components/onboarding/pilot/frames/location-step.tsx",
+            "src/components/forms/dynamic-field.tsx",
+        ]) {
+            expect(readFileSync(file, "utf8")).not.toContain(OLD);
+        }
+        const about = readFileSync("src/components/forms/circle-settings/about-settings-form.tsx", "utf8");
+        const at = about.indexOf("(PERSONAL_AREA_NOTE) replaces the old line");
+        expect(at > 0).toBe(true);
+        const field = about.slice(at, at + 600);
+        expect(field).toContain("? undefined");
+        expect(field).toContain("ARTIST_SPOT_HINT");
+        expect(field).toContain("Specify the location of the circle.");
+    });
+
     test("both onboarding location steps open the picker as a personal profile", () => {
         const legacy = readFileSync("src/components/onboarding/profile-location-step.tsx", "utf8");
         expect(legacy).toContain('audience="personal"');

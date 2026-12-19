@@ -2348,12 +2348,13 @@ export function AboutSettingsForm({
                                             name: "location",
                                             type: "location",
                                             label: usesArtistMapSpot(circle) ? "Map spot" : "Location",
-                                            description: {
-                                                circle: usesArtistMapSpot(circle)
-                                                    ? ARTIST_SPOT_HINT
-                                                    : "Specify the location of the circle.",
-                                                user: "If you choose a location, this will help with location-based information. Your location is not publicly visible unless you choose. However, for your private profile, a general location is recommended.",
-                                            },
+                                            // Personal profiles: no description; the note under the map
+                                            // (PERSONAL_AREA_NOTE) replaces the old line (Tim, 19 December 2026).
+                                            description: isUserProfile
+                                                ? undefined
+                                                : usesArtistMapSpot(circle)
+                                                  ? ARTIST_SPOT_HINT
+                                                  : "Specify the location of the circle.",
                                         }}
                                         formField={field}
                                         control={form.control as unknown as Control}
