@@ -6,7 +6,7 @@ Live at: https://peerify.one  ·  Staging: https://staging.peerify.one
 ## Current Status (2026-12-19)
 - **Prod is on `d12a3602`** (Share a song and its tweaks, admin links, Announcements megaphone), working (Tim, 2026-12-15).
 - **Week items (2026-12-15, cont. 2): pushed to `staging` (`d12a3602..3891b863`):** the Main tag for admins only, fresh play links (item 82), the upload crash guard (item 83). Items 1 and 2 were already live. See the 2026-12-15 (cont. 2) entry.
-- **Pre-freeze round (2026-12-19, cont. 3): Draft banner (BACKLOG 45), audio fade (76), seek bar in compact rows (84), artist profile link previews; four local commits, not pushed yet.** Staging checklist in `20261219-prefreeze.tar.gz`. The audio fade needs Tim's iPhone test.
+- **Pre-freeze round (2026-12-19, cont. 3): Draft banner (BACKLOG 45), audio fade (76), seek bar in compact rows (84), artist profile link previews; four commits, pushed to `staging` (`758a3765..43a5a910`).** Staging checklist in `20261219-prefreeze.tar.gz`. The audio fade needs Tim's iPhone test.
 - **BACKLOG 96 (2026-12-19, cont. 2, docs only): venues get one exact public pin like artists; dry-run count of Private/Approximate/below-Exact venues first. Full suite on `0e12b761`: 3,127 pass, 1 known fail, build OK.**
 - **Personal location stopgap, no snap (2026-12-19): personal profiles keep the point exactly as tapped (no 0.1° snap); still no street or exact opt-in, City at most; new note under the map, also in onboarding; display cap unchanged. Pushed to `staging` (`1e28d936`).** See the 2026-12-19 entry. **Old location line removed from personal profiles; the BACKLOG 99 script removes `publicSpotAt` too (2026-12-19, cont.): pushed to `staging`.**
 - **Personal location stopgap (2026-12-18, cont. 7–9): personal profiles save only an area (City at most, no street; the 0.1° snap was dropped on 2026-12-19), and everyone but the owner, platform admins included, sees at most the city whatever is stored; for this week's release; pushed to `staging` after Tim's go.** Existing stored data untouched (BACKLOG 99 script in January). Staging checklist in `20261218-personal-location-stopgap.tar.gz`.
@@ -110,7 +110,7 @@ Live at: https://peerify.one  ·  Staging: https://staging.peerify.one
 
 ---
 
-## 2026-12-19 (cont. 3) — Pre-freeze round: Draft banner, audio fade, seek bar, artist link previews (staging, local commits)
+## 2026-12-19 (cont. 3) — Pre-freeze round: Draft banner, audio fade, seek bar, artist link previews (staging, pushed `758a3765..43a5a910`)
 
 **Tim's request:** last pre-freeze round, small and low-risk, for the 21–22 December release. One commit each, in this order; commit locally, ask before pushing. Report `20261219-prefreeze.tar.gz`.
 
