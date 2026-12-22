@@ -1,6 +1,6 @@
 # Audio fade between songs: parked plan
 
-**Status:** built on staging on 2026-12-19 (BACKLOG 76), as below with Tim's decisions. Waiting for the iPhone device test ("Suggested order", step 2) to settle decision 3.
+**Status:** built on staging on 2026-12-19 (BACKLOG 76), as below with Tim's decisions; on prod at `1bdec9b2` (2026-12-22). Tim's iPhone test passed (lock screen and silent switch), which settles decision 3: the fade stays on for iPhones (`SONG_FADES_ON_IOS = true`).
 
 **As built (2026-12-19):**
 - `src/lib/audio/audio-graph.ts`: the shared context (unlocked and resumed on every tap), `gainFor` (connects once, only while the context is running and only for same-origin songs), gain ramps, and the switches `SONG_FADES_ENABLED` (decision 2's fallback) and `SONG_FADES_ON_IOS` (decision 3: set to `false` if the lock-screen test fails). It also sets `navigator.audioSession.type = "playback"` once a song is connected (risk 3).

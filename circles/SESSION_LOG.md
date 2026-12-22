@@ -4,12 +4,18 @@ Live at: https://peerify.one  ·  Staging: https://staging.peerify.one
 (This log was migrated from the Kamooni/Circles repo during the 2026-06 split; entries before ~June 2026 describe Kamooni lineage and shared Circles work.)
 
 ## Current Status (2026-12-22)
-- **Prod = `main` = `1bdec9b2` (Tim released it on 2026-12-22):** everything on staging since `d12a3602`, i.e. the draft banner (BACKLOG 45), audio fade (76), seek bar (84), artist profile link previews, on top of the personal location stopgap (99, up to `758a3765`) and offer spots (100, `32438d23`), plus the 15–17 December items (82, 83, 64, 88, 92, 94, "Sending as", Team card author, venue map labels and "Approximate" pin, 98). See the 2026-12-22 entry. Before that: prod = `d12a3602` (2026-12-15).
+- **Prod = `main` = `1bdec9b2` (released 2026-12-22):** the draft banner (BACKLOG 45), audio fade (76), seek bar (84) and artist profile link previews. Releases since `d12a3602` (2026-12-15), in order:
+  1. `accb0fb4`: Main tag admins-only, fresh play links (82), upload guards (83), item 64, offline fix and error page.
+  2. `4a8d17f0`: follower fix (88), phone post pages, hidden sort tabs, strict date order, band posts (92), signed-out Noticeboard (94), Community sign-in.
+  3. `3ff5b8f1`: "Sending as", Team card author, venue map labels, the 1 km "Approximate" pin, the Offers grid stopgap, the BACKLOG 98 script fix.
+  4. `32438d23`: offer spots (100).
+  5. `758a3765`: personal location stopgap (part of 99).
+  6. `1bdec9b2`: as above.
 - **Holiday plan: no prod deploys 23 December – 2 January.**
 - **January's first items, in order:** BACKLOG 96/97 (one public location, meeting spots, space types, venue pins), 99 ("Your area" + the clean-up script), 23/24 (messaging as a profile), 74 (Now listening).
-- **Still open after the release:** Tim's iPhone test of the audio fade (`SONG_FADES_ON_IOS`); the follower-count repair on prod (item 88) is Tim's step.
+- **Closed:** Tim's iPhone fade test passed (lock screen and silent switch; `SONG_FADES_ON_IOS` stays `true`). The prod follower-count repair is done: Tim's dry run when `4a8d17f0` was released found 135 circles, 0 off, nothing to apply.
 - **Week items (2026-12-15, cont. 2): pushed to `staging` (`d12a3602..3891b863`):** the Main tag for admins only, fresh play links (item 82), the upload crash guard (item 83). Items 1 and 2 were already live. See the 2026-12-15 (cont. 2) entry.
-- **Pre-freeze round (2026-12-19, cont. 3): Draft banner (BACKLOG 45), audio fade (76), seek bar in compact rows (84), artist profile link previews; four commits, pushed to `staging` (`758a3765..43a5a910`).** Staging checklist in `20261219-prefreeze.tar.gz`. The audio fade needs Tim's iPhone test.
+- **Pre-freeze round (2026-12-19, cont. 3): Draft banner (BACKLOG 45), audio fade (76), seek bar in compact rows (84), artist profile link previews; four commits, pushed to `staging` (`758a3765..43a5a910`).** Staging checklist in `20261219-prefreeze.tar.gz`. Tim's iPhone fade test passed (2026-12-22).
 - **BACKLOG 96 (2026-12-19, cont. 2, docs only): venues get one exact public pin like artists; dry-run count of Private/Approximate/below-Exact venues first. Full suite on `0e12b761`: 3,127 pass, 1 known fail, build OK.**
 - **Personal location stopgap, no snap (2026-12-19): personal profiles keep the point exactly as tapped (no 0.1° snap); still no street or exact opt-in, City at most; new note under the map, also in onboarding; display cap unchanged. Pushed to `staging` (`1e28d936`).** See the 2026-12-19 entry. **Old location line removed from personal profiles; the BACKLOG 99 script removes `publicSpotAt` too (2026-12-19, cont.): pushed to `staging`.**
 - **Personal location stopgap (2026-12-18, cont. 7–9): personal profiles save only an area (City at most, no street; the 0.1° snap was dropped on 2026-12-19), and everyone but the owner, platform admins included, sees at most the city whatever is stored; for this week's release; pushed to `staging` after Tim's go.** Existing stored data untouched (BACKLOG 99 script in January). Staging checklist in `20261218-personal-location-stopgap.tar.gz`.
@@ -27,7 +33,7 @@ Live at: https://peerify.one  ·  Staging: https://staging.peerify.one
 - **Band posts open on their own page (BACKLOG 92, 2026-12-16, cont. 2): pushed to `staging` (`243afa13..c93d3189`).** One author rule for the lists and the post page. See the 2026-12-16 (cont. 2) entry.
 - **Noticeboard order and old posts (2026-12-16, cont.): pushed to `staging` (`175bcd76..243afa13`).** The Noticeboard is strictly newest by date posted. See the 2026-12-16 (cont.) entry.
 - **Noticeboard on phones and its sort tabs (2026-12-16): pushed to `staging` (`eb7be5ca..175bcd76`); Tim's staging check passed.** See the 2026-12-16 entry.
-- **Followers count fix (item 88, 2026-12-15, cont. 5): pushed to `staging` (`accb0fb4..eb7be5ca`).** Tim ran the repair on staging (fixed 1, tim-solo 4 of 4); prod after the release. See the 2026-12-15 (cont. 5) entry.
+- **Followers count fix (item 88, 2026-12-15, cont. 5): pushed to `staging` (`accb0fb4..eb7be5ca`).** Tim ran the repair on staging (fixed 1, tim-solo 4 of 4); prod dry run at the `4a8d17f0` release: 135 circles, 0 off. See the 2026-12-15 (cont. 5) entry.
 - **Offline crash fix and app-wide error page (2026-12-15, cont. 4): pushed to `staging` (`d9780196..accb0fb4`).**
 - **Item 64 (2026-12-15, cont. 3): pushed to `staging` (`3891b863..d9780196`).** Existing followers can be invited as Admin or Moderator; invitations expire after 30 days and are cancelled on demotion or removal. See the 2026-12-15 (cont. 3) entry.
 - Production: https://peerify.one, on the Cleura server `peerify-prod`. Staging: https://staging.peerify.one, on the Cleura server `peerify-staging`. On both, the app runs from `/srv/peerify/app/circles` as the `peerify` user, under PM2 (`peerify` :3000, `peerify-staging` :3001). Tim deploys.
@@ -115,12 +121,12 @@ Live at: https://peerify.one  ·  Staging: https://staging.peerify.one
 
 ## 2026-12-22 — Prod release `1bdec9b2`; holiday plan and January order (docs only)
 
-**Tim:** prod is on `1bdec9b2` (22 December): draft banner, audio fade, seek bar, artist link previews, on top of the location stopgap (`758a3765`) and offer spots (`32438d23`). `origin/main` = `1bdec9b2` (checked with a fetch).
+**Tim:** prod is on `1bdec9b2` (22 December): draft banner, audio fade, seek bar, artist link previews. Releases since `d12a3602`, in order: `accb0fb4`, `4a8d17f0`, `3ff5b8f1`, `32438d23` (offer spots), `758a3765` (personal location stopgap), `1bdec9b2`. `origin/main` = `1bdec9b2` (checked with a fetch).
 
-- **BACKLOG:** the 22 December release is under Recently shipped (`1bdec9b2`, with the 15–17 December staging items nested under it), and items 45, 76, 82, 83, 64, 84, 85, 88, 98, 99 (both stopgaps) and 100 say shipped at `1bdec9b2`.
+- **BACKLOG:** Recently shipped has one section per release (`accb0fb4` to `1bdec9b2`), and each item names the release it shipped in: 82, 83, 64 at `accb0fb4`; 88 at `4a8d17f0`; 98 and the Offers map stopgap (99) at `3ff5b8f1`; 100 at `32438d23`; the saving stopgap (99) at `758a3765`; 45, 76, 84 and the artist link previews (85) at `1bdec9b2`. (Corrected the same day: the first version had everything at `1bdec9b2`.)
 - **Holiday plan:** no prod deploys 23 December – 2 January.
 - **January's first items, in order:** 96/97 (one public location, meeting spots, space types, venue pins; dry-run count of venues first), 99 ("Your area" search + the clean-up script), 23/24 (messaging as a profile), 74 (Now listening).
-- **Still open:** Tim's iPhone test of the audio fade; the follower-count repair on prod (item 88, Tim's step).
+- **Closed:** Tim's iPhone fade test passed (lock screen and silent switch), so the fade stays on for iPhones (BACKLOG 76, `AUDIO_FADE_PLAN.md`). The prod follower-count repair was done when `4a8d17f0` was released (dry run: 135 circles, 0 off, nothing to apply).
 
 No code, no database, no deploy.
 

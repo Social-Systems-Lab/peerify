@@ -17,7 +17,7 @@ Each item can become one GitHub issue: the heading is the issue title, and the r
 - **No prod deploys 23 December – 2 January.** The last release before the break: prod at `1bdec9b2` (22 December 2026), see Recently shipped.
 - **Week 1: done.** Mobile check of signup and profile setup (item 46); its fixes shipped 12 December (see below). Thumbnails (item 49) only if pages are slow.
 - **Week 3's Playlist module (item 73): done early,** shipped 11 December.
-- **Shipped:** more songs, albums and featured songs (item 72, prod at `6116cfef`); Share a song (item 85, prod at `d12a3602`); everything on staging from 15 to 19 December (prod at `1bdec9b2`, 22 December), including the draft banner (item 45), the audio fade (item 76), the seek bar (item 84), artist profile link previews (item 85), offer spots (item 100), the personal location stopgap (item 99) and the venue map labels and "Approximate" pin (item 30 stopgap).
+- **Shipped:** more songs, albums and featured songs (item 72, prod at `6116cfef`); Share a song (item 85, prod at `d12a3602`); then six releases up to `1bdec9b2` (22 December): `accb0fb4`, `4a8d17f0`, `3ff5b8f1`, `32438d23` (offer spots, item 100), `758a3765` (personal location stopgap, item 99) and `1bdec9b2` (draft banner 45, audio fade 76, seek bar 84, artist link previews). See Recently shipped.
 - **January's first items, in this order:**
   1. **Items 96 and 97:** one public location for every space, public meeting spots for house and private spaces, space types, venue pins (with the dry-run count of venues first).
   2. **Item 99:** the "Your area" search instead of the map, and the clean-up script for stored personal locations (staging first, prod with Tim's go-ahead).
@@ -27,31 +27,41 @@ Each item can become one GitHub issue: the heading is the issue title, and the r
 
 ## Recently shipped
 
-- **Shipped to prod (`1bdec9b2`), 22 December 2026** (everything on staging since `d12a3602`):
+- **Shipped to prod (`1bdec9b2`), 22 December 2026:**
   - **Draft banner (item 45):** "Draft — not visible to others yet." on every page of a draft circle for those who can publish it, with "Go to Publish".
-  - **Audio fade between songs (item 76):** the old song fades out over 1.5 s, then the new one fades in over 0.5 s. The iPhone device test is still open.
+  - **Audio fade between songs (item 76):** the old song fades out over 1.5 s, then the new one fades in over 0.5 s. Tim's iPhone test passed (lock screen and silent switch), so the fade stays on for iPhones.
   - **Seek bar (item 84):** under the playing song in compact song rows (Music tab, About page, Discover, map popup).
   - **Artist profile link previews (item 85 follow-up):** a published artist profile's link previews with the name, profile picture and "Listen on Peerify". Never drafts or personal profiles.
-  - **Offer spots (item 100):** personal profiles pick one public spot for their offer pins.
+
+- **Shipped to prod (`758a3765`):**
   - **Personal location stopgap (item 99):** personal profiles save only an area (City at most, no street, no "show exact" tick; the point as tapped), with the note under the map; everyone but the owner, platform admins included, sees at most the city. Stored data is cleaned up in January.
-  - **mongosh scripts (item 98):** projections passed directly; personal offer pins without an offer spot on the 0.1° grid, none for Region or Country.
-  - **Also in this release, built 15–17 December:**
-    - **"Main" tag:** shown only to the artist's admins (Music tab and About page). Everyone sees the same order, Main first.
-    - **Fresh play links (item 82):** Play in compact song lists (Music tab, About page, Discover, map popup) fetches a fresh link, so songs still play after a page has been open for more than an hour.
-    - **Upload crash guard (item 83):** a failed photo or attachment upload shows an error in the form instead of crashing the page (posts, Community composer, spaces, funding requests, profile pictures, verification replies, onboarding photo).
-    - **Offline crash on the Noticeboard (item 83 follow-up):** tapping Post, saving an edit or deleting a post with no connection said so instead of white-screening the page; the post or edit window stays open with the text and photos.
-    - **App-wide error page:** any crash shows "You seem to be offline, or something went wrong. Try again." with Try again and Reload page, instead of the white "Application error" page. No error details are shown.
-    - **Followers count (item 88):** follow and unfollow set the header's number from the real followers; one follow per person per profile (a unique rule that can't stop the app); a one-off repair script for the numbers already off, run by Tim (staging first). (Tim ran the repair on staging on 16 December: fixed 1, tim-solo 4 of 4; the prod run is his step.)
-    - **Noticeboard posts on a phone:** tapping a post opens its own page (the post, comments, ⋯ with Edit, Back to Noticeboard) instead of reloading the Noticeboard at the top. The laptop popup is unchanged.
-    - **Noticeboard sort tabs hidden:** no Top / Near / New / Activity / Resonates tabs on a profile's Noticeboard; always "New", and a leftover `?sort=` in a link is ignored. Events, the Circles list and Followers keep their tabs.
-    - **Noticeboard strictly newest by date posted:** a comment never moves a post (the server orders the Noticeboard's "New" by date posted only). Community, Crew and the aggregate Feed are unchanged.
-    - **Band posts open on their own page (item 92):** posts made as a band open on their own page (phone tap, shared links), show in shared-post previews, and @mentions in them send bells, for exactly the people who see them in the list.
-    - **Signed-out Noticeboard (item 94):** a signed-out visitor sees a profile's Noticeboard again instead of "Feed loading…" for ever; a Noticeboard closed to visitors by its rules says "Nothing to show here."
-    - **Community needs sign-in (item 94 follow-up):** visitors see "Sign in to see the community" instead of posts; the server refuses them too.
-    - **"Sending as" in Messages (item 23 stopgap):** the message box shows who a message goes out from, with the avatar, and "not as <profile>" while acting as one.
-    - **Team card note author:** named only if that admin opted in to the Team card; otherwise "The team" ("The host" for a venue).
-    - **Venue map labels and pins (item 30 stopgap):** honest "Public location display" labels; a neutral-spot hint above the map picker for venues, offers and the onboarding location step; the 250 m warning for venue pins. "Approximate" is a real pin 500 m–1 km from the venue's map location, always in the same direction (it first snapped to the ~5 km grid, which put a Cape Town venue on Table Mountain).
-    - **Invite existing followers as admins (item 64):** Invite Admin works for followers and moderators; accepting adds the role to their membership (Follower and Crew kept). Refused only if they already hold every offered role. Invitations are cancelled when the person loses Admin or Moderator or stops following, and expire after 30 days. Still accepted connections only.
+
+- **Shipped to prod (`32438d23`):**
+  - **Offer spots (item 100):** personal profiles pick one public spot for their offer pins.
+
+- **Shipped to prod (`3ff5b8f1`):**
+  - **"Sending as" in Messages (item 23 stopgap):** the message box shows who a message goes out from, with the avatar, and "not as <profile>" while acting as one.
+  - **Team card note author:** named only if that admin opted in to the Team card; otherwise "The team" ("The host" for a venue).
+  - **Venue map labels and pins (item 30 stopgap):** honest "Public location display" labels; a neutral-spot hint above the map picker for venues, offers and the onboarding location step; the 250 m warning for venue pins. "Approximate" is a real pin 500 m–1 km from the venue's map location, always in the same direction (it first snapped to the ~5 km grid, which put a Cape Town venue on Table Mountain).
+  - **Offers map stopgap (item 99):** a personal profile's offer pin is its stored point on the 0.1° grid, at city level with no street; Region or Country gets no offer pin.
+  - **mongosh scripts (item 98):** projections passed directly, so the read-only count scripts read the fields they ask for.
+
+- **Shipped to prod (`4a8d17f0`):**
+  - **Followers count (item 88):** follow and unfollow set the header's number from the real followers; one follow per person per profile (a unique rule that can't stop the app); a one-off repair script for the numbers already off, run by Tim (staging first). Repair run: staging on 16 December (fixed 1, tim-solo 4 of 4); prod dry run by Tim when `4a8d17f0` was released (135 circles, 0 off, nothing to apply).
+  - **Noticeboard posts on a phone:** tapping a post opens its own page (the post, comments, ⋯ with Edit, Back to Noticeboard) instead of reloading the Noticeboard at the top. The laptop popup is unchanged.
+  - **Noticeboard sort tabs hidden:** no Top / Near / New / Activity / Resonates tabs on a profile's Noticeboard; always "New", and a leftover `?sort=` in a link is ignored. Events, the Circles list and Followers keep their tabs.
+  - **Noticeboard strictly newest by date posted:** a comment never moves a post (the server orders the Noticeboard's "New" by date posted only). Community, Crew and the aggregate Feed are unchanged.
+  - **Band posts open on their own page (item 92):** posts made as a band open on their own page (phone tap, shared links), show in shared-post previews, and @mentions in them send bells, for exactly the people who see them in the list.
+  - **Signed-out Noticeboard (item 94):** a signed-out visitor sees a profile's Noticeboard again instead of "Feed loading…" for ever; a Noticeboard closed to visitors by its rules says "Nothing to show here."
+  - **Community needs sign-in (item 94 follow-up):** visitors see "Sign in to see the community" instead of posts; the server refuses them too.
+
+- **Shipped to prod (`accb0fb4`):**
+  - **"Main" tag:** shown only to the artist's admins (Music tab and About page). Everyone sees the same order, Main first.
+  - **Fresh play links (item 82):** Play in compact song lists (Music tab, About page, Discover, map popup) fetches a fresh link, so songs still play after a page has been open for more than an hour.
+  - **Upload crash guard (item 83):** a failed photo or attachment upload shows an error in the form instead of crashing the page (posts, Community composer, spaces, funding requests, profile pictures, verification replies, onboarding photo).
+  - **Offline crash on the Noticeboard (item 83 follow-up):** tapping Post, saving an edit or deleting a post with no connection said so instead of white-screening the page; the post or edit window stays open with the text and photos.
+  - **App-wide error page:** any crash shows "You seem to be offline, or something went wrong. Try again." with Try again and Reload page, instead of the white "Application error" page. No error details are shown.
+  - **Invite existing followers as admins (item 64):** Invite Admin works for followers and moderators; accepting adds the role to their membership (Follower and Crew kept). Refused only if they already hold every offered role. Invitations are cancelled when the person loses Admin or Moderator or stops following, and expire after 30 days. Still accepted connections only.
 
 - **Shipped to prod (`d12a3602`), 15 December 2026:**
   - **Share a song (item 85):** a ⋯ menu on every song row (Music tab, About page, Discover, map popup, Playlist) with "Share song": the system share menu on phones and tablets, "Link copied" on laptops and desktops. The link opens the Music tab at that song, highlighted until the visitor taps, clicks or scrolls; pasted in WhatsApp or Messages it previews as "<song> · <artist>" with the artist's picture. Only for published artist profiles.
@@ -444,13 +454,13 @@ Each item can become one GitHub issue: the heading is the issue title, and the r
   - the Offers map never uses a home-derived point;
   - the cleanup script is rehearsed on staging and run on prod with Tim's go-ahead;
   - a test checks that no personal profile shape carries a street, even for its owner, and no shape for anyone but the owner carries the point.
-- **Stopgap for the Offers map (18 December 2026; prod at `1bdec9b2`, 22 December 2026):** a personal profile's offer pin is now its stored point snapped to the 0.1° grid (`PERSONAL_OFFER_PIN_GRID_DEGREES`, `getOfferPinLocation`), at city level with no street, whatever the precision.
+- **Stopgap for the Offers map (18 December 2026; prod at `3ff5b8f1`):** a personal profile's offer pin is now its stored point snapped to the 0.1° grid (`PERSONAL_OFFER_PIN_GRID_DEGREES`, `getOfferPinLocation`), at city level with no street, whatever the precision.
   - **No offset on the grid point:** it is not moved by `offerPinOffset`. The grid point is public, so an offset added to it would give the offset away. With an older pin (the real point plus that offset), that reveals the home, and the same offset also moves the person's private space pins.
   - **Shared grid points:** pins of people on the same grid point are spread by the map's existing 60–70 m same-point spread.
   - **Region or Country (Tim, 18 December 2026):** no point and no offer pin at all (`getOfferMapPins` skips a personal profile without a pin point), so the Offers count doesn't give them away either. The same goes for a personal profile without coordinates.
   - **Unchanged:** venue offer pins.
   - **Count script:** `scripts/count-personal-offer-pins.mongosh.js` (read-only, counts only) counts how many personal offers are on the map and how precisely those profiles' locations are stored.
-- **Stopgap for saving (18 December 2026; prod at `1bdec9b2`, 22 December 2026):** every save of a personal profile's location now stores only an area: precision at most City, no street or `exactConfirmedAt` (`toPersonalAreaLocation`, `lib/personal-location.ts`, called by `updateCircle`/`createCircle` for `circleType: "user"`, so every save path). Settings → About offers only Country, Region or City, without the "Show my exact location publicly" tick; the map stays until the "Your area" search.
+- **Stopgap for saving (18 December 2026; prod at `758a3765`):** every save of a personal profile's location now stores only an area: precision at most City, no street or `exactConfirmedAt` (`toPersonalAreaLocation`, `lib/personal-location.ts`, called by `updateCircle`/`createCircle` for `circleType: "user"`, so every save path). Settings → About offers only Country, Region or City, without the "Show my exact location publicly" tick; the map stays until the "Your area" search.
   - **No snap (19 December 2026, Tim):** the 0.1° snap made the pin jump several km, so the point is stored exactly as tapped. The note under the map (Settings → About and both onboarding location steps) now reads: "Your pin is only used to show things near you. Others see only your town or city. For extra privacy, pick a nearby public spot instead of your home." The Offers map is unchanged: a personal offer pin without an offer spot is still the stored point snapped to the 0.1° grid when it is read.
   - **Display cap (same day, Tim):** whatever is stored, everyone but the owner, platform admins included, sees a personal profile's location at the city at most, with no street or point (`capPersonalLocationForOthers`, `lib/utils.ts`, in `redactCircleLocationForViewer` and member rows).
   - **Not done here:** existing stored data (the cleanup script above removes stored streets, `exactConfirmedAt` and `publicSpotAt`; old backups too).
@@ -460,7 +470,7 @@ Each item can become one GitHub issue: the heading is the issue title, and the r
 
 ### 100. Offer spots: personal profiles pick a public spot for their offer pins
 - **Area:** Offers, Map, Privacy · **Type:** Feature · **Priority:** P1 · **When:** the release of 22 December 2026 (Tim, 18 December 2026)
-- **Status: ✓ Shipped (prod at `1bdec9b2`, 22 December 2026).** Report `20261218-offer-spots`.
+- **Status: ✓ Shipped (prod at `32438d23`).** Report `20261218-offer-spots`.
 - **What it does:**
   - **The picker:** in a personal profile's Offers settings, a map picker: *"Pick a public spot near you: a park, corner, shop or landmark, not your home. People see this spot exactly."*
   - **What's stored:** only the tapped point and a short label (`Circle.offerSpot`). No street, no offset, no grid, and no reverse geocoding.
@@ -517,7 +527,7 @@ Each item can become one GitHub issue: the heading is the issue title, and the r
 - **Problem:** Invite Admin refuses anyone who already follows the circle ("use Edit User Groups on their row instead"). Being a follower says nothing about whether someone should be an admin, and the roundabout route frustrates users.
 - **Proposal:** Drop the follower block in both places it exists. Inviting a follower sends the normal invitation, and accepting it adds the offered roles to their existing ones. Editing roles from the Followers list stays as a second option.
 - **Done when:** A follower can be invited as admin or moderator from Invite Admin, and gets the role after accepting.
-- **Status:** Built 15 December 2026 after Tim's go-ahead (30-day expiry: yes; accepted connections only: kept). On prod at `1bdec9b2` (22 December 2026; `20261215-item64.tar.gz`).
+- **Status:** Built 15 December 2026 after Tim's go-ahead (30-day expiry: yes; accepted connections only: kept). ✓ Shipped (prod at `accb0fb4`; `20261215-item64.tar.gz`).
 
 ### 65. Transfer creatorship
 - **Area:** Circles, Admins · **Type:** Feature · **Priority:** P2 · **Size:** M
@@ -589,7 +599,7 @@ Each item can become one GitHub issue: the heading is the issue title, and the r
 - **Problem:** A failed photo or attachment upload can crash the page ("Application error") instead of showing an error. Found 14 December 2026 with the song upload, whose form now catches it (item 72).
 - **Proposal:** Give the photo and attachment forms the same guard as the song upload (`runSongUpload`): any failure becomes a friendly error in the form.
 - **Done when:** A failed photo or attachment upload shows an error in the form, and the page keeps working.
-- **Status:** ✓ Shipped (prod at `1bdec9b2`, 22 December 2026; built 15 December) (`runUpload`, `lib/utils/run-upload.ts`). Changed: the post form, the Community composer, the space form, the funding request form, the click-to-change profile picture, both verification reply cards, the onboarding photo step. Already safe: chat attachments, group chat pictures, the profile cover, About settings, the profile setup steps, the Crew composer, the event form.
+- **Status:** ✓ Shipped (prod at `accb0fb4`; built 15 December) (`runUpload`, `lib/utils/run-upload.ts`). Changed: the post form, the Community composer, the space form, the funding request form, the click-to-change profile picture, both verification reply cards, the onboarding photo step. Already safe: chat attachments, group chat pictures, the profile cover, About settings, the profile setup steps, the Crew composer, the event form.
 
 ---
 
@@ -647,7 +657,7 @@ Each item can become one GitHub issue: the heading is the issue title, and the r
 ### 76. Audio fade between songs
 - **Area:** Music, Player · **Type:** Feature · **Priority:** P2 · **Size:** S–M
 - **Plan:** `docs/AUDIO_FADE_PLAN.md`, with Tim's decisions (11 December 2026).
-- **Status: ✓ Shipped (prod at `1bdec9b2`, 22 December 2026).** Old song fades out over 1.5 s, then the new one fades in over 0.5 s (strict order), through one shared Web Audio graph, with an instant-change fallback. **Still open:** the iPhone device test (lock screen, silent switch, phone call, background) to settle decision 3; if lock-screen playback breaks, set `SONG_FADES_ON_IOS = false` in `audio-graph.ts`.
+- **Status: ✓ Shipped (prod at `1bdec9b2`, 22 December 2026).** Old song fades out over 1.5 s, then the new one fades in over 0.5 s (strict order), through one shared Web Audio graph, with an instant-change fallback. **iPhone test passed (Tim, 22 December 2026):** lock screen and silent switch fine, so decision 3 is settled: the fade stays on for iPhones (`SONG_FADES_ON_IOS = true`).
 - **When:** After item 72.
 - **Done when:** As described in the plan.
 
@@ -662,7 +672,7 @@ Each item can become one GitHub issue: the heading is the issue title, and the r
 - **Problem:** Compact song lists (Discover, map popups) hold signed play links that expire after an hour, so a page left open stops playing.
 - **Proposal:** Fetch a fresh play link when play is pressed, as the Playlist does.
 - **Done when:** A song in a compact list plays after the page has been open for more than an hour.
-- **Status:** ✓ Shipped (prod at `1bdec9b2`, 22 December 2026): the Music tab, the About page, Discover (card and play button) and the map popup fetch a fresh link on Play (`getSongStreamUrlAction`, `useFreshSongPlay`).
+- **Status:** ✓ Shipped (prod at `accb0fb4`): the Music tab, the About page, Discover (card and play button) and the map popup fetch a fresh link on Play (`getSongStreamUrlAction`, `useFreshSongPlay`).
 
 ### 84. Seek bar for the playing song in compact song lists
 - **Area:** Music, Player · **Type:** UX · **Priority:** P3 · **Size:** S
@@ -682,7 +692,7 @@ Each item can become one GitHub issue: the heading is the issue title, and the r
   - Only for published artist profiles whose Music tab is open to everyone. Never on drafts.
 - **Done when:** A fan can share a song from any song row, and the link opens that song and previews well in messaging apps.
 - **Artist profile links too (built 19 December 2026; prod at `1bdec9b2`, 22 December 2026):** a link to a published artist profile (`/circles/<handle>`, `/home` and every other tab) used to unfurl with the name and the whole bio but no picture. It now previews like a shared song: the artist's name, profile picture (its own or the default for its type; never an SVG) and "Listen on Peerify" (`getArtistProfilePreview`, `lib/peerify/profile-preview.ts`, in the circle layout's `generateMetadata`). The page's own description for search engines stays the bio. Drafts (site name only), personal profiles (name only), venues and other circles unchanged.
-- **Status:** ✓ Shipped (prod at `d12a3602`, 15 December 2026), after Tim's staging check (iPhone share sheet, WhatsApp preview, the link landing on the song); his tweaks (highlight until the first tap or scroll, share menu on touch devices only) and the artist profile previews are on prod at `1bdec9b2`.
+- **Status:** ✓ Shipped (prod at `d12a3602`, 15 December 2026), after Tim's staging check (iPhone share sheet, WhatsApp preview, the link landing on the song); his tweaks (highlight until the first tap or scroll, share menu on touch devices only) went out in the same release; the artist profile previews shipped at `1bdec9b2`.
 
 ---
 
@@ -746,7 +756,7 @@ Each item can become one GitHub issue: the heading is the issue title, and the r
 - **Problem:** tim-solo's header said "6 Followers" on staging while the list showed 4. The header reads a stored counter (`circles.members`); the list counts the real memberships. On staging the counter was 2 too high; it's the only one of 43 circles that's off, and there are no deleted-account or duplicate memberships. The two missing follows were probably lost before July 2026's fix (deleted accounts didn't lower the counter); the data can't say which. Prod can show the same mismatch.
 - **Proposal:** See `20261215-offline-fix.tar.gz`: a one-off recount (staging, then prod, with Tim's OK), follow and unfollow setting the counter from the real rows instead of adding and subtracting, and a unique index on memberships.
 - **Done when:** The header count matches the list on every circle, and stays that way.
-- **Status:** ✓ Shipped (prod at `1bdec9b2`, 22 December 2026; pushed to staging 16 December, `accb0fb4..eb7be5ca`; `20261215-follower-count.tar.gz`): follow/unfollow sync, the unique rule, and `scripts/repair-follower-counts.mongosh.js`. Tim ran the repair on staging on 16 December (fixed 1; tim-solo 4 of 4). On prod at `1bdec9b2` (22 December 2026); the prod repair run is still Tim's step.
+- **Status:** ✓ Shipped (prod at `4a8d17f0`; pushed to staging 16 December, `accb0fb4..eb7be5ca`; `20261215-follower-count.tar.gz`): follow/unfollow sync, the unique rule, and `scripts/repair-follower-counts.mongosh.js`. Tim ran the repair on staging on 16 December (fixed 1; tim-solo 4 of 4). Prod dry run by Tim when `4a8d17f0` was released: 135 circles, 0 off, nothing to apply. Done.
 
 ### 89. Noticeboard shows only the 20 newest posts: add Load more
 - **Area:** Noticeboard · **Type:** Feature · **Priority:** P2 · **Size:** S–M
@@ -873,7 +883,7 @@ Each item can become one GitHub issue: the heading is the issue title, and the r
   2. Fix the other affected scripts, or mark them as withdrawn.
   3. A test that scans every `*.mongosh.js` under `scripts/` and refuses `find(`/`findOne(` with a `{ projection:` second argument. The fake mongosh should treat the second argument as the projection, as mongosh does.
 - **Done when:** no repo script wraps the projection, the scan test is in the suite, and the F28 breach record carries the corrected counts.
-- **Status (18 December 2026; prod at `1bdec9b2`, 22 December 2026):**
+- **Status (18 December 2026; prod at `3ff5b8f1`):**
   - **Fixed:** `count-personal-location-exposure` (counts only now, no account ids, with a warning if any profile comes back without its did, and a line per category for profiles created before the fix went live), `backfill-offer-pin-offsets` and `count-email-duplicates`.
   - **In the repo now, fixed:** `check-profile-type` and `check-map-rules`.
   - **Tests:**
