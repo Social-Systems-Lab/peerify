@@ -12,6 +12,7 @@ Live at: https://peerify.one  ·  Staging: https://staging.peerify.one
   5. `758a3765`: personal location stopgap (part of 99).
   6. `1bdec9b2`: as above.
 - **Holiday plan: no prod deploys 23 December – 2 January.**
+- **January prep (2026-12-22, cont.): BACKLOG 96 venue count script (`scripts/count-venue-locations.mongosh.js`, read-only, counts only, fake-mongosh tested; not run) and the 96/97 build plan (`docs/VENUE_LOCATION_PLAN.md`).** Report `20261222-january-prep.tar.gz`.
 - **January's first items, in order:** BACKLOG 96/97 (one public location, meeting spots, space types, venue pins), 99 ("Your area" + the clean-up script), 23/24 (messaging as a profile), 74 (Now listening).
 - **Closed:** Tim's iPhone fade test passed (lock screen and silent switch; `SONG_FADES_ON_IOS` stays `true`). The prod follower-count repair is done: Tim's dry run when `4a8d17f0` was released found 135 circles, 0 off, nothing to apply.
 - **Week items (2026-12-15, cont. 2): pushed to `staging` (`d12a3602..3891b863`):** the Main tag for admins only, fresh play links (item 82), the upload crash guard (item 83). Items 1 and 2 were already live. See the 2026-12-15 (cont. 2) entry.
@@ -116,6 +117,45 @@ Live at: https://peerify.one  ·  Staging: https://staging.peerify.one
   - The followers/Team card staging checks were run by Tim on 2026-11-07, before the prod release. All passed.
   - **Venue contacts in notifications:** prod count 0 (2026-11-06 07:26Z).
   - **Reports:** `20261107-1225-r3-medium` and `-final`, `20261107-1548-followers-count-only` and `-final`. See the two 2026-11-07 entries.
+
+---
+
+## 2026-12-22 (cont.) — January prep: BACKLOG 96 venue count script and the 96/97 build plan
+
+**Tim's request:** prepare January over the break without needing Tim: the BACKLOG 96 venue count script (read-only, counts only, fake-mongosh tested, staging command ready) and a short build plan for 96/97 in docs/. No deploys, no database runs. Report `20261222-january-prep.tar.gz`.
+
+- **`circles/scripts/count-venue-locations.mongosh.js`:** venue identities (`managedIdentity` + `identityType` venue, drafts included):
+  - by "Public location display" (Public, Approximate, Private, missing or another value, which count as Private);
+  - by stored precision, street, full address and "House venue";
+  - after BACKLOG 96: who keeps the pin (Public + precision 4 + `exactConfirmedAt` + a point) and who gets none until the owner picks a spot, split by why;
+  - today's signed-out pin (exact, ~5 km grid, ~1 km Approximate, none), as `redactCircleLocationForViewer` decides it.
+
+  Only `countDocuments` and `listDatabases`; the same box, database and read-only-login guards as `count-personal-offer-pins`. It warns if keep + change isn't the total.
+- **Tests:** `scripts/count-venue-locations.test.ts` (5), in the fake mongosh. Mutation checks, all caught:
+
+  | Mutation | Tests failing |
+  |---|---|
+  | keep without the confirmation | 2 |
+  | missing display read as Public | 2 |
+  | keep without a point | 1 |
+  | printing names | 2 |
+  | venues without `managedIdentity` | 1 |
+
+- **Staging command** (not run; it reads the live staging database, so Tim runs it or OKs it):
+
+      sudo env EXPECT_DB=peerify_staging mongosh --nodb --norc --quiet --file /home/tim/work/peerify/circles/scripts/count-venue-locations.mongosh.js
+
+- **`docs/VENUE_LOCATION_PLAN.md`:** step 0, the count; then:
+  1. one rule for venue pins (`lib/venue-location.ts`);
+  2. the Settings picker (artist-spot style; display setting, slider and tick removed; the "Pick a public spot for your venue" prompt);
+  3. space type (BACKLOG 97);
+  4. the on-device check;
+  5. the clean-up script.
+
+  The real-address-by-message step waits for 23/24. One open question, no decision needed: whether venues losing a rough pin also get a notification (the plan assumes the Settings prompt only).
+- **BACKLOG 96/97 and the holiday plan** point at both.
+
+No database, no deploy.
 
 ---
 
