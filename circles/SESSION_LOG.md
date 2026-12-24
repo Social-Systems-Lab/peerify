@@ -3,16 +3,17 @@
 Live at: https://peerify.one  ·  Staging: https://staging.peerify.one
 (This log was migrated from the Kamooni/Circles repo during the 2026-06 split; entries before ~June 2026 describe Kamooni lineage and shared Circles work.)
 
-## Current Status (2026-12-22)
-- **Prod = `main` = `1bdec9b2` (released 2026-12-22):** the draft banner (BACKLOG 45), audio fade (76), seek bar (84) and artist profile link previews. Releases since `d12a3602` (2026-12-15), in order:
+## Current Status (2026-12-24)
+- **Prod = `main` = `a4f087d7` (released 2026-12-24, Tim):** BACKLOG 101 Part 1, the superadmin takedown, after Tim's staging and prod checks. Both Postmark templates (`song-hidden`, `song-restored`) exist on prod. Tim tested the emergency script on staging (hide and restore); it was never used on prod, so prod needs no migration.
+- **Before that, prod was `1bdec9b2` (2026-12-22):** the draft banner (BACKLOG 45), audio fade (76), seek bar (84) and artist profile link previews. Releases since `d12a3602` (2026-12-15), in order:
   1. `accb0fb4`: Main tag admins-only, fresh play links (82), upload guards (83), item 64, offline fix and error page.
   2. `4a8d17f0`: follower fix (88), phone post pages, hidden sort tabs, strict date order, band posts (92), signed-out Noticeboard (94), Community sign-in.
   3. `3ff5b8f1`: "Sending as", Team card author, venue map labels, the 1 km "Approximate" pin, the Offers grid stopgap, the BACKLOG 98 script fix.
   4. `32438d23`: offer spots (100).
   5. `758a3765`: personal location stopgap (part of 99).
   6. `1bdec9b2`: as above.
-- **Holiday plan: no prod deploys 23 December – 2 January.**
-- **Music rights (2026-12-24): BACKLOG 101 Part 1, superadmin "Hide song", built on `staging` (three commits: emergency script, BACKLOG 101, Part 1); not deployed.** Staging checklist and Postmark drafts in `20261224-takedown-build.tar.gz`. Parts 2, 3 and 4 not started; the release order is Parts 1 and 4, then 2 and 3.
+- **Holiday plan: no prod deploys 23 December – 2 January.** The one exception was `a4f087d7` (24 December); otherwise the pause holds until 2 January.
+- **Music rights (2026-12-24): BACKLOG 101 Part 1 on prod (`a4f087d7`).** Two follow-up fixes on `staging`, not deployed (`20261224-song-small-fixes.tar.gz`): "Hide song" removes the song from every list on the page at once; songs that work no longer show "not available" while a slow page loads. Parts 2, 3 and 4 not started; next is Part 4, then 2 and 3.
 - **January prep (2026-12-22, cont.): BACKLOG 96 venue count script (`scripts/count-venue-locations.mongosh.js`, read-only, counts only, fake-mongosh tested; not run) and the 96/97 build plan (`docs/VENUE_LOCATION_PLAN.md`).** Report `20261222-january-prep.tar.gz`.
 - **January's first items, in order:** BACKLOG 96/97 (one public location, meeting spots, space types, venue pins), 99 ("Your area" + the clean-up script), 23/24 (messaging as a profile), 74 (Now listening).
 - **Closed:** Tim's iPhone fade test passed (lock screen and silent switch; `SONG_FADES_ON_IOS` stays `true`). The prod follower-count repair is done: Tim's dry run when `4a8d17f0` was released found 135 circles, 0 off, nothing to apply.
@@ -118,6 +119,37 @@ Live at: https://peerify.one  ·  Staging: https://staging.peerify.one
   - The followers/Team card staging checks were run by Tim on 2026-11-07, before the prod release. All passed.
   - **Venue contacts in notifications:** prod count 0 (2026-11-06 07:26Z).
   - **Reports:** `20261107-1225-r3-medium` and `-final`, `20261107-1548-followers-count-only` and `-final`. See the two 2026-11-07 entries.
+
+---
+
+## 2026-12-24 (cont.) — Part 1 on prod; two song fixes on staging
+
+**Tim:** Part 1 is on prod at `a4f087d7`, after his staging and prod checks. Both Postmark templates exist on prod. The emergency script was tested on staging (hide and restore) and never used on prod, so prod needs no migration. The prod pause otherwise holds until 2 January.
+
+Two fixes, staging only, one commit each:
+
+- **"Hide song" left the song in Discover's open card.**
+  - *Cause:* the hide dialog only called `router.refresh()`. The song lists of Discover's open card and the map popup (`TrackPreviewList`) and Discover's play button are loaded once into the browser and never refreshed. About, the Music tab and the Playlist waited for the refresh, which takes a few seconds.
+  - *Fix:* `just-hidden-songs.ts`, a per-tab set in the app's jotai store:
+    - the hide dialog adds the song;
+    - `TrackRow`, `TrackPreviewList` and the Playlist leave it out at once;
+    - Discover's play button forgets it;
+    - Restore in Admin takes it out again.
+  - *Tests:* `just-hidden-songs.test.tsx` (7).
+- **"Not available" for songs that work, on a slow connection.**
+  - *Causes:*
+    1. Any load error of the page's preloaded link greyed the song out for good, including a dropped or slow connection.
+    2. The audio route answered 404 for any storage error, so storage that was slow or down looked like a missing file.
+    3. The stream actions' "server error" answer, or no answer at all, also counted as "not available". The same applied in the Playlist, and in Discover's play button ("Music not available").
+  - *Fix:*
+    - the audio route answers 503 (Retry-After 5) unless storage says the object is missing;
+    - the stream actions say `unavailable: true/false`;
+    - `checkSongLink` reads the audio server's real status for the first byte;
+    - the rows show a spinner (`Loading <title>`) while they check a failed preload;
+    - "not available" only for a refusal or a 404; everything else is a "Couldn't load this song" toast, and the next tap tries again.
+  - *Tests:* `use-fresh-song-play.test.tsx` (42, Playlist included), `song-availability.test.ts` (+3), `track-takedown.test.tsx` (+2, the route's 404 vs 503).
+- **Mutation checks:** all caught. In fix (a), the checks inside `TrackPreviewRow` and `PlaylistRow` were redundant with their lists' own filter, so they were removed.
+- Not deployed; no database command run.
 
 ---
 

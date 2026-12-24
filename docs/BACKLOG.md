@@ -14,7 +14,7 @@ Each item can become one GitHub issue: the heading is the issue title, and the r
 
 - Tim spends about half his time onboarding artists, so the build pace is lower.
 - One staging round and one prod release a week, until the break.
-- **No prod deploys 23 December – 2 January.** The last release before the break: prod at `1bdec9b2` (22 December 2026), see Recently shipped.
+- **No prod deploys 23 December – 2 January**, with one exception: BACKLOG 101 Part 1 (superadmin takedown) went to prod at `a4f087d7` on 24 December 2026, after Tim's staging and prod checks. Otherwise the pause holds until 2 January.
 - **Week 1: done.** Mobile check of signup and profile setup (item 46); its fixes shipped 12 December (see below). Thumbnails (item 49) only if pages are slow.
 - **Week 3's Playlist module (item 73): done early,** shipped 11 December.
 - **Shipped:** more songs, albums and featured songs (item 72, prod at `6116cfef`); Share a song (item 85, prod at `d12a3602`); then six releases up to `1bdec9b2` (22 December): `accb0fb4`, `4a8d17f0`, `3ff5b8f1`, `32438d23` (offer spots, item 100), `758a3765` (personal location stopgap, item 99) and `1bdec9b2` (draft banner 45, audio fade 76, seek bar 84, artist link previews). See Recently shipped.
@@ -26,6 +26,9 @@ Each item can become one GitHub issue: the heading is the issue title, and the r
 - **Waiting until 2027:** the venue option at signup (item 28), and the Peerify Billboard (item 75).
 
 ## Recently shipped
+
+- **Shipped to prod (`a4f087d7`), 24 December 2026 (the one exception to the holiday pause):**
+  - **Superadmin takedown (item 101, Part 1):** superadmins hide a song from its ⋯ menu, with a reason for the artist and a private note. The song is gone everywhere and can't be played. The artist's admins get a bell notification and an email, and can't edit, delete or restore it. Admin → Hidden songs restores it. Tim checked it on staging and prod. The Postmark templates `song-hidden` and `song-restored` exist on prod.
 
 - **Shipped to prod (`1bdec9b2`), 22 December 2026:**
   - **Draft banner (item 45):** "Draft — not visible to others yet." on every page of a draft circle for those who can publish it, with "Go to Publish".
@@ -721,10 +724,10 @@ Each item can become one GitHub issue: the heading is the issue title, and the r
   - **Q5** Signed-out reporters must give an email, except for "offensive", where it's optional.
   - **Q6** One agreement per profile, recording who agreed.
   - **Q7** Tim supplies the `/music-rights` page text.
-- **Emergency until Part 1 ships:** `circles/scripts/takedown-song.mongosh.js` (dry run, `APPLY=1`, `MODE=restore`; fake-data tested, not run anywhere). It moves the song's row into `tracksTakenDown` and logs it; nothing is deleted. Its `TAKEDOWN_REASON` is a private note. If it's used, the release runs `scripts/migrate-emergency-takedowns.mongosh.js`, which turns each held song into a hidden one: `TAKEDOWN_REASON` into the private note, and an artist-facing reason written then.
+- **Emergency script (before Part 1 shipped):** `circles/scripts/takedown-song.mongosh.js` (dry run, `APPLY=1`, `MODE=restore`). Tim tested it on staging (hide and restore); it was never used on prod, so prod needs no migration. It moves the song's row into `tracksTakenDown` and logs it; nothing is deleted. Its `TAKEDOWN_REASON` is a private note. If it's used, the release runs `scripts/migrate-emergency-takedowns.mongosh.js`, which turns each held song into a hidden one: `TAKEDOWN_REASON` into the private note, and an artist-facing reason written then.
 - **Also needed:** terms §3/§4 updates (announced before they take effect, §9), privacy policy lines on reporter data and rights agreements.
 - **Done when:** a superadmin can hide and restore any song; a hidden song can't be played or found anywhere (leak tests pass); anyone can report a song and Tim gets the email; every artist profile has a recorded rights agreement before its next upload.
-- **Status:** Part 1 built and committed on `staging` (24 December 2026), not yet deployed or checked on staging; checklist and Postmark drafts in `20261224-takedown-build.tar.gz`. Before prod: the Postmark templates `song-hidden` and `song-restored`. Parts 2, 3 and 4 not started.
+- **Status:** Part 1 **on prod** at `a4f087d7` (24 December 2026), after Tim's staging and prod checks. Both Postmark templates exist on prod. Two follow-up fixes on `staging` (24 December, not deployed): a hidden song leaves every list on the page at once (Discover's open card, the map popup, About, the Playlist), and songs that work no longer show "not available" while a slow page loads. Parts 2, 3 and 4 not started; next in the release order is Part 4, then Parts 2 and 3.
 
 ---
 
