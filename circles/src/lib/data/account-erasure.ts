@@ -63,6 +63,11 @@ export const ERASURE_COLLECTIONS = [
     "proposals",
     "fundingAsks",
     "tracks",
+    // Songs the emergency takedown script held aside (BACKLOG 101): { _id, track }.
+    "tracksTakenDown",
+    // Superadmin hides and restores (BACKLOG 101): kept when the artist is erased (Tim's Q4: 12 months
+    // after the case closes, pending legal advice); only the erased superadmin's own DID is replaced.
+    "trackTakedowns",
     "crewApplications",
     "membershipRequests",
     "members",
@@ -311,7 +316,34 @@ export async function planAccountErasure(did: string): Promise<ErasurePlan> {
             del("tracks", [t]);
         }
     }
-    const trackIds = deletedIds("tracks");
+    // Held-aside songs (tracksTakenDown, BACKLOG 101): the same rule, on the row kept under `track`.
+    const heldCandidates = await findAll("tracksTakenDown", {
+        $or: [{ "track.artistProfileId": inOwn }, { "track.createdBy": inDids }],
+    });
+    for (const h of heldCandidates) {
+        const artistId = str(h.track?.artistProfileId ?? "");
+        const otherAdmins =
+            !ownSet.has(artistId) && artistId
+                ? await col("members").countDocuments({
+                      circleId: artistId,
+                      userGroups: "admins",
+                      userDid: { $nin: dids },
+                  })
+                : 0;
+        if (otherAdmins > 0) {
+            if (didSet.has(h.track?.createdBy)) update("tracksTakenDown", h, { "track.createdBy": DELETED_USER_DID });
+        } else {
+            del("tracksTakenDown", [h]);
+        }
+    }
+    // Songs she hid as a superadmin stay hidden; her DID is replaced, in the song and in the log.
+    for (const t of await findAll("tracks", { hiddenBy: inDids })) {
+        update("tracks", t, { hiddenBy: DELETED_USER_DID });
+    }
+    for (const e of await findAll("trackTakedowns", { by: inDids })) {
+        update("trackTakedowns", e, { by: DELETED_USER_DID });
+    }
+    const trackIds = [...deletedIds("tracks"), ...deletedIds("tracksTakenDown")];
 
     // --- Posts ----------------------------------------------------------------------------------
     // Their own posts anywhere, everything in their own feeds, and the comment/noticeboard/result
@@ -735,6 +767,7 @@ export async function planAccountErasure(did: string): Promise<ErasurePlan> {
     plan.files.publicKeys = [...keys];
     plan.files.privateKeys = [
         ...plan.deletes.tracks.flatMap((t) => [t.originalKey, t.previewKey]),
+        ...plan.deletes.tracksTakenDown.flatMap((h) => [h.track?.originalKey, h.track?.previewKey]),
         // Also by key: an attachment on a request for a circle the person owns sits in the
         // applicant's folder, which may not be one of this person's own prefixes.
         ...plan.deletes.verificationMessages.flatMap((m) =>

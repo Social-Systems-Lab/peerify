@@ -16,6 +16,7 @@ import { isPeerifyArtistIdentity } from "@/lib/peerify/artist-profile";
 import { signAudioToken } from "@/lib/audio/audio-token";
 import { statPrivateObject } from "@/lib/data/storage";
 import { Circles, Members, Reactions, Tracks } from "./db";
+import { NOT_HIDDEN } from "./track";
 import { isCirclePublished, SAFE_CIRCLE_PROJECTION } from "./circle";
 import { isSongShareable } from "@/lib/peerify/song-share";
 
@@ -96,7 +97,8 @@ export const isArtistMusicOpenTo = async (circle: Circle | null | undefined, vie
 
 const loadTrack = async (trackId: string): Promise<Track | null> => {
     if (typeof trackId !== "string" || !ObjectId.isValid(trackId)) return null;
-    const track = (await Tracks.findOne({ _id: new ObjectId(trackId) })) as Track | null;
+    // A song hidden by a superadmin (BACKLOG 101) is no longer anyone's to star or play.
+    const track = (await Tracks.findOne({ _id: new ObjectId(trackId), ...NOT_HIDDEN } as any)) as Track | null;
     if (!track) return null;
     return { ...track, _id: String(track._id) };
 };
@@ -202,7 +204,10 @@ export const getPlaylistForOwner = async (viewerDid: string): Promise<PlaylistIt
     );
     if (trackIds.length === 0) return [];
 
-    const tracks = (await Tracks.find({ _id: { $in: trackIds.map((id) => new ObjectId(id)) } }).toArray()) as Track[];
+    const tracks = (await Tracks.find({
+        _id: { $in: trackIds.map((id) => new ObjectId(id)) },
+        ...NOT_HIDDEN,
+    } as any).toArray()) as Track[];
     const trackById = new Map(tracks.map((track) => [String(track._id), track]));
 
     const circleIds = Array.from(new Set(tracks.map((track) => track.artistProfileId))).filter((id) =>

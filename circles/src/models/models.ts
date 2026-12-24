@@ -315,9 +315,33 @@ export const trackSchema = z.object({
     createdAt: z.date(),
     createdBy: didSchema,
     commentCount: z.number().default(0), // denormalized count, public (shown next to the track)
+    // Hidden by a superadmin (BACKLOG 101, part 1; lib/data/track-takedown.ts). Every read in
+    // lib/data/track.ts and track-favorites.ts leaves hidden songs out unless it asks for them. The
+    // reason is shown to the artist's admins; the superadmin's private note is only in trackTakedowns.
+    hiddenAt: z.date().optional(),
+    hiddenBy: z.string().optional(), // the superadmin's DID; never sent to a browser
+    hiddenReason: z.string().optional(),
 });
 
 export type Track = z.infer<typeof trackSchema>;
+
+// One hide or restore of a song by a superadmin (BACKLOG 101, part 1): append-only, never shown to the
+// artist. reason is what the artist was shown (hide only); note is private to superadmins.
+// source "emergency-script": moved over from tracksTakenDown by migrate-emergency-takedowns.
+export const trackTakedownSchema = z.object({
+    _id: z.any().optional(),
+    trackId: z.string(),
+    artistProfileId: z.string(),
+    title: z.string(),
+    action: z.enum(["hide", "restore"]),
+    by: z.string(),
+    at: z.date(),
+    reason: z.string().optional(),
+    note: z.string().optional(),
+    source: z.enum(["app", "emergency-script"]).optional(),
+});
+
+export type TrackTakedown = z.infer<typeof trackTakedownSchema>;
 
 export const mentionSchema = z.object({
     type: z.enum(["circle"]),
@@ -1830,6 +1854,8 @@ export type NotificationType =
     | "review_hidden_pending" // Your review is hidden while Peerify looks at it (an artist admin flagged it; step 12)
     | "review_removed" // A superadmin removed your review (step 13)
     | "review_restored" // A superadmin restored your hidden review (step 13)
+    | "song_hidden" // To the artist's admins: Peerify hid one of your songs (BACKLOG 101)
+    | "song_restored" // To the artist's admins: a hidden song of yours is back (BACKLOG 101)
     // Ranking Notifications
     | "ranking_stale_reminder" // User's ranking list is stale, reminder sent
     | "ranking_grace_period_ended" // User's ranking list is past grace period
@@ -1922,6 +1948,8 @@ export const notificationTypeValues = [
     "review_hidden_pending",
     "review_removed",
     "review_restored",
+    "song_hidden",
+    "song_restored",
     "ranking_stale_reminder",
     "ranking_grace_period_ended",
     "user_verified",

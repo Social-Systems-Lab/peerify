@@ -18,7 +18,7 @@ const collectionProxy = {
     createIndex: async () => "",
 };
 const DB_EXPORTS =
-    "client db ServerSettingsCollection Members MembershipRequests CrewApplications AdminInvitations Feeds Posts Comments Reactions Skills Sdgs ChatRooms ChatMessages ChatRoomMembers Challenges Proposals Issues Tasks Tracks FundingAsks Goals Events EventRsvps EventInvitations EventHostChangeRequests GoalMembers RankedLists AggregateRanks UserNotificationSettings DefaultNotificationSettings Notifications PushSubscriptions ChatConversations ChatMessageDocs ChatReadStates MessageEmailReminders PlatformBroadcastMessages StripeWebhookEvents UserRelationships HumanityVerifications PlatformSettingsCollection RateLimits";
+    "client db ServerSettingsCollection Members MembershipRequests CrewApplications AdminInvitations Feeds Posts Comments Reactions Skills Sdgs ChatRooms ChatMessages ChatRoomMembers Challenges Proposals Issues Tasks Tracks TrackTakedowns TracksTakenDown FundingAsks Goals Events EventRsvps EventInvitations EventHostChangeRequests GoalMembers RankedLists AggregateRanks UserNotificationSettings DefaultNotificationSettings Notifications PushSubscriptions ChatConversations ChatMessageDocs ChatReadStates MessageEmailReminders PlatformBroadcastMessages StripeWebhookEvents UserRelationships HumanityVerifications PlatformSettingsCollection RateLimits";
 mock.module("@/lib/data/db", () => ({
     ...Object.fromEntries(DB_EXPORTS.split(" ").map((name) => [name, collectionProxy])),
     Circles: collectionProxy,

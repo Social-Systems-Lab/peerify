@@ -7,6 +7,17 @@ import { Circles, Comments, Reactions, Tracks } from "./db";
 import { removePrivateObject } from "./storage";
 import { MAX_FEATURED_SONGS } from "@/lib/peerify/music-limits";
 
+// Hidden songs (BACKLOG 101, part 1): a superadmin set hiddenAt (lib/data/track-takedown.ts). Every read
+// here leaves them out unless the caller passes { includeHidden: true }, which only these do: the Music
+// tab for the artist's own admins (to show "Hidden by Peerify"), the song limit, and the artist actions
+// that refuse a hidden song with a clear message. Deletion (deleteTrack, deleteCircleTracksAndAudio,
+// account erasure) reads the collection directly, so hidden songs are always deleted with the rest.
+export const NOT_HIDDEN = { hiddenAt: { $exists: false } } as const;
+export type TrackReadOptions = { includeHidden?: boolean };
+const visible = (options?: TrackReadOptions) => (options?.includeHidden ? {} : NOT_HIDDEN);
+
+export const isTrackHidden = (track: Pick<Track, "hiddenAt"> | null | undefined): boolean => !!track?.hiddenAt;
+
 export const createTrack = async (trackData: Omit<Track, "_id">): Promise<Track> => {
     try {
         const toInsert = { ...trackData, createdAt: trackData.createdAt || new Date() };
@@ -30,8 +41,14 @@ export const createTrack = async (trackData: Omit<Track, "_id">): Promise<Track>
 // their normal createdAt: -1 (newest-first) order behind it. Passed as undefined/null (no
 // featured track set) or a value that doesn't match any track here (e.g. it was deleted) both
 // fall back to plain newest-first, silently — callers never need to handle a "not found" case.
-export const getTracksByCircleId = async (circleId: string, featuredTrackId?: string | null): Promise<Track[]> => {
-    const tracks = (await Tracks.find({ artistProfileId: circleId }).sort({ createdAt: -1 }).toArray()) as Track[];
+export const getTracksByCircleId = async (
+    circleId: string,
+    featuredTrackId?: string | null,
+    options?: TrackReadOptions,
+): Promise<Track[]> => {
+    const tracks = (await Tracks.find({ artistProfileId: circleId, ...visible(options) } as any)
+        .sort({ createdAt: -1 })
+        .toArray()) as Track[];
     const normalized = tracks.map((t) => ({ ...t, _id: t._id!.toString() }));
 
     if (!featuredTrackId) return normalized;
@@ -90,10 +107,14 @@ export const addTrackToFeaturedIfRoom = async (circleId: string, trackId: string
 
 // Which of the given artist circles have at least one track. Returns ids only, never track data,
 // so callers can expose it as a plain boolean (e.g. Discover's hasPlayableTracks). Every stored
-// Track is playable: uploadTrackAction only inserts after the preview transcode has succeeded.
+// Track is playable (uploadTrackAction only inserts after the preview transcode has succeeded), except
+// hidden ones, which don't count.
 export const getCircleIdsWithTracks = async (circleIds: string[]): Promise<Set<string>> => {
     if (circleIds.length === 0) return new Set();
-    const ids = (await Tracks.distinct("artistProfileId", { artistProfileId: { $in: circleIds } })) as string[];
+    const ids = (await Tracks.distinct("artistProfileId", {
+        artistProfileId: { $in: circleIds },
+        ...NOT_HIDDEN,
+    } as any)) as string[];
     return new Set(ids);
 };
 
@@ -107,18 +128,29 @@ export const updateTrackDetails = async (
     const update = details.album
         ? { $set: { title: details.title, album: details.album } }
         : { $set: { title: details.title }, $unset: { album: "" as const } };
-    const result = await Tracks.updateOne({ _id: new ObjectId(trackId) }, update);
+    // A hidden song can't be edited (BACKLOG 101): the action says so; this is the backstop.
+    const result = await Tracks.updateOne({ _id: new ObjectId(trackId), ...NOT_HIDDEN } as any, update);
     return result.matchedCount > 0;
 };
 
-export const getTrackById = async (trackId: string): Promise<Track | null> => {
-    if (!ObjectId.isValid(trackId)) {
+export const getTrackById = async (trackId: string, options?: TrackReadOptions): Promise<Track | null> => {
+    if (typeof trackId !== "string" || !ObjectId.isValid(trackId)) {
         return null;
     }
-    const track = (await Tracks.findOne({ _id: new ObjectId(trackId) })) as Track | null;
+    const track = (await Tracks.findOne({ _id: new ObjectId(trackId), ...visible(options) } as any)) as Track | null;
     if (!track) return null;
     track._id = track._id!.toString();
     return track;
+};
+
+// The audio route's check (BACKLOG 101): a play link is signed for an hour, so the route asks again
+// whether the song is still there, not hidden, and still has the file the link names.
+export const isTrackStreamable = async (trackId: string, previewKey: string): Promise<boolean> => {
+    if (typeof trackId !== "string" || !ObjectId.isValid(trackId) || typeof previewKey !== "string") return false;
+    const track = await Tracks.findOne({ _id: new ObjectId(trackId), ...NOT_HIDDEN } as any, {
+        projection: { previewKey: 1 },
+    });
+    return !!track && track.previewKey === previewKey;
 };
 
 // Deletes the track document and its underlying private storage objects

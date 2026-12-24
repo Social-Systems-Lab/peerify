@@ -110,3 +110,88 @@ describe("deleting an artist circle", () => {
         expect(bucket.has(key(ARTIST, "orphan", "original.mp3"))).toBe(true);
     });
 });
+
+// BACKLOG 101, part 1 (2026-12-24): a song a superadmin hid (hiddenAt) and a song the emergency script held
+// aside (tracksTakenDown, { _id, track }) are songs too. Deleting the profile deletes them with their files,
+// comments and reactions; the app's "leave hidden songs out" filter must not make deletion miss them.
+describe("hidden and held-aside songs", () => {
+    const T_HIDDEN = new ObjectId();
+    const T_HELD = new ObjectId();
+    const T_HELD_OTHER = new ObjectId();
+    beforeEach(() => {
+        for (const k of [
+            key(ARTIST, "kh", "original.wav"),
+            key(ARTIST, "kh", "preview.mp3"),
+            key(ARTIST, "kd", "original.wav"),
+            key(ARTIST, "kd", "preview.mp3"),
+            key(OTHER, "kd2", "preview.mp3"),
+        ])
+            bucket.add(k);
+        const tracks = fakeDb.col("Tracks").docs as any[];
+        tracks.push({
+            _id: T_HIDDEN,
+            artistProfileId: String(ARTIST),
+            originalKey: key(ARTIST, "kh", "original.wav"),
+            previewKey: key(ARTIST, "kh", "preview.mp3"),
+            hiddenAt: new Date(),
+            hiddenBy: "did:test:superadmin",
+            hiddenReason: "rights",
+        });
+        const held = fakeDb.col("TracksTakenDown").docs as any[];
+        held.push(
+            {
+                _id: T_HELD,
+                track: {
+                    _id: T_HELD,
+                    artistProfileId: String(ARTIST),
+                    originalKey: key(ARTIST, "kd", "original.wav"),
+                    previewKey: key(ARTIST, "kd", "preview.mp3"),
+                },
+                hiddenAt: new Date(),
+            },
+            {
+                _id: T_HELD_OTHER,
+                track: {
+                    _id: T_HELD_OTHER,
+                    artistProfileId: String(OTHER),
+                    previewKey: key(OTHER, "kd2", "preview.mp3"),
+                },
+                hiddenAt: new Date(),
+            },
+        );
+        (fakeDb.col("Comments").docs as any[]).push({ _id: new ObjectId(), trackId: String(T_HIDDEN), content: "h" });
+        (fakeDb.col("Comments").docs as any[]).push({ _id: new ObjectId(), trackId: String(T_HELD), content: "d" });
+        (fakeDb.col("Reactions").docs as any[]).push({
+            _id: new ObjectId(),
+            contentType: "track",
+            contentId: String(T_HIDDEN),
+            userDid: "fan",
+            reactionType: "favorite",
+            count: 1,
+        });
+        (fakeDb.col("TrackTakedowns").docs as any[]).push({
+            _id: new ObjectId(),
+            trackId: String(T_HIDDEN),
+            action: "hide",
+        });
+    });
+
+    test("deleting the profile deletes them, their files, comments and reactions; the takedown log is kept", async () => {
+        await deleteCircle(String(ARTIST));
+        expect(ids("Tracks")).toEqual([String(T_OTHER)]);
+        expect(fakeDb.col("TracksTakenDown").docs.map((d: any) => String(d._id))).toEqual([String(T_HELD_OTHER)]);
+        expect([...bucket].sort()).toEqual([key(OTHER, "k3", "preview.mp3"), key(OTHER, "kd2", "preview.mp3")]);
+        expect(fakeDb.col("Comments").docs.map((c: any) => c.trackId)).toEqual([String(T_OTHER)]);
+        expect(fakeDb.col("Reactions").docs.filter((r: any) => r.contentId === String(T_HIDDEN)).length).toBe(0);
+        // Tim's Q4: takedown logs are kept (12 months after the case closes; deletion comes with part 2).
+        expect(fakeDb.col("TrackTakedowns").docs.length).toBe(1);
+    });
+
+    test("their files go even when the folder can't be listed (each song's own keys)", async () => {
+        listFails = true;
+        await deleteCircle(String(ARTIST));
+        expect(bucket.has(key(ARTIST, "kh", "preview.mp3"))).toBe(false);
+        expect(bucket.has(key(ARTIST, "kd", "preview.mp3"))).toBe(false);
+        expect(bucket.has(key(ARTIST, "kd", "original.wav"))).toBe(false);
+    });
+});

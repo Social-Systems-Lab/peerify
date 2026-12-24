@@ -20,6 +20,7 @@ import {
     Issue,
     Task,
     Track,
+    TrackTakedown,
     FundingAsk,
     RankedList,
     Goal,
@@ -96,6 +97,8 @@ let Proposals: Collection<Proposal>;
 let Issues: Collection<Issue>;
 let Tasks: Collection<Task>;
 let Tracks: Collection<Track>;
+let TrackTakedowns: Collection<TrackTakedown>;
+let TracksTakenDown: Collection<any>;
 let FundingAsks: Collection<FundingAsk>;
 let Goals: Collection<Goal>;
 let Events: Collection<Event>;
@@ -155,6 +158,11 @@ if (process.env.IS_BUILD !== "true") {
     Issues = db.collection<Issue>("issues");
     Tasks = db.collection<Task>("tasks");
     Tracks = db.collection<Track>("tracks");
+    // Superadmin hides and restores of songs (BACKLOG 101, part 1): append-only log, superadmins only.
+    TrackTakedowns = db.collection<TrackTakedown>("trackTakedowns");
+    // Rows moved aside by scripts/takedown-song.mongosh.js (emergency, before part 1). Read only by
+    // song deletion and account erasure, which remove them with their profile.
+    TracksTakenDown = db.collection("tracksTakenDown");
     FundingAsks = db.collection<FundingAsk>("fundingAsks");
     Goals = db.collection<Goal>("goals");
     Events = db.collection<Event>("events");
@@ -222,6 +230,8 @@ export {
     Issues,
     Tasks,
     Tracks,
+    TrackTakedowns,
+    TracksTakenDown,
     FundingAsks,
     Goals,
     Events,

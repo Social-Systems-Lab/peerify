@@ -724,7 +724,7 @@ Each item can become one GitHub issue: the heading is the issue title, and the r
 - **Emergency until Part 1 ships:** `circles/scripts/takedown-song.mongosh.js` (dry run, `APPLY=1`, `MODE=restore`; fake-data tested, not run anywhere). It moves the song's row into `tracksTakenDown` and logs it; nothing is deleted. Its `TAKEDOWN_REASON` is a private note. If it's used, the release runs `scripts/migrate-emergency-takedowns.mongosh.js`, which turns each held song into a hidden one: `TAKEDOWN_REASON` into the private note, and an artist-facing reason written then.
 - **Also needed:** terms §3/§4 updates (announced before they take effect, §9), privacy policy lines on reporter data and rights agreements.
 - **Done when:** a superadmin can hide and restore any song; a hidden song can't be played or found anywhere (leak tests pass); anyone can report a song and Tim gets the email; every artist profile has a recorded rights agreement before its next upload.
-- **Status:** Part 1 in progress on staging (24 December 2026). Parts 2, 3 and 4 not started.
+- **Status:** Part 1 built and committed on `staging` (24 December 2026), not yet deployed or checked on staging; checklist and Postmark drafts in `20261224-takedown-build.tar.gz`. Before prod: the Postmark templates `song-hidden` and `song-restored`. Parts 2, 3 and 4 not started.
 
 ---
 

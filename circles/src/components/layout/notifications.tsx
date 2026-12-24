@@ -689,6 +689,10 @@ export const Notifications = ({
                 // The removed review no longer shows; the tab is where it was.
                 case "review_removed":
                     return `/circles/${circleHandle}/reviews`;
+                // BACKLOG 101: the Music tab, where the artist's admins see the hidden song and the reason.
+                case "song_hidden":
+                case "song_restored":
+                    return notification.circle?.handle ? `/circles/${notification.circle.handle}/music` : null;
                 case "admin_invitation_received":
                     // The invitee answers on the invitation page, which works for unpublished
                     // circles. Notifications sent before invitationId was added fall back to

@@ -4,11 +4,16 @@
 // exposed in plain URLs and the link expires. The derivative is streamed from the
 // PRIVATE bucket server-side; the original is never reachable here. HTTP Range is
 // supported so native <audio> seeking works.
+//
+// The token alone isn't enough (BACKLOG 101): it is signed for an hour, so every request also checks that
+// the song still exists, isn't hidden by a superadmin, and still has the file the token names. A link
+// handed out before a hide or a delete stops working at once.
 
 import { NextRequest, NextResponse } from "next/server";
 import { Readable } from "stream";
 import { verifyAudioToken } from "@/lib/audio/audio-token";
 import { getPrivateObjectStream, statPrivateObject } from "@/lib/data/storage";
+import { isTrackStreamable } from "@/lib/data/track";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -24,6 +29,11 @@ export async function GET(req: NextRequest) {
     const payload = await verifyAudioToken(token);
     if (!payload) {
         return NextResponse.json({ error: "Invalid or expired token" }, { status: 401 });
+    }
+
+    // Same answer as a missing file, so the response says nothing about why.
+    if (!(await isTrackStreamable(payload.trackId, payload.previewKey))) {
+        return NextResponse.json({ error: "Audio fetch failed" }, { status: 404 });
     }
 
     const key = payload.previewKey;

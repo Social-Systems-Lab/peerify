@@ -27,6 +27,8 @@ const COLLECTION_NAMES = [
     "Issues",
     "Tasks",
     "Tracks",
+    "TrackTakedowns",
+    "TracksTakenDown",
     "FundingAsks",
     "Goals",
     "Events",
@@ -98,6 +100,15 @@ export const createFakeDb = () => {
         updateOne: (...a: any[]) => (cols[n] as any).updateOne(...a),
         updateMany: (...a: any[]) => (cols[n] as any).updateMany(...a),
         findOneAndUpdate: (...a: any[]) => (cols[n] as any).findOneAndUpdate(...a),
+        // The distinct values of a top-level field among the matching documents (arrays flattened).
+        distinct: async (field: string, filter: Doc = {}) => {
+            const values = (cols[n] as any).docs
+                .filter((d: Doc) => matchesFilter(d, filter))
+                .flatMap((d: Doc) => (Array.isArray(d[field]) ? d[field] : d[field] === undefined ? [] : [d[field]]));
+            return values.filter(
+                (v: unknown, i: number) => values.findIndex((w: unknown) => String(w) === String(v)) === i,
+            );
+        },
         aggregate: (pipeline: Doc[] = []) => ({
             toArray: async () => {
                 const firstMatch = aggregateLeadingMatch.has(n) ? pipeline[0]?.$match : undefined;

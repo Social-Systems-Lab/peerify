@@ -1,7 +1,9 @@
 "use client";
 
 import React, { useState } from "react";
-import { MoreHorizontal, Pencil, Share2, Trash2 } from "lucide-react";
+import { useAtomValue } from "jotai";
+import { EyeOff, MoreHorizontal, Pencil, Share2, Trash2 } from "lucide-react";
+import { userAtom } from "@/lib/data/atoms";
 import { cn } from "@/lib/utils";
 import {
     DropdownMenu,
@@ -13,6 +15,7 @@ import { useToast } from "@/components/ui/use-toast";
 import { getSongShareTitle, getSongShareUrl, shareSong } from "@/lib/peerify/song-share";
 import { TrackEditDialog } from "./track-edit-button";
 import { TrackDeleteDialog } from "./track-delete-button";
+import { SongHideDialog } from "./song-hide-dialog";
 
 type SongActionsMenuProps = {
     trackId: string;
@@ -31,6 +34,8 @@ type SongActionsMenuProps = {
 // The ⋯ on a song row (Tim, 2026-12-14 and 2026-12-15): "Share song" for everyone, first; Edit and
 // Delete under it for the artist's admins where they had them. A menu keeps the row short on a phone.
 // Nothing is shown when there's nothing to offer (e.g. a draft profile, seen by a fan).
+// "Hide song" (BACKLOG 101, part 1): superadmins only, last, wherever this menu shows; the server checks
+// again, and the artist's own admins never get it.
 export const SongActionsMenu: React.FC<SongActionsMenuProps> = ({
     trackId,
     title,
@@ -41,8 +46,10 @@ export const SongActionsMenu: React.FC<SongActionsMenuProps> = ({
     const { toast } = useToast();
     const [editing, setEditing] = useState(false);
     const [deleting, setDeleting] = useState(false);
+    const [hiding, setHiding] = useState(false);
+    const isSuperadmin = useAtomValue(userAtom)?.isAdmin === true;
 
-    if (!share && !manage) return null;
+    if (!share && !manage && !isSuperadmin) return null;
 
     // Straight from the tap: browsers open the share menu only in response to one.
     const onShare = async () => {
@@ -96,6 +103,12 @@ export const SongActionsMenu: React.FC<SongActionsMenuProps> = ({
                             </DropdownMenuItem>
                         </>
                     )}
+                    {isSuperadmin && (
+                        <DropdownMenuItem className="min-h-[40px] text-red-600" onSelect={() => setHiding(true)}>
+                            <EyeOff className="mr-2 h-4 w-4" />
+                            <span>Hide song</span>
+                        </DropdownMenuItem>
+                    )}
                 </DropdownMenuContent>
             </DropdownMenu>
             {manage && (
@@ -111,6 +124,7 @@ export const SongActionsMenu: React.FC<SongActionsMenuProps> = ({
                     <TrackDeleteDialog trackId={trackId} title={title} open={deleting} onOpenChange={setDeleting} />
                 </>
             )}
+            {isSuperadmin && <SongHideDialog trackId={trackId} title={title} open={hiding} onOpenChange={setHiding} />}
         </span>
     );
 };

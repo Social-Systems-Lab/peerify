@@ -19,6 +19,7 @@ import UsersTab from "./tabs/users-tab";
 import SuperAdminsTab from "./tabs/super-admins-tab";
 import VerificationRequestsTab from "./tabs/verification-requests-tab";
 import ReportsTab from "./tabs/reports-tab";
+import HiddenSongsTab from "./tabs/hidden-songs-tab";
 import SystemMessagesTab from "./tabs/system-messages-tab";
 import type { OnboardingMcpAmountBucket, OnboardingMcpStats } from "@/lib/data/user";
 import { toast } from "sonner"; // Import toast for feedback
@@ -46,6 +47,7 @@ const ADMIN_TABS = new Set([
     "users",
     "verification-requests",
     "reports",
+    "hidden-songs",
     "super-admins",
     "system-messages",
     "spaces",
@@ -179,6 +181,7 @@ export default function AdminDashboard({
                 <TabsTrigger value="users">Users</TabsTrigger>
                 <TabsTrigger value="verification-requests">Verification Requests</TabsTrigger>
                 <TabsTrigger value="reports">Reports</TabsTrigger>
+                <TabsTrigger value="hidden-songs">Hidden songs</TabsTrigger>
                 <TabsTrigger value="super-admins">Super Admins</TabsTrigger>
                 <TabsTrigger value="system-messages">System Messages</TabsTrigger>
                 <TabsTrigger value="spaces">Spaces</TabsTrigger>
@@ -318,6 +321,14 @@ export default function AdminDashboard({
                 <div className="mb-8">
                     <h2 className="mb-2 text-xl font-semibold">Reports</h2>
                     <ReportsTab />
+                </div>
+            </TabsContent>
+
+            {/* BACKLOG 101, part 1: songs a superadmin hid, with Restore. Songs are hidden from their ⋯ menu. */}
+            <TabsContent value="hidden-songs" className="space-y-4">
+                <div className="mb-8">
+                    <h2 className="mb-2 text-xl font-semibold">Hidden songs</h2>
+                    <HiddenSongsTab />
                 </div>
             </TabsContent>
 

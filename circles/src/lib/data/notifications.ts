@@ -267,6 +267,11 @@ export const buildNotificationBody = (type: string, payload: any): string => {
             return `Your review of ${circleName} was removed after we looked at it`;
         case "review_restored":
             return `Your review of ${circleName} is visible again`;
+        // BACKLOG 101: to the artist's admins; never who decided. The reason is on the Music tab and in the email.
+        case "song_hidden":
+            return `Peerify hid your song "${trackTitle}" on ${circleName}`;
+        case "song_restored":
+            return `Your song "${trackTitle}" on ${circleName} is visible again`;
         case "event_host_change_requested":
             return `${actorName} wants to move ${eventName} to ${circleName}`;
         case "event_host_change_decided":

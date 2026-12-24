@@ -12,6 +12,7 @@ import {
     createTrack,
     getTracksByCircleId,
     getTrackById,
+    isTrackHidden,
     deleteTrack,
     removeTrackIfOverLimit,
     updateTrackDetails,
@@ -32,6 +33,7 @@ import {
     CURRENT_TRACK_RIGHTS_VERSION,
     TRACK_RIGHTS_STALE_MESSAGE,
 } from "@/lib/peerify/track-rights";
+import { SONG_HIDDEN_LOCKED } from "@/lib/peerify/song-takedown";
 
 // Accepted upload formats → canonical mime used when storing the original.
 const ACCEPTED_EXTENSIONS: Record<string, string> = {
@@ -110,7 +112,8 @@ export async function uploadTrackAction(formData: FormData): Promise<UploadTrack
 
         // Enforce the per-artist song limit (lib/peerify/music-limits.ts). Checked again after the
         // song is stored, below, in case another upload passed this check at the same moment.
-        const existingTracks = await getTracksByCircleId(circleId);
+        // Hidden songs (BACKLOG 101) still count: hiding one doesn't free a place for another upload.
+        const existingTracks = await getTracksByCircleId(circleId, undefined, { includeHidden: true });
         if (existingTracks.length >= MAX_SONGS_PER_ARTIST) {
             return { success: false, message: songLimitMessage() };
         }
@@ -185,7 +188,7 @@ export async function deleteTrackAction(trackId: string): Promise<{ success: boo
     }
 
     try {
-        const track = await getTrackById(trackId);
+        const track = await getTrackById(trackId, { includeHidden: true });
         if (!track) {
             return { success: false, message: "Track not found" };
         }
@@ -194,6 +197,10 @@ export async function deleteTrackAction(trackId: string): Promise<{ success: boo
         const authorized = await isAuthorized(userDid, circleId, features.settings.edit_about);
         if (!authorized) {
             return { success: false, message: "You are not authorized to delete this track" };
+        }
+        // A song hidden by Peerify stays until Peerify decides (Tim, 2026-12-24: the artist can ask).
+        if (isTrackHidden(track)) {
+            return { success: false, message: SONG_HIDDEN_LOCKED };
         }
 
         // deleteTrack removes both private storage objects (explicit keys, no
@@ -231,13 +238,16 @@ export async function updateSongDetailsAction(
             return { success: false, message: parsed.error.errors.map((e) => e.message).join(", ") };
         }
 
-        const track = typeof trackId === "string" ? await getTrackById(trackId) : null;
+        const track = typeof trackId === "string" ? await getTrackById(trackId, { includeHidden: true }) : null;
         if (!track) {
             return { success: false, message: "Song not found" };
         }
         const circleId = track.artistProfileId;
         if (!(await isAuthorized(userDid, circleId, features.settings.edit_about))) {
             return { success: false, message: "You are not authorized to edit this song" };
+        }
+        if (isTrackHidden(track)) {
+            return { success: false, message: SONG_HIDDEN_LOCKED };
         }
 
         await updateTrackDetails(trackId, parsed.data);

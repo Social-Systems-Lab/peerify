@@ -3,7 +3,8 @@
 
 import { getAuthenticatedUserDid, isAuthorized } from "@/lib/auth/auth";
 import { features } from "@/lib/data/constants";
-import { getTracksByCircleId, getTrackOvationCount } from "@/lib/data/track";
+import { getTracksByCircleId, getTrackOvationCount, isTrackHidden } from "@/lib/data/track";
+import { hiddenSongNotice } from "@/lib/peerify/song-takedown";
 import { getUserPrivate } from "@/lib/data/user";
 import { getTrackFavoriteState } from "@/lib/data/track-favorites";
 import { getUnreadSongCommentCounts } from "@/lib/data/notifications";
@@ -66,7 +67,11 @@ export default async function MusicModule({ circle, openTrackId, openCommentId }
     const user = userDid ? await getUserPrivate(userDid) : null;
 
     const circleId = circle._id!.toString();
-    const tracks = await getTracksByCircleId(circleId);
+    // Songs hidden by Peerify (BACKLOG 101): only the artist's admins get them, listed apart with the
+    // reason and no player; everyone else never receives them. They still count towards the limit.
+    const allTracks = await getTracksByCircleId(circleId, undefined, { includeHidden: canEditMusic });
+    const tracks = allTracks.filter((track) => !isTrackHidden(track));
+    const hiddenTracks = canEditMusic ? allTracks.filter(isTrackHidden) : [];
     // The viewer's own favourites only, and no star for the artist's admins (Playlist, item 73).
     const favoriteState = await getTrackFavoriteState(
         userDid,
@@ -146,7 +151,7 @@ export default async function MusicModule({ circle, openTrackId, openCommentId }
                 <h2 className="text-xl font-semibold">Music</h2>
 
                 {canEditMusic &&
-                    (tracksWithUrls.length >= MAX_SONGS_PER_ARTIST ? (
+                    (allTracks.length >= MAX_SONGS_PER_ARTIST ? (
                         <p className="rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm font-medium text-amber-800">
                             You&apos;ve reached the limit of {MAX_SONGS_PER_ARTIST} songs. Delete a song to upload
                             another.
@@ -155,13 +160,13 @@ export default async function MusicModule({ circle, openTrackId, openCommentId }
                         <>
                             <TrackUploadForm circleId={circleId} albums={albums} />
                             <p className="text-sm font-medium text-gray-600">
-                                {tracksWithUrls.length} of {MAX_SONGS_PER_ARTIST} songs used
+                                {allTracks.length} of {MAX_SONGS_PER_ARTIST} songs used
                             </p>
                         </>
                     ))}
 
                 {tracksWithUrls.length === 0 ? (
-                    <p className="text-sm text-gray-500">No songs yet.</p>
+                    hiddenTracks.length === 0 && <p className="text-sm text-gray-500">No songs yet.</p>
                 ) : (
                     <>
                         <section className="flex flex-col gap-3" aria-labelledby="music-featured">
@@ -207,6 +212,34 @@ export default async function MusicModule({ circle, openTrackId, openCommentId }
                             </section>
                         )}
                     </>
+                )}
+
+                {hiddenTracks.length > 0 && (
+                    <section className="flex flex-col gap-3" aria-labelledby="music-hidden" data-testid="hidden-songs">
+                        <h3 id="music-hidden" className="text-lg font-semibold">
+                            Hidden by Peerify
+                        </h3>
+                        <p className="text-sm text-gray-600">
+                            Only you and the other admins of this profile see these songs. Nobody can find or play them.
+                        </p>
+                        <ul className="flex flex-col gap-2">
+                            {hiddenTracks.map((track) => (
+                                <li
+                                    key={track._id!.toString()}
+                                    className="flex flex-col gap-1 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm"
+                                >
+                                    <p className="m-0 font-medium text-gray-800">
+                                        {track.title}
+                                        {track.album ? <span className="text-gray-500"> · {track.album}</span> : null}
+                                    </p>
+                                    <p className="m-0 whitespace-pre-wrap text-gray-800">
+                                        <span className="font-medium">Reason:</span> {track.hiddenReason}
+                                    </p>
+                                    <p className="m-0 text-gray-600">{hiddenSongNotice(track.hiddenAt!)}</p>
+                                </li>
+                            ))}
+                        </ul>
+                    </section>
                 )}
             </div>
         </div>

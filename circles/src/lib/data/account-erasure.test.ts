@@ -31,6 +31,8 @@ const NAMES = [
     "issues",
     "tasks",
     "tracks",
+    "tracksTakenDown",
+    "trackTakedowns",
     "fundingAsks",
     "goals",
     "events",
@@ -231,7 +233,21 @@ function seed() {
     d.tracks.docs.push(
         { _id: id("artTrack"), artistProfileId: s(ART_ID), createdBy: A, originalKey: `audio/${s(ART_ID)}/t1/original.mp3`, previewKey: `audio/${s(ART_ID)}/t1/preview.mp3` },
         { _id: id("coTrack"), artistProfileId: s(CO_ID), createdBy: A, originalKey: `audio/${s(CO_ID)}/t2/original.mp3`, previewKey: `audio/${s(CO_ID)}/t2/preview.mp3`, commentCount: 2 },
+        // BACKLOG 101: a song of hers a superadmin hid (deleted with her circle), and a song in the co-run
+        // circle that she, as a superadmin, hid (stays hidden; her DID replaced).
+        { _id: id("artHidden"), artistProfileId: s(ART_ID), createdBy: A, originalKey: `audio/${s(ART_ID)}/t3/original.mp3`, previewKey: `audio/${s(ART_ID)}/t3/preview.mp3`, hiddenAt: new Date(), hiddenBy: B, hiddenReason: "rights" },
+        { _id: id("coHidden"), artistProfileId: s(CO_ID), createdBy: B, originalKey: `audio/${s(CO_ID)}/t4/original.mp3`, previewKey: `audio/${s(CO_ID)}/t4/preview.mp3`, hiddenAt: new Date(), hiddenBy: A, hiddenReason: "rights" },
     );
+    // A song of hers held aside by the emergency script, its files outside her folder (deleted by key).
+    d.tracksTakenDown.docs.push({
+        _id: id("artHeld"),
+        track: { _id: id("artHeld"), artistProfileId: s(ART_ID), createdBy: A, originalKey: "audio/legacy/held-original.mp3", previewKey: "audio/legacy/held-preview.mp3" },
+        hiddenAt: new Date(),
+        hiddenBy: "Tim",
+        hiddenReason: "private",
+    });
+    // The log of her hide as a superadmin: kept, her DID replaced.
+    d.trackTakedowns.docs.push({ _id: id("logByAlice"), trackId: s(id("coHidden")), artistProfileId: s(CO_ID), title: "Co song", action: "hide", by: A, at: new Date(), reason: "rights" });
 
     // Chat
     d.chatConversations.docs.push(
@@ -383,6 +399,12 @@ function seed() {
         `audio/${s(ART_ID)}/t1/preview.mp3`,
         `audio/${s(CO_ID)}/t2/original.mp3`,
         `audio/${s(CO_ID)}/t2/preview.mp3`,
+        `audio/${s(ART_ID)}/t3/original.mp3`,
+        `audio/${s(ART_ID)}/t3/preview.mp3`,
+        `audio/${s(CO_ID)}/t4/original.mp3`,
+        `audio/${s(CO_ID)}/t4/preview.mp3`,
+        "audio/legacy/held-original.mp3",
+        "audio/legacy/held-preview.mp3",
         `verification/${s(A_ID)}/id-front.png`,
         `verification/${s(A_ID)}/moved.pdf`,
         `verification/${s(A_ID)}/stray-no-row.png`,
@@ -418,6 +440,28 @@ const snapshot = () => JSON.stringify(NAMES.map((n) => cols[n].docs));
 describe("eraseAccount", () => {
     beforeEach(seed);
 
+    // BACKLOG 101, part 1 (2026-12-24): the app's "leave hidden songs out" filter must not make erasure
+    // miss her hidden or held-aside songs; songs she hid as a superadmin stay hidden, her DID replaced.
+    test("hidden and held-aside songs: hers are deleted with their files; her hides as a superadmin stay", async () => {
+        await eraseAccount(A);
+        expect(find("tracks", id("artHidden"))).toBeUndefined();
+        expect(find("tracksTakenDown", id("artHeld"))).toBeUndefined();
+        expect(buckets.private.has("audio/legacy/held-original.mp3")).toBe(false);
+        expect(buckets.private.has("audio/legacy/held-preview.mp3")).toBe(false);
+        expect(buckets.private.has(`audio/${s(ART_ID)}/t3/preview.mp3`)).toBe(false);
+        const coHidden = find("tracks", id("coHidden"))!;
+        expect(coHidden.hiddenBy).toBe(DELETED_USER_DID);
+        expect(coHidden.hiddenAt instanceof Date).toBe(true);
+        expect(coHidden.hiddenReason).toBe("rights");
+        expect(find("trackTakedowns", id("logByAlice"))!.by).toBe(DELETED_USER_DID);
+    });
+
+    test("the takedown log of her own song is kept (Tim's Q4, pending legal advice)", async () => {
+        cols.trackTakedowns.docs.push({ _id: id("logOfArt"), trackId: s(id("artHidden")), artistProfileId: s(ART_ID), title: "Her song", action: "hide", by: B, at: new Date(), reason: "rights" });
+        await eraseAccount(A);
+        expect(find("trackTakedowns", id("logOfArt"))!.title).toBe("Her song");
+    });
+
     test("nothing anywhere references Alice afterwards, and no file is left under her prefixes", async () => {
         const result = await eraseAccount(A);
         expect(result.found).toBe(true);
@@ -437,6 +481,8 @@ describe("eraseAccount", () => {
             [
                 `audio/${s(CO_ID)}/t2/original.mp3`,
                 `audio/${s(CO_ID)}/t2/preview.mp3`,
+                `audio/${s(CO_ID)}/t4/original.mp3`,
+                `audio/${s(CO_ID)}/t4/preview.mp3`,
                 "verification/carol-circle/proof.png",
                 `offer-photos/${s(B_ID)}/0123456789abcdef0123456789abcded.jpg`,
                 `space-photos/${s(id("bobSpace"))}/0123456789abcdef0123456789abcdeb.jpg`,

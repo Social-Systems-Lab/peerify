@@ -16,7 +16,18 @@ import {
     WithMetric,
 } from "@/models/models";
 import { getServerSettings } from "./server-settings";
-import { Circles, Members, MembershipRequests, Feeds, Posts, ChatRooms, Tracks, Comments, Reactions } from "./db";
+import {
+    Circles,
+    Members,
+    MembershipRequests,
+    Feeds,
+    Posts,
+    ChatRooms,
+    Tracks,
+    TracksTakenDown,
+    Comments,
+    Reactions,
+} from "./db";
 import { listObjectKeysByPrefix, removeObjectKeys } from "./storage";
 import { applyCircleSongs, planCircleSongs, type Col, type FileStore, type Store } from "./leftover-cleanup";
 import { ObjectId } from "mongodb";
@@ -1382,7 +1393,13 @@ export const deleteCircle = async (circleId: string): Promise<void> => {
  * code (leftover-cleanup.ts) removes the songs deleted circles left behind before this existed.
  */
 export const deleteCircleTracksAndAudio = async (circleId: string): Promise<{ tracks: number; files: number }> => {
-    const collections: Record<string, unknown> = { tracks: Tracks, comments: Comments, reactions: Reactions };
+    // tracksTakenDown: songs the emergency takedown script held aside (BACKLOG 101) go with the circle too.
+    const collections: Record<string, unknown> = {
+        tracks: Tracks,
+        tracksTakenDown: TracksTakenDown,
+        comments: Comments,
+        reactions: Reactions,
+    };
     const store: Store = (name) => {
         if (!collections[name]) throw new Error(`deleteCircleTracksAndAudio: no collection ${name}`);
         return collections[name] as Col;
@@ -1396,8 +1413,10 @@ export const deleteCircleTracksAndAudio = async (circleId: string): Promise<{ tr
     for (const error of plan.listErrors) console.error("Error listing the circle's audio folder:", error);
     const result = await applyCircleSongs(store, files, plan);
     if (result.fileError) console.error("Error deleting the circle's audio files:", result.fileError);
-    if (result.tracks > 0 || result.files > 0) {
-        console.log(`🗑️ [DB] Circle ${circleId}: deleted ${result.tracks} song(s) and ${result.files} audio file(s)`);
+    if (result.tracks > 0 || result.held > 0 || result.files > 0) {
+        console.log(
+            `🗑️ [DB] Circle ${circleId}: deleted ${result.tracks + result.held} song(s) and ${result.files} audio file(s)`,
+        );
     }
     return { tracks: result.tracks, files: result.files };
 };

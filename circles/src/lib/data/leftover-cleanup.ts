@@ -83,6 +83,9 @@ export const conversationKind = (c: Record<string, any>) => {
 export type SongsPlan = {
     circleIds: string[];
     tracks: Doc[];
+    // Rows the emergency takedown script moved aside (tracksTakenDown, BACKLOG 101): { _id, track }, the
+    // song row kept whole. They go with their circle like any song, files included.
+    held: Doc[];
     comments: Doc[];
     reactions: Doc[];
     privateKeys: string[];
@@ -96,7 +99,7 @@ export type SongsPlan = {
  *  reported in listErrors; the songs' own keys are still planned. */
 export const planCircleSongs = async (store: Store, files: FileStore, circleIds: string[]): Promise<SongsPlan> => {
     const ids = [...new Set(circleIds.filter(Boolean))];
-    const plan: SongsPlan = { circleIds: ids, tracks: [], comments: [], reactions: [], privateKeys: [], bytes: 0, listErrors: [] };
+    const plan: SongsPlan = { circleIds: ids, tracks: [], held: [], comments: [], reactions: [], privateKeys: [], bytes: 0, listErrors: [] };
     if (ids.length === 0) return plan;
     plan.tracks = await store("tracks")
         .find(
@@ -104,7 +107,12 @@ export const planCircleSongs = async (store: Store, files: FileStore, circleIds:
             { projection: { _id: 1, artistProfileId: 1, originalKey: 1, previewKey: 1, createdAt: 1 } },
         )
         .toArray();
-    const trackIds = strs(plan.tracks);
+    // Hidden songs (hiddenAt, BACKLOG 101) are found above like any other: this reads the collection
+    // directly, without track.ts's NOT_HIDDEN filter. Held-aside rows are in their own collection.
+    plan.held = await store("tracksTakenDown")
+        .find({ "track.artistProfileId": { $in: idVariants(ids) } }, { projection: { _id: 1, track: 1 } })
+        .toArray();
+    const trackIds = [...strs(plan.tracks), ...strs(plan.held)];
     if (trackIds.length > 0) {
         let frontier = await store("comments")
             .find({ trackId: { $in: idVariants(trackIds) } }, { projection: { _id: 1 } })
@@ -133,7 +141,7 @@ export const planCircleSongs = async (store: Store, files: FileStore, circleIds:
             .toArray();
     }
     const sizes = new Map<string, number>();
-    for (const t of plan.tracks) {
+    for (const t of [...plan.tracks, ...plan.held.map((h) => h.track ?? {})]) {
         for (const k of [t.originalKey, t.previewKey]) if (typeof k === "string" && k) sizes.set(k, sizes.get(k) ?? 0);
     }
     for (const id of ids) {
@@ -148,12 +156,12 @@ export const planCircleSongs = async (store: Store, files: FileStore, circleIds:
     return plan;
 };
 
-export type SongsResult = { tracks: number; comments: number; reactions: number; files: number; fileError?: string };
+export type SongsResult = { tracks: number; held: number; comments: number; reactions: number; files: number; fileError?: string };
 
 /** Files first; a storage failure is reported (fileError) and the rows are still deleted, as
  *  deleteCircle has always done (a song row pointing at nothing is worse than an unused file). */
 export const applyCircleSongs = async (store: Store, files: FileStore, plan: SongsPlan): Promise<SongsResult> => {
-    const result: SongsResult = { tracks: 0, comments: 0, reactions: 0, files: 0 };
+    const result: SongsResult = { tracks: 0, held: 0, comments: 0, reactions: 0, files: 0 };
     try {
         result.files = await files.removePrivate(plan.privateKeys);
     } catch (error) {
@@ -164,6 +172,7 @@ export const applyCircleSongs = async (store: Store, files: FileStore, plan: Son
     result.reactions = await byIds("reactions", plan.reactions);
     result.comments = await byIds("comments", plan.comments);
     result.tracks = await byIds("tracks", plan.tracks);
+    result.held = await byIds("tracksTakenDown", plan.held);
     return result;
 };
 
@@ -238,6 +247,11 @@ export const planLeftoverCleanup = async (store: Store, files: FileStore): Promi
         .toArray();
     const circleMembers = await store("members").find({}, { projection: { _id: 1, userDid: 1, circleId: 1 } }).toArray();
     const tracks = await store("tracks").find({}, { projection: { _id: 1, artistProfileId: 1, originalKey: 1, previewKey: 1 } }).toArray();
+    // Held-aside songs (tracksTakenDown, BACKLOG 101) count as songs: their circle's leftovers are
+    // planned, and their files aren't listed as unused.
+    const heldTracks = (await store("tracksTakenDown").find({}, { projection: { _id: 1, track: 1 } }).toArray())
+        .map((h) => h.track)
+        .filter((t): t is Doc => !!t && typeof t === "object");
     let audioFiles: StoredFile[] | { error: string };
     try {
         audioFiles = await files.listPrivate("audio/");
@@ -326,7 +340,7 @@ export const planLeftoverCleanup = async (store: Store, files: FileStore): Promi
 
     // --- Songs (B1–B4) and files no song uses (B5) ---------------------------------------------
     const folderOf = (key: string) => key.split("/")[1] ?? "";
-    const songCircles = new Set(tracks.map((t) => str(t.artistProfileId)).filter((id) => id && !circleById.has(id)));
+    const songCircles = new Set([...tracks, ...heldTracks].map((t) => str(t.artistProfileId)).filter((id) => id && !circleById.has(id)));
     const folderOnly = new Set<string>();
     if (!("error" in audioFiles)) {
         for (const f of audioFiles) {
@@ -339,7 +353,7 @@ export const planLeftoverCleanup = async (store: Store, files: FileStore): Promi
     if ("error" in audioFiles) {
         unusedAudio = { error: audioFiles.error };
     } else {
-        const used = new Set(tracks.flatMap((t) => [t.originalKey, t.previewKey]).filter(Boolean));
+        const used = new Set([...tracks, ...heldTracks].flatMap((t) => [t.originalKey, t.previewKey]).filter(Boolean));
         unusedAudio = audioFiles
             .filter((f) => !used.has(f.key) && circleById.has(folderOf(f.key)))
             .map((f) => {
@@ -399,6 +413,7 @@ export const planTotal = (p: CleanupPlan): number =>
     p.memberCircleIds.length +
     p.publicKeys.length +
     p.songs.tracks.length +
+    p.songs.held.length +
     p.songs.comments.length +
     p.songs.reactions.length +
     p.songs.privateKeys.length;
@@ -445,6 +460,7 @@ export const applyLeftoverCleanup = async (store: Store, files: FileStore, plan:
     await byIds("chatMessageDocs", "chatMessageDocs", d.chatMessageDocs);
     await byIds("chatConversations", "chatConversations", d.chatConversations);
     await byIds("tracks", "tracks", plan.songs.tracks);
+    await byIds("tracksTakenDown", "tracksTakenDown", plan.songs.held);
     await byIds("members", "members", d.members);
 
     for (const id of plan.threadStarterIds) {
@@ -501,7 +517,8 @@ export const formatPlan = (p: CleanupPlan, mode: "dry run" | "deleted"): string 
         `A8 Their emoji reactions removed from ${L.a8MessagesWithTheirReactions.length} message(s); ${d.chatReactions.length} reaction rows on deleted messages`,
         `   Also: ${d.messageEmailReminders.length} message email reminders; ${p.threadStarterIds.length} thread reply counts recounted; ${p.publicKeys.length} attachment file(s) of deleted messages`,
         `   Messages deleted in all (A1 + A2 + A7 + replies): ${d.chatMessageDocs.length}; chats deleted (A2 + A7): ${d.chatConversations.length}`,
-        `B1 Songs of deleted artist circles: ${songs.tracks.length} from ${p.songDeletedCircles} circle(s) (uploaded ${range(rangeOf(songs.tracks.map((t) => t.createdAt)))})`,
+        `B1 Songs of deleted artist circles: ${songs.tracks.length} from ${p.songDeletedCircles} circle(s) (uploaded ${range(rangeOf(songs.tracks.map((t) => t.createdAt)))})` +
+            (songs.held.length ? `; plus ${songs.held.length} held aside by the emergency takedown script` : ""),
         `B2 On those songs: ${songs.comments.length} comments and replies, ${songs.reactions.length} reactions`,
         `B3+B4 Audio files: ${songs.privateKeys.length} (${size(songs.bytes)}), including the folders of ${p.songFolderOnlyCircles} deleted circle(s) with no song row` +
             (songs.listErrors.length ? `; ${songs.listErrors.length} folder(s) could not be listed: ${songs.listErrors[0]}` : ""),

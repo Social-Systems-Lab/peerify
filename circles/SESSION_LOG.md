@@ -12,6 +12,7 @@ Live at: https://peerify.one  ·  Staging: https://staging.peerify.one
   5. `758a3765`: personal location stopgap (part of 99).
   6. `1bdec9b2`: as above.
 - **Holiday plan: no prod deploys 23 December – 2 January.**
+- **Music rights (2026-12-24): BACKLOG 101 Part 1, superadmin "Hide song", built on `staging` (three commits: emergency script, BACKLOG 101, Part 1); not deployed.** Staging checklist and Postmark drafts in `20261224-takedown-build.tar.gz`. Parts 2, 3 and 4 not started; the release order is Parts 1 and 4, then 2 and 3.
 - **January prep (2026-12-22, cont.): BACKLOG 96 venue count script (`scripts/count-venue-locations.mongosh.js`, read-only, counts only, fake-mongosh tested; not run) and the 96/97 build plan (`docs/VENUE_LOCATION_PLAN.md`).** Report `20261222-january-prep.tar.gz`.
 - **January's first items, in order:** BACKLOG 96/97 (one public location, meeting spots, space types, venue pins), 99 ("Your area" + the clean-up script), 23/24 (messaging as a profile), 74 (Now listening).
 - **Closed:** Tim's iPhone fade test passed (lock screen and silent switch; `SONG_FADES_ON_IOS` stays `true`). The prod follower-count repair is done: Tim's dry run when `4a8d17f0` was released found 135 circles, 0 off, nothing to apply.
@@ -117,6 +118,35 @@ Live at: https://peerify.one  ·  Staging: https://staging.peerify.one
   - The followers/Team card staging checks were run by Tim on 2026-11-07, before the prod release. All passed.
   - **Venue contacts in notifications:** prod count 0 (2026-11-06 07:26Z).
   - **Reports:** `20261107-1225-r3-medium` and `-final`, `20261107-1548-followers-count-only` and `-final`. See the two 2026-11-07 entries.
+
+---
+
+## 2026-12-24 — Music rights: BACKLOG 101 Part 1 (superadmin takedown), staging only
+
+**Tim's request:** build Part 1 from the music rights plan (`20261224-music-rights-plan`), on staging only; prod stays paused. Tim's answers Q1–Q7 and the release order are in BACKLOG 101.
+
+- **Hiding:** superadmins (`isAdmin`, no role in the circle needed) get **Hide song** in every song ⋯ menu. The dialog has two fields:
+  - a reason the artist sees, with a warning not to name the reporter;
+  - an optional private note.
+
+  The song row gets `hiddenAt`, `hiddenBy` and `hiddenReason`. Each hide and restore is logged in `trackTakedowns`, with `source` "app" or "emergency-script".
+- **Hidden everywhere:** `track.ts` and `track-favorites.ts` leave hidden songs out by default (`NOT_HIDDEN`). That covers the Music tab, About (Main too), Discover, the map, play links, Playlist, stars, comments, ovations and share previews. The audio route checks the song on every request, so a link signed before the hide stops working.
+- **The artist's admins:**
+  - they see the song under "Hidden by Peerify" with the reason, but no player and no menu;
+  - they can't edit, delete or feature it (`SONG_HIDDEN_LOCKED`);
+  - it still counts toward the 12-song limit;
+  - they get a bell notification and an email (`song-hidden` / `song-restored`) on hide and on restore. These never contain the private note or the superadmin's name.
+- **Admin → Hidden songs:** shows the artist, reason, note, date and log, plus **Restore…**, which needs a note.
+- **Deleting:**
+  - deleting a profile or account also deletes its hidden songs and the songs held aside in `tracksTakenDown`, with their files;
+  - account erasure replaces the person's DID in `hiddenBy` and in the takedown log, and keeps the log (Q4).
+- **`scripts/migrate-emergency-takedowns.mongosh.js`** (not run): moves a song held aside by `takedown-song.mongosh.js` into the app's hide. The old `TAKEDOWN_REASON` becomes the private note; `ARTIST_REASON` is written fresh.
+- **Tests:**
+  - `track-takedown.test.tsx` (19): leak tests 1–10, plus hide and restore;
+  - deletion tests added to `delete-circle-tracks`, `leftover-cleanup` and `account-erasure`;
+  - 15 mutation checks: all caught, two of them only together (the two Music-tab guards back each other up).
+  - `fake-db` gains `distinct`.
+- Not deployed; no database command run.
 
 ---
 

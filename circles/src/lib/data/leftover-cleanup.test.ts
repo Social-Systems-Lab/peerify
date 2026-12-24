@@ -55,6 +55,7 @@ const NAMES = [
     "messageEmailReminders",
     "members",
     "tracks",
+    "tracksTakenDown",
     "comments",
     "reactions",
 ] as const;
@@ -301,6 +302,31 @@ describe("--delete", () => {
         expect(error?.message).toBe("storage down");
         expect(writes.filter((w) => !w.endsWith(".remove"))).toEqual([]);
         expect(ids("chatMessageDocs").length).toBe(10);
+    });
+});
+
+// BACKLOG 101 (2026-12-24): songs the emergency takedown script held aside (tracksTakenDown, { _id, track })
+// count as songs: a deleted circle's held song goes with its files; a living circle's held song stays, and
+// its files are not listed as unused (B5).
+describe("held-aside songs", () => {
+    test("a deleted circle's held song and files go; a living circle's stay and aren't listed as unused", async () => {
+        const HELD_GONE = oid();
+        const HELD_LIVE = oid();
+        cols.tracksTakenDown.docs.push(
+            { _id: HELD_GONE, track: { _id: HELD_GONE, artistProfileId: String(DELETED_ARTIST), previewKey: audio(DELETED_ARTIST, "h/preview.mp3") } },
+            { _id: HELD_LIVE, track: { _id: HELD_LIVE, artistProfileId: String(ARTIST), previewKey: audio(ARTIST, "h/preview.mp3") } },
+        );
+        bucket.set(audio(DELETED_ARTIST, "h/preview.mp3"), { size: 1, lastModified: at("2026-12-01") });
+        bucket.set(audio(ARTIST, "h/preview.mp3"), { size: 1, lastModified: at("2026-12-01") });
+        const plan = (await dryRun()).plan;
+        expect(plan.songs.held.map((h: any) => String(h._id))).toEqual([String(HELD_GONE)]);
+        const unused = plan.unusedAudio as { circleHandle: string }[];
+        expect(unused.length).toBe(1); // only z/original.mp3, as before
+        const out = await runLeftoverCleanup(store, files, { mode: "delete", expectTotal: planTotal(plan) });
+        expect(out.ok).toBe(true);
+        expect(ids("tracksTakenDown")).toEqual([String(HELD_LIVE)]);
+        expect(bucket.has(audio(DELETED_ARTIST, "h/preview.mp3"))).toBe(false);
+        expect(bucket.has(audio(ARTIST, "h/preview.mp3"))).toBe(true);
     });
 });
 
