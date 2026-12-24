@@ -3,6 +3,7 @@ import fs from "fs";
 import path from "path";
 import type { Metadata } from "next";
 import RichText from "@/components/modules/feeds/RichText";
+import LegalPageLinks from "@/components/pages/legal-page-links";
 
 export const metadata: Metadata = { title: "Terms of Service" };
 
@@ -16,6 +17,7 @@ export default function TermsPage() {
             <div className="formatted break-words">
                 <RichText content={content} />
             </div>
+            <LegalPageLinks current="/terms" />
         </div>
     );
 }

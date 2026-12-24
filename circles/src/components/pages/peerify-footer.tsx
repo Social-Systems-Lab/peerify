@@ -17,6 +17,7 @@ export default function PeerifyFooter() {
                 <Link href="/discover">Discover</Link>
                 <Link href="/privacy">Privacy</Link>
                 <Link href="/terms">Terms</Link>
+                <Link href="/music-rights">Music rights</Link>
                 <a href="https://peerify.net" target="_blank" rel="noopener noreferrer">peerify.net</a>
             </nav>
             <p className={"footerNote"}>

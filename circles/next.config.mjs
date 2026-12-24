@@ -23,10 +23,12 @@ const nextConfig = {
     // on where the checkout lives. With this, it is always .next/standalone/server.js.
     outputFileTracingRoot: path.dirname(fileURLToPath(import.meta.url)),
     allowedDevOrigins,
-    // /privacy and /terms read their markdown with fs at request time; make sure standalone ships it.
+    // /privacy, /terms and /music-rights read their markdown with fs at request time; make sure
+    // standalone ships it.
     outputFileTracingIncludes: {
         "/privacy": ["./src/content/privacy-policy.md"],
         "/terms": ["./src/content/terms.md"],
+        "/music-rights": ["./src/content/music-rights.md"],
     },
     images: {
         remotePatterns: [

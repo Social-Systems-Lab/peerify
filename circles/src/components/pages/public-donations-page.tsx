@@ -127,6 +127,7 @@ export default function PublicDonationsPage() {
                                 <a href="https://www.socialsystems.io/contact/">Contact</a>
                                 <a href="/privacy">Privacy</a>
                                 <a href="/terms">Terms</a>
+                                <a href="/music-rights">Music rights</a>
                             </div>
                         </div>
                     </div>
