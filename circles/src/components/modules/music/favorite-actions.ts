@@ -32,18 +32,19 @@ export async function setTrackFavoriteAction(trackId: string, favorite: boolean)
 // Playlist is open can't be started from it.
 export async function getPlaylistStreamUrlAction(
     trackId: string,
-): Promise<{ success: true; streamUrl: string } | { success: false; message: string }> {
+): Promise<{ success: true; streamUrl: string } | { success: false; unavailable: boolean; message: string }> {
+    // unavailable: false when asking failed (try again), as getSongStreamUrlAction.
     const userDid = await getAuthenticatedUserDid();
     if (!userDid || typeof trackId !== "string") {
-        return { success: false, message: "This song isn't available" };
+        return { success: false, unavailable: true, message: "This song isn't available" };
     }
     try {
         const streamUrl = await getPlaylistStreamUrl(userDid, trackId);
-        if (!streamUrl) return { success: false, message: "This song isn't available right now." };
+        if (!streamUrl) return { success: false, unavailable: true, message: "This song isn't available right now." };
         return { success: true, streamUrl };
     } catch (error) {
         console.error("getPlaylistStreamUrlAction failed", error);
-        return { success: false, message: "Couldn't start the song. Please try again." };
+        return { success: false, unavailable: false, message: "Couldn't start the song. Please try again." };
     }
 }
 

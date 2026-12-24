@@ -100,7 +100,8 @@ export const TrackRow: React.FC<TrackRowProps> = ({
     const [isPlaying, setIsPlaying] = useState(false);
     // Play asks for a fresh link (item 82, use-fresh-song-play.ts). The audio won't load (e.g. its file
     // is missing): grey button and "not available", as everywhere.
-    const { isUnavailable, togglePlay } = useFreshSongPlay(trackId, audioRef);
+    // While it loads, or checks a song whose details didn't load: a spinner, never "not available".
+    const { isUnavailable, isLoading, isChecking, togglePlay } = useFreshSongPlay(trackId, audioRef);
     const [showComments, setShowComments] = useState(!!openComments);
     const [commentCount, setCommentCount] = useState(initialCommentCount);
     const [unread, setUnread] = useState(unreadCommentCount ?? 0);
@@ -180,8 +181,15 @@ export const TrackRow: React.FC<TrackRowProps> = ({
                     onClick={() => void togglePlay()}
                     disabled={isUnavailable}
                     aria-label={
-                        isUnavailable ? `${title} isn't available` : isPlaying ? `Pause ${title}` : `Play ${title}`
+                        isUnavailable
+                            ? `${title} isn't available`
+                            : isChecking
+                              ? `Loading ${title}`
+                              : isPlaying
+                                ? `Pause ${title}`
+                                : `Play ${title}`
                     }
+                    aria-busy={isLoading || isChecking || undefined}
                     // The compact rows' colours: pale orange, solid orange on hover and while playing, grey
                     // only when the song can't be played. 40px here, for a thumb.
                     className={cn(
@@ -193,7 +201,7 @@ export const TrackRow: React.FC<TrackRowProps> = ({
                               : "bg-orange-100 text-orange-700 hover:bg-[#FE801B] hover:text-white group-hover:bg-[#FE801B] group-hover:text-white",
                     )}
                 >
-                    {fadeWait ? (
+                    {fadeWait || isLoading || isChecking ? (
                         <Loader2 className="h-4 w-4 animate-spin" />
                     ) : isPlaying ? (
                         <Pause className="h-4 w-4" />

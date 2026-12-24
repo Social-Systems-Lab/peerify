@@ -13,7 +13,12 @@ import { Loader2, Pause, Play } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useExclusiveAudio, useSongFadeWait } from "@/lib/audio/use-exclusive-audio";
 import { useToast } from "@/components/ui/use-toast";
-import { SONG_UNAVAILABLE_LABEL, SONG_UNAVAILABLE_TOAST } from "@/lib/peerify/song-availability";
+import {
+    checkSongLink,
+    SONG_LOAD_FAILED_TOAST,
+    SONG_UNAVAILABLE_LABEL,
+    SONG_UNAVAILABLE_TOAST,
+} from "@/lib/peerify/song-availability";
 import type { PlaylistItem } from "@/lib/data/track-favorites";
 import { TrackFavoriteButton } from "./track-favorite-button";
 import { getPlaylistStreamUrlAction } from "./favorite-actions";
@@ -35,7 +40,8 @@ export const formatTime = (seconds?: number): string | null => {
 // play() was cut short by a pause or a new source (e.g. another song was tapped): not an error.
 export const isInterrupted = (error: unknown): boolean => error instanceof Error && error.name === "AbortError";
 
-// The browser couldn't load the audio at all (missing file, refused or expired link).
+// The browser couldn't load the audio at all: a missing file, a refused or expired link, or a slow or
+// dropped connection. Only a check with the audio server (checkSongLink) tells a missing song apart.
 export const isUnplayableSource = (error: unknown, el?: HTMLAudioElement | null): boolean =>
     (error instanceof Error && error.name === "NotSupportedError") || !!el?.error;
 
@@ -95,10 +101,21 @@ export const PlaylistRow: React.FC<PlaylistRowProps> = ({ item, onRemoved, onRes
         };
     }, [audioRef]);
 
+    // Couldn't load (connection, server busy): the next tap asks for a fresh link.
+    const loadFailed = () => {
+        linkFailedRef.current = true;
+        toast({ ...SONG_LOAD_FAILED_TOAST, variant: "destructive" });
+    };
+
     // Ask the server for a fresh, checked stream URL and start it. `resumeAt` keeps the place when a
     // paused song's old link has expired.
     const startFresh = async (el: HTMLAudioElement, resumeAt?: number) => {
-        const result = await getPlaylistStreamUrlAction(item.trackId);
+        // Asking failed (offline, server error): try again, the song may well be there (2026-12-24).
+        const result = await getPlaylistStreamUrlAction(item.trackId).catch(() => null);
+        if (!result || (!result.success && !result.unavailable)) {
+            loadFailed();
+            return;
+        }
         if (!result.success) {
             setIsUnavailable(true);
             toast({ title: "Can't play this song", description: result.message, variant: "destructive" });
@@ -142,13 +159,15 @@ export const PlaylistRow: React.FC<PlaylistRowProps> = ({ item, onRemoved, onRes
             // Another song started (or this one was paused) before this one got going: nothing wrong.
             if (isInterrupted(error)) return;
             console.error("Playlist play failed", error);
-            if (isUnplayableSource(error, el)) {
-                // The server said yes but the file wouldn't load: don't offer "try again" for it.
+            // The server said yes but the audio wouldn't load: "not available" only if the audio server
+            // says it's missing (a 404); a slow or dropped connection gets "try again".
+            const link = el.src;
+            if (isUnplayableSource(error, el) && link && (await checkSongLink(link)) === "missing") {
                 setIsUnavailable(true);
                 toast({ ...SONG_UNAVAILABLE_TOAST, variant: "destructive" });
                 return;
             }
-            toast({ title: "Can't play this song", description: "Please try again.", variant: "destructive" });
+            loadFailed();
         } finally {
             setIsLoading(false);
         }

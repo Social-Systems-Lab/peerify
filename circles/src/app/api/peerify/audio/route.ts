@@ -14,6 +14,7 @@ import { Readable } from "stream";
 import { verifyAudioToken } from "@/lib/audio/audio-token";
 import { getPrivateObjectStream, statPrivateObject } from "@/lib/data/storage";
 import { isTrackStreamable } from "@/lib/data/track";
+import { isMissingObjectError } from "@/lib/storage/miss-limiter";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -81,6 +82,14 @@ export async function GET(req: NextRequest) {
         });
     } catch (err) {
         console.error("[peerify audio stream] failed", { key, err });
-        return NextResponse.json({ error: "Audio fetch failed" }, { status: 404 });
+        // 404 only for a file that really is missing: the song rows say "not available" for a 404 only
+        // (lib/peerify/song-availability.ts). Storage slow or down is a 503: worth another try.
+        if (isMissingObjectError(err)) {
+            return NextResponse.json({ error: "Audio fetch failed" }, { status: 404 });
+        }
+        return NextResponse.json(
+            { error: "Audio temporarily unavailable" },
+            { status: 503, headers: { "Retry-After": "5" } },
+        );
     }
 }

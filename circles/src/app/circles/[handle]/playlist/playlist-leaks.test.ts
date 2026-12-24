@@ -354,7 +354,11 @@ describe("playing from the Playlist uses the session only", () => {
         missingAudioKeys.add(key);
         try {
             const result = await getPlaylistStreamUrlAction(SONG);
-            expect(result).toEqual({ success: false, message: "This song isn't available right now." });
+            expect(result).toEqual({
+                success: false,
+                unavailable: true,
+                message: "This song isn't available right now.",
+            });
         } finally {
             missingAudioKeys.delete(key);
         }

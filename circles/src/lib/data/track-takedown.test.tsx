@@ -66,9 +66,14 @@ mock.module("@/lib/audio/audio-token", () => ({
     },
 }));
 const realStorage = await import("@/lib/data/storage");
+// Set to make storage fail: MinIO's "no such object", or anything else (slow, down).
+let storageError: unknown = null;
 mock.module("@/lib/data/storage", () => ({
     ...realStorage,
-    statPrivateObject: async () => ({ size: 3 }),
+    statPrivateObject: async () => {
+        if (storageError) throw storageError;
+        return { size: 3 };
+    },
     getPrivateObjectStream: async () => Readable.from([Buffer.from("mp3")]),
 }));
 type Sent = { to: string; templateAlias: string; templateModel: Record<string, string> };
@@ -170,6 +175,7 @@ const hide = async () => {
 };
 
 beforeEach(async () => {
+    storageError = null;
     seed();
     await hide();
 });
@@ -266,6 +272,26 @@ describe("6. Audio route", () => {
             1,
         );
         expect((await get(`tok|${VISIBLE}|${key(VISIBLE)}`)).status).toBe(404);
+    });
+});
+
+describe("6b. Audio route: missing file vs storage trouble (2026-12-24)", () => {
+    const get = (token: string) =>
+        audioGET(new NextRequest(`http://localhost/api/peerify/audio?t=${encodeURIComponent(token)}`));
+    const link = `tok|${VISIBLE}|audio/${ARTIST}/${VISIBLE}/preview.mp3`;
+
+    test("the file is missing in storage: 404 (the rows say 'not available')", async () => {
+        storageError = Object.assign(new Error("Not Found"), { code: "NotFound" });
+        expect((await get(link)).status).toBe(404);
+        storageError = Object.assign(new Error("The specified key does not exist."), { code: "NoSuchKey" });
+        expect((await get(link)).status).toBe(404);
+    });
+
+    test("storage slow or down: 503 with Retry-After (the rows say 'try again')", async () => {
+        storageError = Object.assign(new Error("connect ETIMEDOUT"), { code: "ETIMEDOUT" });
+        const response = await get(link);
+        expect(response.status).toBe(503);
+        expect(response.headers.get("Retry-After")).toBe("5");
     });
 });
 

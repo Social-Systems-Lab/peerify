@@ -11,6 +11,8 @@ import { useJustHiddenSongs } from "@/components/modules/music/just-hidden-songs
 import { CirclePicture } from "@/components/modules/circles/circle-picture";
 import { CirclePreview } from "@/components/layout/content-preview";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { useToast } from "@/components/ui/use-toast";
+import { checkSongLink, SONG_LOAD_FAILED_TOAST } from "@/lib/peerify/song-availability";
 import type { DiscoverArtist } from "./actions";
 
 type ArtistCardProps = {
@@ -154,6 +156,9 @@ function ArtistCardPlayButton({
     const [status, setStatus] = useState<"idle" | "loading" | "ready" | "unavailable">("idle");
     const [track, setTrack] = useState<TrackPreview | null>(null);
     const [isPlaying, setIsPlaying] = useState(false);
+    const { toast } = useToast();
+    // 2026-12-24: a slow or dropped connection is "try again", never "Music not available".
+    const loadFailed = () => toast({ ...SONG_LOAD_FAILED_TOAST, variant: "destructive" });
     const audioRef = useExclusiveAudio();
     // BACKLOG 76: "loading" while the song it replaced fades out.
     const fadeWait = useSongFadeWait(audioRef);
@@ -213,9 +218,15 @@ function ArtistCardPlayButton({
         if (status === "idle") {
             setStatus("loading");
             autoPlayOnLoadRef.current = true;
-            // The action already returns [] for server-side errors; this catch covers the request
-            // itself failing (e.g. offline), which would otherwise leave the spinner stuck.
-            const tracks = await getTracksForCirclePreviewAction(circleId).catch(() => [] as TrackPreview[]);
+            // The action already returns [] for server-side errors. The request itself failing (e.g.
+            // offline, a slow connection giving up) is "try again": back to idle, so the next tap asks again.
+            const tracks = await getTracksForCirclePreviewAction(circleId).catch(() => null);
+            if (!tracks) {
+                autoPlayOnLoadRef.current = false;
+                setStatus("idle");
+                loadFailed();
+                return;
+            }
             const first = tracks[0] ?? null;
             if (!first) {
                 autoPlayOnLoadRef.current = false;
@@ -236,7 +247,11 @@ function ArtistCardPlayButton({
         // carries on (a fresh link, from the same place, if its own has expired); starting again
         // after the end asks for a fresh link.
         const startFresh = async (resumeAt?: number) => {
-            const result = await getSongStreamUrlAction(track.id);
+            const result = await getSongStreamUrlAction(track.id).catch(() => null);
+            if (!result || (!result.success && !result.unavailable)) {
+                loadFailed();
+                return;
+            }
             if (!result.success) {
                 setStatus("unavailable");
                 return;
@@ -258,7 +273,11 @@ function ArtistCardPlayButton({
             }
             await startFresh(partWay || el.error ? el.currentTime : undefined);
         } catch (error) {
-            if (!isInterrupted(error)) setStatus("unavailable");
+            if (isInterrupted(error)) return;
+            // "Music not available" only when the audio server says the song is missing (a 404).
+            const link = el.src;
+            if (link && (await checkSongLink(link)) === "missing") setStatus("unavailable");
+            else loadFailed();
         }
     };
 
