@@ -13,6 +13,7 @@ import { Circle, UserPrivate } from "@/models/models";
 import { useExclusiveAudio, useSongFadeWait } from "@/lib/audio/use-exclusive-audio";
 import { SongSeekBar } from "./song-seek-bar";
 import { SONG_UNAVAILABLE_LABEL } from "@/lib/peerify/song-availability";
+import { useIsJustHidden } from "./just-hidden-songs";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { SongCommentsPanel } from "./song-comments-panel";
 import { markSongCommentsSeenAction } from "./comment-actions";
@@ -156,6 +157,10 @@ export const TrackRow: React.FC<TrackRowProps> = ({
     }, [audioRef]);
 
     const details = [duration, isUnavailable ? SONG_UNAVAILABLE_LABEL : null].filter(Boolean).join(" · ");
+
+    // Just hidden by a superadmin on this page (just-hidden-songs.ts): gone at once, and its audio stops.
+    const isJustHidden = useIsJustHidden(trackId);
+    if (isJustHidden) return null;
 
     return (
         <li

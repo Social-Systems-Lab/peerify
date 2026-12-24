@@ -7,6 +7,7 @@
 import React, { useState } from "react";
 import type { PlaylistItem } from "@/lib/data/track-favorites";
 import PlaylistRow from "./playlist-row";
+import { useJustHiddenSongs } from "./just-hidden-songs";
 
 type PlaylistProps = {
     items: PlaylistItem[];
@@ -15,7 +16,9 @@ type PlaylistProps = {
 export const Playlist: React.FC<PlaylistProps> = ({ items }) => {
     // Rows taken out stay known here, so Undo can put them back in place.
     const [removed, setRemoved] = useState<Set<string>>(new Set());
-    const visible = items.filter((item) => !removed.has(item.trackId));
+    // Also leaves out a song a superadmin just hid here (just-hidden-songs.ts).
+    const justHidden = useJustHiddenSongs();
+    const visible = items.filter((item) => !removed.has(item.trackId) && !justHidden.has(item.trackId));
 
     const setRowRemoved = (trackId: string, isRemoved: boolean) =>
         setRemoved((prev) => {

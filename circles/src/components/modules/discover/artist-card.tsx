@@ -7,6 +7,7 @@ import { useExclusiveAudio, useSongFadeWait } from "@/lib/audio/use-exclusive-au
 import { cancelFade, fadeOutPlayingAudio } from "@/lib/audio/fade";
 import { getTracksForCirclePreviewAction, TrackPreview } from "@/components/modules/circles/map-explorer-actions";
 import { getSongStreamUrlAction } from "@/components/modules/music/song-stream-actions";
+import { useJustHiddenSongs } from "@/components/modules/music/just-hidden-songs";
 import { CirclePicture } from "@/components/modules/circles/circle-picture";
 import { CirclePreview } from "@/components/layout/content-preview";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -187,6 +188,17 @@ function ArtistCardPlayButton({
             audioRef.current?.play();
         }
     }, [track, audioRef]);
+
+    // The song it loaded was just hidden by a superadmin on this page (just-hidden-songs.ts): stop it and
+    // forget it, so the next tap asks the server again (which leaves hidden songs out).
+    const justHidden = useJustHiddenSongs();
+    useEffect(() => {
+        if (!track || !justHidden.has(track.id)) return;
+        audioRef.current?.pause();
+        autoPlayOnLoadRef.current = false;
+        setTrack(null);
+        setStatus("idle");
+    }, [justHidden, track, audioRef]);
 
     if (hasPlayableTracks === false) {
         return <UnavailablePlayButton label="No music uploaded yet" />;

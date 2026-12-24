@@ -23,6 +23,7 @@ import {
     TAKEDOWN_REASON_MAX_LENGTH,
 } from "@/lib/peerify/song-takedown";
 import { hideSongAction } from "./song-takedown-actions";
+import { useSetSongJustHidden } from "./just-hidden-songs";
 
 type SongHideDialogProps = {
     trackId: string;
@@ -40,6 +41,7 @@ export const SongHideDialog: React.FC<SongHideDialogProps> = ({ trackId, title, 
     const [isPending, startTransition] = useTransition();
     const [reason, setReason] = useState("");
     const [note, setNote] = useState("");
+    const setJustHidden = useSetSongJustHidden();
 
     const handleHide = () => {
         startTransition(async () => {
@@ -49,6 +51,8 @@ export const SongHideDialog: React.FC<SongHideDialogProps> = ({ trackId, title, 
                 setReason("");
                 setNote("");
                 onOpenChange(false);
+                // Gone from every song list on this page at once; the refresh catches up the rest.
+                setJustHidden(trackId, true);
                 router.refresh();
             } else {
                 toast({

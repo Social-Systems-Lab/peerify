@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState, useTransition } from "react";
 import Link from "next/link";
 import { getHiddenSongsAction, restoreSongAction } from "@/components/modules/music/song-takedown-actions";
+import { useSetSongJustHidden } from "@/components/modules/music/just-hidden-songs";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -23,6 +24,7 @@ const byName = (by: HiddenSongItem["log"][number]["by"]) =>
 
 export default function HiddenSongsTab() {
     const [items, setItems] = useState<HiddenSongItem[]>([]);
+    const setJustHidden = useSetSongJustHidden();
     const [isLoading, setIsLoading] = useState(true);
     const [restoring, setRestoring] = useState<string | null>(null);
     const [restoreNote, setRestoreNote] = useState("");
@@ -51,6 +53,7 @@ export default function HiddenSongsTab() {
                 ...(result.success ? {} : { variant: "destructive" as const }),
             });
             if (result.success) {
+                setJustHidden(trackId, false);
                 setRestoring(null);
                 setRestoreNote("");
                 await load();
