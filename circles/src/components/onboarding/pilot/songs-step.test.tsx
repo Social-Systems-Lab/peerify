@@ -39,4 +39,12 @@ describe("onboarding songs step", () => {
     test("the titles are listed", () => {
         expect(render(2)).toContain("Song 2");
     });
+
+    // BACKLOG 101 Part 4 (2026-12-24): the same rights wording and link as on the Music tab.
+    test("the upload form has the new rights wording and the 'What can I upload?' link", () => {
+        const html = render(0);
+        expect(html).toContain("I made this music, or I have permission from everyone who owns the rights to it.");
+        expect(html).toContain("Covers and samples need written permission, unless the original is out of copyright.");
+        expect(html).toContain('href="/music-rights#what-you-can-upload" target="_blank"');
+    });
 });

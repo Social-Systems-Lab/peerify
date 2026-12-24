@@ -10,7 +10,14 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { useToast } from "@/components/ui/use-toast";
 import { uploadTrackAction } from "./actions";
 import { runSongUpload } from "./song-upload";
-import { CURRENT_TRACK_RIGHTS_TEXT, CURRENT_TRACK_RIGHTS_VERSION } from "@/lib/peerify/track-rights";
+import {
+    CURRENT_TRACK_RIGHTS_TEXT,
+    CURRENT_TRACK_RIGHTS_VERSION,
+    MUSIC_RIGHTS_UPLOAD_HREF,
+    TRACK_RIGHTS_HELP_TEXT,
+    TRACK_RIGHTS_REQUIRED_MESSAGE,
+    TRACK_RIGHTS_REQUIRED_TITLE,
+} from "@/lib/peerify/track-rights";
 import { MAX_ALBUM_LENGTH } from "@/lib/peerify/music-limits";
 import { songFileProblem } from "@/lib/peerify/song-file-check";
 
@@ -61,8 +68,8 @@ export const TrackUploadForm: React.FC<TrackUploadFormProps> = ({ circleId, albu
         }
         if (!rightsConfirmed) {
             toast({
-                title: "Rights confirmation required",
-                description: "You must confirm you own or control the rights to this audio.",
+                title: TRACK_RIGHTS_REQUIRED_TITLE,
+                description: TRACK_RIGHTS_REQUIRED_MESSAGE,
                 variant: "destructive",
             });
             return;
@@ -146,11 +153,25 @@ export const TrackUploadForm: React.FC<TrackUploadFormProps> = ({ circleId, albu
                     id="track-rights"
                     checked={rightsConfirmed}
                     onCheckedChange={(checked) => setRightsConfirmed(checked === true)}
+                    aria-describedby="track-rights-help"
                     disabled={isPending}
                 />
-                <Label htmlFor="track-rights" className="text-sm font-normal leading-snug">
-                    {CURRENT_TRACK_RIGHTS_TEXT}
-                </Label>
+                <div className="flex flex-col gap-1">
+                    <Label htmlFor="track-rights" className="text-sm font-normal leading-snug">
+                        {CURRENT_TRACK_RIGHTS_TEXT}
+                    </Label>
+                    <p id="track-rights-help" className="text-xs text-gray-500">
+                        {TRACK_RIGHTS_HELP_TEXT} {/* A new tab, so a half-filled form here isn't lost. */}
+                        <a
+                            href={MUSIC_RIGHTS_UPLOAD_HREF}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="font-medium text-gray-700 underline underline-offset-2"
+                        >
+                            What can I upload?<span className="sr-only"> (opens in a new tab)</span>
+                        </a>
+                    </p>
+                </div>
             </div>
 
             {uploadError && (

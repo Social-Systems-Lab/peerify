@@ -1,5 +1,5 @@
 // Run: IS_BUILD=true bun test src/components/modules/music/track-rights.test.ts
-// Track rights wording (2026-10-27): uploadTrackAction stores which rights statement was ticked
+// Track rights wording (2026-10-27, now 2026-12-24): uploadTrackAction stores which rights statement was ticked
 // (version key and full text, lib/peerify/track-rights.ts) and refuses a form showing any other
 // wording. Also the optional album name (item 72, 2026-12-14). Session, permission check, storage,
 // ffmpeg and the track store are stubbed, so nothing is uploaded or transcoded.
@@ -51,6 +51,7 @@ const {
     CURRENT_TRACK_RIGHTS_TEXT,
     CURRENT_TRACK_RIGHTS_VERSION,
     TRACK_RIGHTS_ATTESTATIONS,
+    TRACK_RIGHTS_REQUIRED_MESSAGE,
     TRACK_RIGHTS_STALE_MESSAGE,
 } = await import("@/lib/peerify/track-rights");
 
@@ -77,9 +78,12 @@ beforeEach(() => {
 });
 
 describe("track rights wording", () => {
-    test("the current wording is the 2026-10-27 one; the original is kept unchanged", () => {
-        expect(CURRENT_TRACK_RIGHTS_VERSION).toBe("2026-10-27");
+    test("the current wording is the 2026-12-24 one; the older ones are kept unchanged", () => {
+        expect(CURRENT_TRACK_RIGHTS_VERSION).toBe("2026-12-24");
         expect(CURRENT_TRACK_RIGHTS_TEXT).toBe(
+            "I made this music, or I have permission from everyone who owns the rights to it.",
+        );
+        expect(TRACK_RIGHTS_ATTESTATIONS["2026-10-27"]).toBe(
             "I own or control the rights to this audio and/or have permission to upload it.",
         );
         expect(TRACK_RIGHTS_ATTESTATIONS["2026-06-26"]).toBe(
@@ -95,12 +99,12 @@ describe("uploadTrackAction rights attestation", () => {
         expect(created).toHaveLength(1);
         expect(created[0].rightsConfirmed).toBe(true);
         expect(created[0].rightsConfirmedAt instanceof Date).toBe(true);
-        expect(created[0].rightsAttestationVersion).toBe("2026-10-27");
+        expect(created[0].rightsAttestationVersion).toBe("2026-12-24");
         expect(created[0].rightsAttestationText).toBe(CURRENT_TRACK_RIGHTS_TEXT);
     });
 
     test("an old or missing version is refused before anything is stored", async () => {
-        for (const rightsVersion of ["2026-06-26", "bogus", null]) {
+        for (const rightsVersion of ["2026-06-26", "2026-10-27", "bogus", null]) {
             const result = await uploadTrackAction(form({ rightsVersion }));
             expect(result.success).toBe(false);
             expect(result.message).toBe(TRACK_RIGHTS_STALE_MESSAGE);
@@ -112,7 +116,7 @@ describe("uploadTrackAction rights attestation", () => {
     test("an unticked box is still refused", async () => {
         const result = await uploadTrackAction(form({ rightsConfirmed: null }));
         expect(result.success).toBe(false);
-        expect(result.message).toContain("You must confirm you own or control the rights");
+        expect(result.message).toBe(TRACK_RIGHTS_REQUIRED_MESSAGE);
         expect(created).toHaveLength(0);
         expect(stored).toHaveLength(0);
     });

@@ -31,6 +31,7 @@ import { generateMp3Preview } from "@/lib/audio/ffmpeg";
 import {
     CURRENT_TRACK_RIGHTS_TEXT,
     CURRENT_TRACK_RIGHTS_VERSION,
+    TRACK_RIGHTS_REQUIRED_MESSAGE,
     TRACK_RIGHTS_STALE_MESSAGE,
 } from "@/lib/peerify/track-rights";
 import { SONG_HIDDEN_LOCKED } from "@/lib/peerify/song-takedown";
@@ -53,7 +54,7 @@ const uploadSchema = z.object({
     album: albumField,
     circleId: z.string().min(1, "Missing artist profile"),
     rightsConfirmed: z.literal(true, {
-        errorMap: () => ({ message: "You must confirm you own or control the rights to this audio" }),
+        errorMap: () => ({ message: TRACK_RIGHTS_REQUIRED_MESSAGE }),
     }),
     // The rights wording the form showed. Only the current one is accepted, so the version and
     // text stored below are always what the person ticked (see lib/peerify/track-rights.ts).
