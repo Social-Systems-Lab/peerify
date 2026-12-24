@@ -697,6 +697,35 @@ Each item can become one GitHub issue: the heading is the issue title, and the r
 - **Artist profile links too (built 19 December 2026; prod at `1bdec9b2`, 22 December 2026):** a link to a published artist profile (`/circles/<handle>`, `/home` and every other tab) used to unfurl with the name and the whole bio but no picture. It now previews like a shared song: the artist's name, profile picture (its own or the default for its type; never an SVG) and "Listen on Peerify" (`getArtistProfilePreview`, `lib/peerify/profile-preview.ts`, in the circle layout's `generateMetadata`). The page's own description for search engines stays the bio. Drafts (site name only), personal profiles (name only), venues and other circles unchanged.
 - **Status:** ✓ Shipped (prod at `d12a3602`, 15 December 2026), after Tim's staging check (iPhone share sheet, WhatsApp preview, the link landing on the song); his tweaks (highlight until the first tap or scroll, share menu on touch devices only) went out in the same release; the artist profile previews shipped at `1bdec9b2`.
 
+### 101. Music rights: superadmin takedown, Report song, rights agreement, new upload wording (planned 24 December 2026)
+- **Area:** Music, Admin, Reports, Onboarding, Legal · **Type:** Feature · **Priority:** P1 · **Size:** L overall (1: L, 2: L, 4: S, 3: M) · **When:** after the holiday freeze (January 2027).
+- **Problem:** Nobody but the artist's own admins can take one song down: superadmins have no bypass, and the only admin tool deletes the whole profile. Nobody can report a song. The upload tick ("I own or control the rights … and/or have permission") is vague about covers and samples, and artists never agree to rights rules for the profile as a whole.
+- **Plan:** `REPORT.md` in `~/cc-reports/outbox/20261224-music-rights-plan.tar.gz` (files, leak tests, terms changes).
+- **Release order (Tim, 24 December 2026):** first Parts 1 and 4, then Parts 2 and 3.
+- **Part 1, superadmin takedown** (changes from Tim, 24 December 2026):
+  - A superadmin hides a song with two texts: a **reason the artist sees** and an optional **private note** for superadmins only. The form warns not to name the reporter in the reason.
+  - "Hide song" in the song's ⋯ menu wherever that menu shows, for superadmins (no role in the circle needed). Admin gets a simple **Hidden songs** list: artist, reason, note, date, log, Restore. No search tab.
+  - The artist's admins get a bell notification and an email on hide and on restore. The hide email has the song title, the reason, that a person made the decision, and how to object: write to hello@peerify.net within 7 days.
+  - The artist can't delete, edit or restore a hidden song (they can ask Tim).
+  - A hidden song can't be played or found anywhere (Music tab, About, Discover, map popup, Playlist, share links and previews, direct audio links). The audio route looks the song up, so links already handed out stop.
+  - Deleting a profile or account still deletes its hidden songs and their files, and any rows the emergency script held aside (`tracksTakenDown`).
+  - Every hide and restore is logged (who, when, reason, note).
+- **Part 4, new upload wording**, new `rightsAttestationVersion` (old songs unchanged): "I made this music, or I have permission from everyone who owns the rights to it." Help text: "Covers and samples need written permission, unless the original is out of copyright." Link: "What can I upload?" → new public page `/music-rights` (Tim supplies the text).
+- **Part 2, Report song** in the ⋯ menu under "Share song", signed out too. Reasons: uses someone's music without permission (name, email, explanation, optional link, "accurate and complete" tick); pretends to be another artist; AI-generated; offensive; something else. Reuses `reports` (`targetType: "track"`) and Admin → Reports. Never hides a song by itself. Spam protection: Altcha, honeypot, rate limits. Email to Tim and a confirmation to the reporter (two new Postmark templates). Reporter details for superadmins only.
+- **Part 3, rights agreement for artist profiles** (not fans): a short summary, a link to `/music-rights` and a required tick, at signup's artist phase and in Create artist identity. Existing artists get it the next time they open their Music tab; their songs stay up. Uploads are refused without it. Stored in `rightsAgreements` (who, which profile, when, text version). Ticks on unclaimed team-built accounts, or ticks by a superadmin, don't count, so handed-over profiles get the step too.
+- **Tim's answers (24 December 2026):**
+  - **Q1** The artist is told by bell **and** email (hide and restore).
+  - **Q2** The artist can't delete a hidden song; they can ask Tim.
+  - **Q3** Team uploads before handover stay allowed (option a), but only with the artist's **written OK first**. A team upload must not be stored as the artist's own rights tick: record that the team uploaded it and the date of the artist's OK. When the owner takes over, their profile agreement (Part 3) also covers the songs already uploaded.
+  - **Q4** Keep reports and takedown logs for **12 months after the case closes**, then delete them automatically. Pending legal advice. (Not built yet: Part 1 keeps takedown logs, also when the artist's account is deleted; the automatic deletion comes with Part 2.)
+  - **Q5** Signed-out reporters must give an email, except for "offensive", where it's optional.
+  - **Q6** One agreement per profile, recording who agreed.
+  - **Q7** Tim supplies the `/music-rights` page text.
+- **Emergency until Part 1 ships:** `circles/scripts/takedown-song.mongosh.js` (dry run, `APPLY=1`, `MODE=restore`; fake-data tested, not run anywhere). It moves the song's row into `tracksTakenDown` and logs it; nothing is deleted. Its `TAKEDOWN_REASON` is a private note. If it's used, the release runs `scripts/migrate-emergency-takedowns.mongosh.js`, which turns each held song into a hidden one: `TAKEDOWN_REASON` into the private note, and an artist-facing reason written then.
+- **Also needed:** terms §3/§4 updates (announced before they take effect, §9), privacy policy lines on reporter data and rights agreements.
+- **Done when:** a superadmin can hide and restore any song; a hidden song can't be played or found anywhere (leak tests pass); anyone can report a song and Tim gets the email; every artist profile has a recorded rights agreement before its next upload.
+- **Status:** Part 1 in progress on staging (24 December 2026). Parts 2, 3 and 4 not started.
+
 ---
 
 ## Payments and memberships
