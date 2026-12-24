@@ -13,7 +13,7 @@ Live at: https://peerify.one  ·  Staging: https://staging.peerify.one
   5. `758a3765`: personal location stopgap (part of 99).
   6. `1bdec9b2`: as above.
 - **Holiday plan: no prod deploys 23 December – 2 January.** The one exception was `a4f087d7` (24 December); otherwise the pause holds until 2 January.
-- **Music rights (2026-12-24): BACKLOG 101 Part 1 on prod (`a4f087d7`).** Two follow-up fixes on `staging`, not deployed (`20261224-song-small-fixes.tar.gz`): "Hide song" removes the song from every list on the page at once; songs that work no longer show "not available" while a slow page loads. Parts 2, 3 and 4 not started; next is Part 4, then 2 and 3.
+- **Music rights (2026-12-24): BACKLOG 101 Part 1 on prod (`a4f087d7`).** The two song fixes (`dbfe94c0`) passed Tim's staging checks; they go to prod with the next release, after 2 January. **Part 4 on `staging`, not deployed (`20261224-music-rights-page.tar.gz`):** the new upload wording and the public page `/music-rights`. Two of its promises aren't fully true yet (the old box's data; best-effort file deletion): see the 2026-12-24 (cont. 2) entry. Parts 2 and 3 not started.
 - **January prep (2026-12-22, cont.): BACKLOG 96 venue count script (`scripts/count-venue-locations.mongosh.js`, read-only, counts only, fake-mongosh tested; not run) and the 96/97 build plan (`docs/VENUE_LOCATION_PLAN.md`).** Report `20261222-january-prep.tar.gz`.
 - **January's first items, in order:** BACKLOG 96/97 (one public location, meeting spots, space types, venue pins), 99 ("Your area" + the clean-up script), 23/24 (messaging as a profile), 74 (Now listening).
 - **Closed:** Tim's iPhone fade test passed (lock screen and silent switch; `SONG_FADES_ON_IOS` stays `true`). The prod follower-count repair is done: Tim's dry run when `4a8d17f0` was released found 135 circles, 0 off, nothing to apply.
@@ -119,6 +119,26 @@ Live at: https://peerify.one  ·  Staging: https://staging.peerify.one
   - The followers/Team card staging checks were run by Tim on 2026-11-07, before the prod release. All passed.
   - **Venue contacts in notifications:** prod count 0 (2026-11-06 07:26Z).
   - **Reports:** `20261107-1225-r3-medium` and `-final`, `20261107-1548-followers-count-only` and `-final`. See the two 2026-11-07 entries.
+
+---
+
+## 2026-12-24 (cont. 2) — BACKLOG 101 Part 4: upload wording and /music-rights (staging)
+
+**Tim:** the two song fixes (`dbfe94c0`) passed his staging checks and go to prod with the next release, after 2 January. Build Part 4 on staging; don't start Parts 2 or 3.
+
+- **Upload box** (one form, `TrackUploadForm`, on the Music tab and in onboarding's Songs step):
+  - "I made this music, or I have permission from everyone who owns the rights to it." as `rightsAttestationVersion` `2026-12-24`; older versions and stored songs unchanged. A form still showing `2026-10-27` gets the reload message.
+  - Help text under it, and "What can I upload?" → `/music-rights#what-you-can-upload` in a new tab.
+  - The "not ticked" toast and action message match the new wording.
+- **`/music-rights`:** public, text in `src/content/music-rights.md` (Tim's text, plus "Last updated: 24 December 2026"), styled like `/terms`. On a phone the table is one card per row. Linked from the landing and hosts footer and the donations page footer, next to Privacy and Terms, and from a links line under `/terms` and `/privacy` (their texts unchanged).
+- **Yearly reminder** in BACKLOG ("Yearly reminders"): update the years on `/music-rights` every 1 January.
+- **Promises checked against the code and the backup scripts:**
+  - *Removed song unavailable straight away:* true. The row is deleted and the audio route checks the song on every request (`no-store`).
+  - *Backups gone within 30 days:* true for the nightly restic backups (29 days by calendar date, then pruned) and the local mirror (`--remove`, next night), while the job runs. **Not true for the old Hetzner box**, which still holds the data from before 2 November untouched. File deletion is best-effort: if storage refuses, the audio stays in storage and in every new backup.
+  - *Nobody but hosting companies gets the audio:* true in the code. Audio stays in our own storage, and backups go to Cleura. Nothing sends audio elsewhere.
+- **Terms §3/§4 draft:** `TERMS-DRAFT.md` in the report, not committed.
+- **Tests:** `music-rights-page.test.tsx` (8), `track-upload-form.test.tsx` (+1), `songs-step.test.tsx` (+1), `track-rights.test.ts` (updated). Mutation checks caught.
+- Not deployed; no database command run.
 
 ---
 

@@ -15,6 +15,7 @@ Each item can become one GitHub issue: the heading is the issue title, and the r
 - Tim spends about half his time onboarding artists, so the build pace is lower.
 - One staging round and one prod release a week, until the break.
 - **No prod deploys 23 December – 2 January**, with one exception: BACKLOG 101 Part 1 (superadmin takedown) went to prod at `a4f087d7` on 24 December 2026, after Tim's staging and prod checks. Otherwise the pause holds until 2 January.
+- **Next prod release (after 2 January):** the two song fixes (staging `dbfe94c0`; Tim's staging checks passed, 24 December 2026) go with it.
 - **Week 1: done.** Mobile check of signup and profile setup (item 46); its fixes shipped 12 December (see below). Thumbnails (item 49) only if pages are slow.
 - **Week 3's Playlist module (item 73): done early,** shipped 11 December.
 - **Shipped:** more songs, albums and featured songs (item 72, prod at `6116cfef`); Share a song (item 85, prod at `d12a3602`); then six releases up to `1bdec9b2` (22 December): `accb0fb4`, `4a8d17f0`, `3ff5b8f1`, `32438d23` (offer spots, item 100), `758a3765` (personal location stopgap, item 99) and `1bdec9b2` (draft banner 45, audio fade 76, seek bar 84, artist link previews). See Recently shipped.
@@ -24,6 +25,10 @@ Each item can become one GitHub issue: the heading is the issue title, and the r
   3. **Items 23 and 24:** messaging as a profile (hosts reply as the venue, private venues).
   4. **Item 74:** Now listening.
 - **Waiting until 2027:** the venue option at signup (item 28), and the Peerify Billboard (item 75).
+
+## Yearly reminders
+
+- **Every 1 January: update the years on `/music-rights`** (`circles/src/content/music-rights.md`). In the "out of copyright" row, add 1 to each year: "In 2027, that means they died in 1956 or earlier and it was published in 1931 or earlier" becomes "In 2028 … 1957 … 1932". Change the "Last updated" date too.
 
 ## Recently shipped
 
@@ -713,7 +718,7 @@ Each item can become one GitHub issue: the heading is the issue title, and the r
   - A hidden song can't be played or found anywhere (Music tab, About, Discover, map popup, Playlist, share links and previews, direct audio links). The audio route looks the song up, so links already handed out stop.
   - Deleting a profile or account still deletes its hidden songs and their files, and any rows the emergency script held aside (`tracksTakenDown`).
   - Every hide and restore is logged (who, when, reason, note).
-- **Part 4, new upload wording**, new `rightsAttestationVersion` (old songs unchanged): "I made this music, or I have permission from everyone who owns the rights to it." Help text: "Covers and samples need written permission, unless the original is out of copyright." Link: "What can I upload?" → new public page `/music-rights` (Tim supplies the text).
+- **Part 4, new upload wording**, new `rightsAttestationVersion` (old songs unchanged): "I made this music, or I have permission from everyone who owns the rights to it." Help text: "Covers and samples need written permission, unless the original is out of copyright." Link: "What can I upload?" → new public page `/music-rights` (Tim supplies the text). Built 24 December 2026: `rightsAttestationVersion` `2026-12-24`, the link opens `/music-rights#what-you-can-upload` in a new tab, and `/music-rights` is linked from the site footers and under `/terms` and `/privacy`.
 - **Part 2, Report song** in the ⋯ menu under "Share song", signed out too. Reasons: uses someone's music without permission (name, email, explanation, optional link, "accurate and complete" tick); pretends to be another artist; AI-generated; offensive; something else. Reuses `reports` (`targetType: "track"`) and Admin → Reports. Never hides a song by itself. Spam protection: Altcha, honeypot, rate limits. Email to Tim and a confirmation to the reporter (two new Postmark templates). Reporter details for superadmins only.
 - **Part 3, rights agreement for artist profiles** (not fans): a short summary, a link to `/music-rights` and a required tick, at signup's artist phase and in Create artist identity. Existing artists get it the next time they open their Music tab; their songs stay up. Uploads are refused without it. Stored in `rightsAgreements` (who, which profile, when, text version). Ticks on unclaimed team-built accounts, or ticks by a superadmin, don't count, so handed-over profiles get the step too.
 - **Tim's answers (24 December 2026):**
@@ -725,9 +730,12 @@ Each item can become one GitHub issue: the heading is the issue title, and the r
   - **Q6** One agreement per profile, recording who agreed.
   - **Q7** Tim supplies the `/music-rights` page text.
 - **Emergency script (before Part 1 shipped):** `circles/scripts/takedown-song.mongosh.js` (dry run, `APPLY=1`, `MODE=restore`). Tim tested it on staging (hide and restore); it was never used on prod, so prod needs no migration. It moves the song's row into `tracksTakenDown` and logs it; nothing is deleted. Its `TAKEDOWN_REASON` is a private note. If it's used, the release runs `scripts/migrate-emergency-takedowns.mongosh.js`, which turns each held song into a hidden one: `TAKEDOWN_REASON` into the private note, and an artist-facing reason written then.
-- **Also needed:** terms §3/§4 updates (announced before they take effect, §9), privacy policy lines on reporter data and rights agreements.
+- **Also needed:** terms §3/§4 updates (announced before they take effect, §9), privacy policy lines on reporter data and rights agreements. A draft of §3/§4 is `TERMS-DRAFT.md` in `~/cc-reports/outbox/20261224-music-rights-page.tar.gz` (not committed: it needs a lawyer and advance notice).
+- **Promises on `/music-rights` that aren't fully true yet** (checked 24 December 2026; details in that report):
+  - "Copies in our backups are deleted within 30 days": the old Hetzner box still holds the data from before 2 November untouched, including audio, until it is wiped. Nightly backups keep 29 days only while the backup job runs: if it stops, nothing is pruned.
+  - A song's files are deleted best-effort: if storage refuses, the song is gone from Peerify but its audio stays in storage, and so in every new backup.
 - **Done when:** a superadmin can hide and restore any song; a hidden song can't be played or found anywhere (leak tests pass); anyone can report a song and Tim gets the email; every artist profile has a recorded rights agreement before its next upload.
-- **Status:** Part 1 **on prod** at `a4f087d7` (24 December 2026), after Tim's staging and prod checks. Both Postmark templates exist on prod. Two follow-up fixes on `staging` (24 December, not deployed): a hidden song leaves every list on the page at once (Discover's open card, the map popup, About, the Playlist), and songs that work no longer show "not available" while a slow page loads. Parts 2, 3 and 4 not started; next in the release order is Part 4, then Parts 2 and 3.
+- **Status:** Part 1 **on prod** at `a4f087d7` (24 December 2026), after Tim's staging and prod checks. Both Postmark templates exist on prod. Two follow-up fixes on `staging` (24 December, not deployed): a hidden song leaves every list on the page at once (Discover's open card, the map popup, About, the Playlist), and songs that work no longer show "not available" while a slow page loads. Tim's staging checks of those two passed (24 December); they go to prod with the next release, after 2 January. **Part 4 built on `staging`** (24 December, not deployed): the new upload wording and the public page `/music-rights`. Parts 2 and 3 not started.
 
 ---
 
