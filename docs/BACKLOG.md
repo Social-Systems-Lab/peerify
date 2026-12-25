@@ -1,6 +1,6 @@
 # Peerify backlog
 
-_Last updated: 15 December 2026_
+_Last updated: 25 December 2026_
 
 Each item can become one GitHub issue: the heading is the issue title, and the rest is the issue body. Sizes are rough guesses (S = under a day, M = 1–3 days, L = more than 3 days). Priorities are suggestions: **P1** means now (the December–January artist onboarding push), **P2** means soon after, **P3** means later.
 
@@ -14,8 +14,8 @@ Each item can become one GitHub issue: the heading is the issue title, and the r
 
 - Tim spends about half his time onboarding artists, so the build pace is lower.
 - One staging round and one prod release a week, until the break.
-- **No prod deploys 23 December – 2 January**, with one exception: BACKLOG 101 Part 1 (superadmin takedown) went to prod at `a4f087d7` on 24 December 2026, after Tim's staging and prod checks. Otherwise the pause holds until 2 January.
-- **Next prod release (after 2 January):** the two song fixes (staging `dbfe94c0`; Tim's staging checks passed, 24 December 2026) go with it.
+- **No prod deploys 23 December – 2 January**, with two exceptions, both after Tim's staging and prod checks: BACKLOG 101 Part 1 (superadmin takedown) at `a4f087d7` on 24 December 2026, and `9086b4b8` on 25 December 2026 (the two song fixes, the new upload wording and `/music-rights`; prod checks passed). Otherwise the pause holds until 2 January.
+- **Next prod release (January):** the leftover audio fix (staging `2d6ca52c`, `16580ec0`, `bfed8692`; tested on staging 25 December). It needs the steps in BACKLOG 101, in order.
 - **Week 1: done.** Mobile check of signup and profile setup (item 46); its fixes shipped 12 December (see below). Thumbnails (item 49) only if pages are slow.
 - **Week 3's Playlist module (item 73): done early,** shipped 11 December.
 - **Shipped:** more songs, albums and featured songs (item 72, prod at `6116cfef`); Share a song (item 85, prod at `d12a3602`); then six releases up to `1bdec9b2` (22 December): `accb0fb4`, `4a8d17f0`, `3ff5b8f1`, `32438d23` (offer spots, item 100), `758a3765` (personal location stopgap, item 99) and `1bdec9b2` (draft banner 45, audio fade 76, seek bar 84, artist link previews). See Recently shipped.
@@ -25,6 +25,15 @@ Each item can become one GitHub issue: the heading is the issue title, and the r
   3. **Items 23 and 24:** messaging as a profile (hosts reply as the venue, private venues).
   4. **Item 74:** Now listening.
 - **Waiting until 2027:** the venue option at signup (item 28), and the Peerify Billboard (item 75).
+
+## Old server references (listed 25 December 2026, not changed yet)
+
+The old Hetzner box (65.21.91.96) has been wiped and is no longer in use. These still point to it (its IP, `~/apps/...` paths or the `peerify` hostname). Change them only with Tim's go-ahead; SESSION_LOG history stays as it is.
+
+- **Instructions and docs that read as current:** `AGENTS.md`, `README.md`, `circles/README.md`, `circles/ARCHITECTURE.md`, `circles/OPERATIONS.md`, `docs/DEPLOYMENT.md`, `docs/ENVIRONMENT.md`, `docs/TROUBLESHOOTING.md`, `docs/circles-deployment.md`, `docs/cleura_deployment.md`, `circles/docs/peerify-production-notes.md`, `circles/peerify-dev-server-roadmap.md`.
+- **Notes that call it "being retired":** `circles/CLAUDE.md`, `circles/PEERIFY_CONTEXT.md`, the "old box" line in SESSION_LOG's Current Status.
+- **Scripts and code:** `circles/scripts/deploy-peerify.sh` (the `peerify)` hostname case), `circles/deploy-staging.sh` (old staging paths), the example run lines in `circles/scripts/scrub-comment-author-snapshots.mongosh.js`, `count-admin-and-notification-exposure.mongosh.js` and `count-dm-legacy-permissions.mongosh.js`, and the fallback URL `http://65.21.91.96:3000` in `circles/src/config/app.ts`.
+- **Public text:** `circles/src/content/privacy-policy.md` still says Peerify runs at Hetzner in Helsinki until the move to Cleura is complete.
 
 ## Yearly reminders
 
@@ -732,11 +741,19 @@ Each item can become one GitHub issue: the heading is the issue title, and the r
 - **Emergency script (before Part 1 shipped):** `circles/scripts/takedown-song.mongosh.js` (dry run, `APPLY=1`, `MODE=restore`). Tim tested it on staging (hide and restore); it was never used on prod, so prod needs no migration. It moves the song's row into `tracksTakenDown` and logs it; nothing is deleted. Its `TAKEDOWN_REASON` is a private note. If it's used, the release runs `scripts/migrate-emergency-takedowns.mongosh.js`, which turns each held song into a hidden one: `TAKEDOWN_REASON` into the private note, and an artist-facing reason written then.
 - **Also needed:** terms §3/§4 updates (announced before they take effect, §9), privacy policy lines on reporter data and rights agreements. A draft of §3/§4 is `TERMS-DRAFT.md` in `~/cc-reports/outbox/20261224-music-rights-page.tar.gz` (not committed: it needs a lawyer and advance notice).
 - **Promises on `/music-rights` that aren't fully true yet** (checked 24 December 2026; details in that report):
-  - "Copies in our backups are deleted within 30 days": the old Hetzner box still holds the data from before 2 November untouched, including audio, until it is wiped. **Tim is handling that server himself (25 December).** Nightly backups keep 29 days only while the backup job runs: if it stops, nothing is pruned. The failure email reaches Tim: prod's alert addresses were set in November (`ALERT_TO` hello@peerify.net).
-  - A song's files were deleted best-effort: if storage refused, the song was gone from Peerify but its audio stayed in storage, and so in every new backup. **Fixed on `staging` (25 December, not deployed):** files are recorded before the song goes and retried hourly until gone (`audioDeletions`, `/api/cron/audio-cleanup`). Superadmins get an email after 3 days of failures. For one song, a profile and an account. After the release: create the Postmark template `audio-deletion-stuck`, enable `peerify-cron@audio-cleanup.timer` (`scripts/cron/INSTALL.md`, last section), and run `scripts/count-unused-audio.ts` (read-only) on staging and prod to count the files left over from before.
+  - "Copies in our backups are deleted within 30 days": **the old Hetzner box has been wiped and is no longer in use (Tim, 25 December 2026).** Nightly backups keep 29 days only while the backup job runs: if it stops, nothing is pruned. The failure email reaches Tim: prod's alert addresses were set in November (`ALERT_TO` hello@peerify.net).
+  - A song's files were deleted best-effort: if storage refused, the song was gone from Peerify but its audio stayed in storage, and so in every new backup. **Fixed on `staging`** (`2d6ca52c`, `16580ec0`, `bfed8692`): files are recorded before the song goes and retried hourly until gone (`audioDeletions`, `/api/cron/audio-cleanup`). Superadmins get an email after 3 days of failures. For one song, a profile and an account.
+    - **Staging (Tim, 25 December 2026): deployed and tested.** Normal deletions work. `count-unused-audio`: 44 files, 0 unused, 24 songs, 2 with a missing file (staging only). Storage-off test passed: the song disappeared at once, and the retry gave removed 2, left 0. The `audio-cleanup` timer is on in staging.
+    - **Not on prod yet; planned for January.** The prod release, in this order:
+      1. the Postmark template `audio-deletion-stuck` on the prod server;
+      2. backup, then the release;
+      3. the updated `peerify-cron` script installed (`scripts/cron/INSTALL.md`, last section);
+      4. a dry run with `PEERIFY_APP_PORT=3000`;
+      5. the timer `peerify-cron@audio-cleanup.timer` enabled;
+      6. `scripts/count-unused-audio.ts` with `EXPECT_DB=circles` (read-only).
   - After a restore from backup, songs deleted since that backup come back: `RESTORE-RUNBOOK.md` section 8 says how to find them (`[SONG DELETED]` log lines) and delete them again.
 - **Done when:** a superadmin can hide and restore any song; a hidden song can't be played or found anywhere (leak tests pass); anyone can report a song and Tim gets the email; every artist profile has a recorded rights agreement before its next upload.
-- **Status:** Part 1 **on prod** at `a4f087d7` (24 December 2026), after Tim's staging and prod checks. Both Postmark templates exist on prod. Two follow-up fixes on `staging` (24 December, not deployed): a hidden song leaves every list on the page at once (Discover's open card, the map popup, About, the Playlist), and songs that work no longer show "not available" while a slow page loads. Tim's staging checks of those two passed (24 December); they go to prod with the next release, after 2 January. **Part 4 built on `staging`** (24 December, not deployed): the new upload wording and the public page `/music-rights`. Parts 2 and 3 not started.
+- **Status:** Part 1 **on prod** at `a4f087d7` (24 December 2026), after Tim's staging and prod checks. Both Postmark templates exist on prod. Two follow-up fixes on `staging` (24 December, not deployed): a hidden song leaves every list on the page at once (Discover's open card, the map popup, About, the Playlist), and songs that work no longer show "not available" while a slow page loads. Tim's staging checks of those two passed (24 December). **On prod at `9086b4b8` (25 December 2026), with Part 4** (the new upload wording and the public page `/music-rights`); prod checks passed. **Leftover audio fix:** tested on staging (25 December), prod release planned for January (steps above). Parts 2 and 3 not started.
 
 ---
 
