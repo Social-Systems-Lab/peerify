@@ -39,7 +39,7 @@ We don't collect special categories of data (such as health or beliefs), we don'
 
 We use a few service providers who process data on our behalf, under data processing agreements:
 
-- **Cleura AB** — hosting, in Stockholm, Sweden (EU). Until our move to Cleura is complete (planned by 30 November 2026), Peerify runs on a server at Hetzner Online GmbH in Helsinki, Finland (EU).
+- **Cleura AB** — hosting, in Stockholm, Sweden (EU). Our backups are also stored with Cleura, in Karlskrona, Sweden (EU).
 - **Postmark** — sending emails. Postmark is operated by ActiveCampaign in the USA; the transfer is based on the EU–US Data Privacy Framework, under which ActiveCampaign is certified.
 - **Mapbox** — showing maps; your browser connects to Mapbox, which sees your IP address. Mapbox is based in the USA; the transfer is based on the EU–US Data Privacy Framework, under which Mapbox is certified.
 -
@@ -50,7 +50,7 @@ We don't share your data with anyone else unless the law requires it.
 
 - **Account and profile data:** as long as your account exists. You can delete your account yourself under Settings → General (or write to hello@peerify.net). Your profile is removed immediately, and the rest of your personal data — posts, comments, messages, events, uploaded files and notifications — within 30 days, except where the law requires us to keep it.
 - **Server logs:** 14 days.
-- **Backups:** encrypted and kept for up to 30 days.
+- **Backups:** made every night, encrypted, stored with Cleura in Karlskrona, Sweden, and kept for up to 30 days. Our server also keeps a copy of the previous night's data, which is replaced every night.
 
 ## Your rights
 
