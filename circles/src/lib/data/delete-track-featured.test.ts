@@ -16,6 +16,11 @@ mock.module("@/lib/data/storage", () => ({
     removePrivateObject: async (key: string) => {
         bucket.delete(key);
     },
+    // deleteTrack removes the files through audio-deletion.ts (2026-12-25).
+    removeObjectKeys: async (_bucket: string, keys: string[]) => {
+        for (const key of keys) bucket.delete(key);
+        return keys.length;
+    },
 }));
 
 const { deleteTrack } = await import("./track");

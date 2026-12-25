@@ -332,6 +332,18 @@ export const listObjectKeysByPrefix = async (bucket: StorageBucket, prefix: stri
     return keys;
 };
 
+// The same listing with each object's upload time (audio-deletion.ts leaves files younger than an
+// hour alone: an upload in progress stores its file before its song row exists).
+export const listPrivateObjectsByPrefix = async (prefix: string): Promise<{ key: string; lastModified?: Date }[]> => {
+    assertDirectoryPrefix(prefix);
+    const name = await resolveBucket("private");
+    const objects: { key: string; lastModified?: Date }[] = [];
+    for await (const obj of minioClient.listObjectsV2(name, prefix, true)) {
+        if (obj.name) objects.push({ key: obj.name, lastModified: obj.lastModified ?? undefined });
+    }
+    return objects;
+};
+
 // Removes exactly these keys (missing ones are no error in S3/MinIO). Returns how many were asked for.
 export const removeObjectKeys = async (bucket: StorageBucket, keys: string[]): Promise<number> => {
     const unique = [...new Set(keys.filter((k) => typeof k === "string" && k.length > 0))];

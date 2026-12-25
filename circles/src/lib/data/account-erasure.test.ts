@@ -62,6 +62,7 @@ const NAMES = [
     "attachCircleRequests",
     "peerify_pledges",
     "spaces",
+    "audioDeletions",
 ] as const;
 type Name = (typeof NAMES)[number];
 let cols = {} as Record<Name, FakeCollection>;
@@ -75,7 +76,9 @@ const wrap = (n: Name) => ({
     findOne: (...a: any[]) => (cols[n] as any).findOne(...a),
     countDocuments: (...a: any[]) => (cols[n] as any).countDocuments(...a),
     deleteMany: (...a: any[]) => (cols[n] as any).deleteMany(...a),
+    deleteOne: (...a: any[]) => (cols[n] as any).deleteOne(...a),
     updateOne: (...a: any[]) => (cols[n] as any).updateOne(...a),
+    updateMany: (...a: any[]) => (cols[n] as any).updateMany(...a),
 });
 // purge-unverified.ts uses the named exports (Circles, Members, …); account-erasure.ts uses
 // db.collection(name). Both read the current fakes.
@@ -98,18 +101,27 @@ mock.module("./storage", () => ({
         if (!prefix || !prefix.endsWith("/")) throw new Error(`bad prefix ${prefix}`);
         return [...buckets[bucket]].filter((k) => k.startsWith(prefix));
     },
+    listPrivateObjectsByPrefix: async (prefix: string) => {
+        if (!prefix || !prefix.endsWith("/")) throw new Error(`bad prefix ${prefix}`);
+        return [...buckets.private].filter((k) => k.startsWith(prefix)).map((key) => ({ key }));
+    },
     removeObjectKeys: async (bucket: "public" | "private", keys: string[]) => {
         const unique = [...new Set(keys)];
+        if (bucket === "private" && audioFails && unique.some((k) => k.startsWith("audio/"))) {
+            throw new Error("storage down");
+        }
         for (const k of unique) buckets[bucket].delete(k);
         return unique.length;
     },
 }));
+let audioFails = false;
 
 const USERS_DIR = fs.mkdtempSync(path.join(os.tmpdir(), "erasure-users-"));
 mock.module("../auth/auth", () => ({ USERS_DIR }));
 mock.module("@/lib/auth/auth", () => ({ USERS_DIR }));
 
 const { eraseAccount, planAccountErasure, DELETED_USER_DID } = await import("./account-erasure");
+const { retryAudioDeletions } = await import("./audio-deletion");
 
 const A = "did:alice:aaaaaaaaaaaa";
 const ART_DID = "did:alice-artist:aaaaaaa";
@@ -438,7 +450,52 @@ const find = (n: Name, oid_: ObjectId) => cols[n].docs.find((d) => String(d._id)
 const snapshot = () => JSON.stringify(NAMES.map((n) => cols[n].docs));
 
 describe("eraseAccount", () => {
-    beforeEach(seed);
+    beforeEach(() => {
+        audioFails = false;
+        seed();
+    });
+
+    // Leftover audio (2026-12-25): a storage failure on her audio doesn't stop the erasure. Her songs
+    // are gone at once; the files are recorded and the hourly retry removes them later.
+    test("audio storage down: the account and her songs go at once, the audio is recorded and retried", async () => {
+        audioFails = true;
+        await eraseAccount(A);
+        expect(find("circles", A_ID)).toBeUndefined();
+        expect(find("tracks", id("artTrack"))).toBeUndefined();
+        expect(find("tracks", id("artHidden"))).toBeUndefined();
+        expect(find("tracksTakenDown", id("artHeld"))).toBeUndefined();
+        expect(buckets.private.has(`audio/${s(ART_ID)}/t1/preview.mp3`)).toBe(true);
+        // Her account's own folder is empty, so it was done at once; the artist folder wasn't.
+        const rows = cols.audioDeletions.docs;
+        expect(rows.map((r) => r.key ?? r.prefix).sort()).toEqual(
+            [
+                `audio/${s(ART_ID)}/`,
+                `audio/${s(ART_ID)}/t1/original.mp3`,
+                `audio/${s(ART_ID)}/t1/preview.mp3`,
+                `audio/${s(ART_ID)}/t3/original.mp3`,
+                `audio/${s(ART_ID)}/t3/preview.mp3`,
+                "audio/legacy/held-original.mp3",
+                "audio/legacy/held-preview.mp3",
+            ].sort(),
+        );
+        for (const r of rows) {
+            expect([r.source, r.attempts, r.lastError]).toEqual(["account", 1, "storage down"]);
+        }
+        // Non-audio files went as usual; the songs of Bob's circle she co-runs are untouched.
+        expect(buckets.private.has(`verification/${s(A_ID)}/id-front.png`)).toBe(false);
+        expect(buckets.private.has(`audio/${s(CO_ID)}/t2/preview.mp3`)).toBe(true);
+
+        audioFails = false;
+        const later = new Date(Date.now() + 60 * 60 * 1000);
+        const result = await retryAudioDeletions({ now: later, sendAlert: async () => true });
+        expect(result.failed).toBe(0);
+        expect(cols.audioDeletions.docs).toHaveLength(0);
+        const isHers = (k: string) => k.startsWith(`audio/${s(ART_ID)}/`) || k.startsWith("audio/legacy/");
+        const hers = [...buckets.private].filter(isHers);
+        expect(hers).toEqual([]);
+        expect(buckets.private.has(`audio/${s(CO_ID)}/t2/preview.mp3`)).toBe(true);
+        expect(buckets.private.has(`audio/${s(CO_ID)}/t4/preview.mp3`)).toBe(true);
+    });
 
     // BACKLOG 101, part 1 (2026-12-24): the app's "leave hidden songs out" filter must not make erasure
     // miss her hidden or held-aside songs; songs she hid as a superadmin stay hidden, her DID replaced.

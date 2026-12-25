@@ -442,6 +442,7 @@ describe("10. Nothing reads the tracks collection around the filter", () => {
         "lib/data/circle.ts", // deleteCircleTracksAndAudio (via leftover-cleanup's planCircleSongs)
         "lib/data/leftover-cleanup.ts",
         "lib/data/account-erasure.ts",
+        "lib/data/audio-deletion.ts", // must see hidden songs: never removes a file one of them uses
     ]);
     const SRC = join(process.cwd(), "src");
     const files = (dir: string): string[] =>

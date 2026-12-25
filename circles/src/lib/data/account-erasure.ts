@@ -30,6 +30,7 @@ import { ObjectId } from "mongodb";
 import { db } from "./db";
 import { deleteVbdCircle, deleteVbdPost } from "./vdb";
 import { listObjectKeysByPrefix, removeObjectKeys } from "./storage";
+import { recordAudioDeletions, removeRecordedAudio } from "./audio-deletion";
 import { isAutomaticConversation, recountMemberCounters, removeUserKeyDir } from "./purge-unverified";
 
 export const DELETED_USER_DID = "deleted-user";
@@ -807,20 +808,32 @@ export async function applyAccountErasure(plan: ErasurePlan): Promise<ErasureRes
         $set: { erasureStartedAt: new Date(), erasurePendingRecount: plan.recount },
     });
 
-    // 2. Files first: their keys come from rows that are deleted below, so on a rerun they are
-    //    still findable. A storage failure stops the run here, before any row is gone.
+    // 2. Audio (the songs' files and the "audio/<id>/" folders) is recorded for deletion
+    //    (audio-deletion.ts) and removed after the rows, in step 8: a storage failure there never
+    //    stops the erasure, and the hourly retry removes what is left.
+    const recordedAudio = await recordAudioDeletions({
+        keys: plan.files.privateKeys,
+        prefixes: plan.files.privatePrefixes,
+        source: "account",
+        circleId: plan.userCircleId,
+    });
+    const audioKeys = new Set(recordedAudio.keys);
+    const audioPrefixes = new Set(recordedAudio.prefixes);
+
+    // 3. Every other file first: their keys come from rows that are deleted below, so on a rerun they
+    //    are still findable. A storage failure stops the run here, before any row is gone.
     const publicKeys = new Set(plan.files.publicKeys);
     for (const prefix of plan.files.publicPrefixes) {
         for (const key of await listObjectKeysByPrefix("public", prefix)) publicKeys.add(key);
     }
-    const privateKeys = new Set(plan.files.privateKeys);
-    for (const prefix of plan.files.privatePrefixes) {
+    const privateKeys = new Set(plan.files.privateKeys.filter((key) => !audioKeys.has(key)));
+    for (const prefix of plan.files.privatePrefixes.filter((p) => !audioPrefixes.has(p))) {
         for (const key of await listObjectKeysByPrefix("private", prefix)) privateKeys.add(key);
     }
     result.files.public = await removeObjectKeys("public", [...publicKeys]);
     result.files.private = await removeObjectKeys("private", [...privateKeys]);
 
-    // 3. Vector DB (best effort, like purge-unverified.ts: errors are reported, not thrown).
+    // 4. Vector DB (best effort, like purge-unverified.ts: errors are reported, not thrown).
     for (const circleId of plan.ownCircleIds) {
         try {
             await deleteVbdCircle(circleId);
@@ -836,7 +849,7 @@ export async function applyAccountErasure(plan: ErasurePlan): Promise<ErasureRes
         }
     }
 
-    // 4. References in other people's documents.
+    // 5. References in other people's documents.
     for (const u of plan.updates) {
         const ops: Fields = {};
         if (u.set) ops.$set = u.set;
@@ -846,7 +859,7 @@ export async function applyAccountErasure(plan: ErasurePlan): Promise<ErasureRes
         result.updated[u.collection] = (result.updated[u.collection] ?? 0) + 1;
     }
 
-    // 5. Rows, children first; the account row is kept for last.
+    // 6. Rows, children first; the account row is kept for last.
     for (const name of ERASURE_COLLECTIONS) {
         const ids = plan.deletes[name].map((d) => d._id).filter((id) => !(name === "circles" && str(id) === plan.userCircleId));
         if (ids.length === 0) continue;
@@ -854,7 +867,7 @@ export async function applyAccountErasure(plan: ErasurePlan): Promise<ErasureRes
         result.deleted[name] = res.deletedCount ?? 0;
     }
 
-    // 6. Counters on what is left.
+    // 7. Counters on what is left.
     for (const id of plan.recount.postIds) {
         const top = await col("comments")
             .find({ postId: id, parentCommentId: null })
@@ -900,10 +913,18 @@ export async function applyAccountErasure(plan: ErasurePlan): Promise<ErasureRes
     }
     result.recounted += (await recountMemberCounters(plan.recount.memberCircleIds)).length;
 
-    // 7. Key directory, then the account itself.
+    // 8. Key directory, then the account itself.
     result.userDirRemoved = removeUserKeyDir(plan.did);
     const last = await col("circles").deleteMany({ _id: { $in: idVariants([plan.userCircleId]) }, did: plan.did });
     result.deleted.circles = (result.deleted.circles ?? 0) + (last.deletedCount ?? 0);
+
+    // 9. The audio recorded in step 2, now that no row of these songs or profiles is left. Never
+    //    throws; what storage refuses stays recorded for the hourly retry.
+    for (const t of [...plan.deletes.tracks, ...plan.deletes.tracksTakenDown.map((h) => h.track ?? h)]) {
+        // Ids only (see deleteTrack): which songs to delete again after a restore from backup.
+        console.log(`[SONG DELETED] track=${str(t._id)} profile=${str(t.artistProfileId)} via=account`);
+    }
+    result.files.private += (await removeRecordedAudio(recordedAudio)).removed;
 
     const nonZero = (counts: Record<string, number>) =>
         Object.entries(counts)

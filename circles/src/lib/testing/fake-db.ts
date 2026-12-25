@@ -29,6 +29,7 @@ const COLLECTION_NAMES = [
     "Tracks",
     "TrackTakedowns",
     "TracksTakenDown",
+    "AudioDeletions",
     "FundingAsks",
     "Goals",
     "Events",

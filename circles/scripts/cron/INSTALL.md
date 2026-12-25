@@ -10,6 +10,7 @@ Reviews build plan, step 10 (2026-12-08). Nothing on the servers runs the app's 
 
 **Routes:**
 - `email-reminders`: the daily email digest. It is safe since step 9b: only unread, never-emailed notifications from 24–48 hours ago, at most one email per user per 20 hours.
+- `audio-cleanup` (2026-12-25): audio files that song deletions couldn't remove yet (`src/lib/data/audio-deletion.ts`). Each run retries them; superadmins get an email (Postmark template `audio-deletion-stuck`) at most once a day about files still there after 3 days. Never removes a file a song still uses. Its own section is at the end.
 - `event-review-prompts`: "Review this show" (step 11). For one-off open events that ended 24–48 hours ago, once per event: guests who came and crew who worked it get a bell and push notice; if guests said they're going but nobody was confirmed, the organisers are asked to tick who came.
 
 **How to use this:**
@@ -124,3 +125,35 @@ You should see two lines, one per timer, with the next run at about :05 past the
 - **Last runs:** `sudo journalctl -u 'peerify-cron@*' --since today --no-pager`
 - **A failed run** shows as `failed` in `systemctl list-units 'peerify-cron@*' --all --no-pager`. The journal has the app's answer, for example `401` when `CRON_SECRET` is missing or differs from the app's.
 - **Switch one off:** `sudo systemctl disable --now peerify-cron@email-reminders.timer`
+
+## Adding the audio-cleanup timer (2026-12-25)
+
+For a box where the timers above are already installed. **box: staging** first; prod the same way after its release, with `PEERIFY_APP_PORT=3000`. Needs the deploy that has the route.
+
+1. **Postmark:** create the template `audio-deletion-stuck` on the server (alias exactly that). Its model: `count` (files or folders still waiting), `oldest_days`, `last_error`. A subject like "Peerify: {{count}} audio file(s) not deleted for {{oldest_days}} days" and a body that shows `last_error` is enough.
+
+2. **Install the updated script** (it now knows the route):
+
+```
+sudo install -m 755 -o root -g root /srv/peerify/app/circles/scripts/cron/peerify-cron.sh /usr/local/sbin/peerify-cron
+```
+
+3. **Dry run:**
+
+```
+sudo systemd-run --wait --pipe --quiet -p LoadCredential=app.env:/srv/peerify/env/app.env -p DynamicUser=yes -p IPAddressDeny=any -p IPAddressAllow=localhost -E PEERIFY_APP_PORT=3001 /usr/local/sbin/peerify-cron audio-cleanup --dry-run
+```
+
+You should see `{"success":true,"dryRun":true,"removed":0,...,"due":0,"left":0,"stuck":0,"alerted":0}`. `due` is how many a real run would try now; `left` is everything still recorded.
+
+4. **Switch the timer on:**
+
+```
+sudo systemctl enable --now peerify-cron@audio-cleanup.timer
+```
+
+```
+systemctl list-timers 'peerify-cron@*' --no-pager
+```
+
+You should see a line for `peerify-cron@audio-cleanup.timer` next to the others.

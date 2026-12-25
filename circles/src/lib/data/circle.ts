@@ -28,8 +28,8 @@ import {
     Comments,
     Reactions,
 } from "./db";
-import { listObjectKeysByPrefix, removeObjectKeys } from "./storage";
 import { applyCircleSongs, planCircleSongs, type Col, type FileStore, type Store } from "./leftover-cleanup";
+import { recordAudioDeletions, removeRecordedAudio } from "./audio-deletion";
 import { ObjectId } from "mongodb";
 import { randomInt } from "crypto";
 import { getDefaultAccessRules, defaultUserGroups, getDefaultModules } from "./constants";
@@ -1388,9 +1388,10 @@ export const deleteCircle = async (circleId: string): Promise<void> => {
 /**
  * Deletes every song of a circle (tracks.artistProfileId), with its comments, replies and reactions
  * (ovations, favourites), and the circle's audio files in the private bucket: the "audio/<id>/"
- * folder music uploads go to, plus each track's own keys in case one sits elsewhere. Files go
- * first and best-effort (logged), so a storage hiccup never leaves a half-deleted circle. The same
- * code (leftover-cleanup.ts) removes the songs deleted circles left behind before this existed.
+ * folder music uploads go to, plus each track's own keys in case one sits elsewhere. The files are
+ * recorded first (audio-deletion.ts), then the rows go, then the files are tried; a file storage
+ * refuses now is retried hourly until it is gone. deleteCircle calls this after the circle row is
+ * deleted, so the folder is no longer a live profile's. (leftover-cleanup.ts uses the same plan.)
  */
 export const deleteCircleTracksAndAudio = async (circleId: string): Promise<{ tracks: number; files: number }> => {
     // tracksTakenDown: songs the emergency takedown script held aside (BACKLOG 101) go with the circle too.
@@ -1404,21 +1405,31 @@ export const deleteCircleTracksAndAudio = async (circleId: string): Promise<{ tr
         if (!collections[name]) throw new Error(`deleteCircleTracksAndAudio: no collection ${name}`);
         return collections[name] as Col;
     };
-    const files: FileStore = {
-        listPrivate: async (prefix) => (await listObjectKeysByPrefix("private", prefix)).map((key) => ({ key, size: 0 })),
-        removePrivate: (keys) => removeObjectKeys("private", keys),
+    // The folder is recorded as a whole, so it isn't listed here; the rows go without touching files.
+    const rowsOnly: FileStore = {
+        listPrivate: async () => [],
+        removePrivate: async () => 0,
         removePublic: async () => 0,
     };
-    const plan = await planCircleSongs(store, files, [circleId]);
-    for (const error of plan.listErrors) console.error("Error listing the circle's audio folder:", error);
-    const result = await applyCircleSongs(store, files, plan);
-    if (result.fileError) console.error("Error deleting the circle's audio files:", result.fileError);
-    if (result.tracks > 0 || result.held > 0 || result.files > 0) {
+    const plan = await planCircleSongs(store, rowsOnly, [circleId]);
+    const recorded = await recordAudioDeletions({
+        keys: plan.privateKeys,
+        prefixes: [`audio/${circleId}/`],
+        source: "profile",
+        circleId,
+    });
+    const result = await applyCircleSongs(store, rowsOnly, plan);
+    // Ids only (see deleteTrack): which songs to delete again after a restore from backup.
+    for (const id of [...plan.tracks.map((t) => t._id), ...plan.held.map((h) => h.track?._id ?? h._id)]) {
+        console.log(`[SONG DELETED] track=${String(id)} profile=${circleId} via=profile`);
+    }
+    const files = await removeRecordedAudio(recorded);
+    if (result.tracks > 0 || result.held > 0 || files.removed > 0) {
         console.log(
-            `🗑️ [DB] Circle ${circleId}: deleted ${result.tracks + result.held} song(s) and ${result.files} audio file(s)`,
+            `🗑️ [DB] Circle ${circleId}: deleted ${result.tracks + result.held} song(s) and ${files.removed} audio file(s)`,
         );
     }
-    return { tracks: result.tracks, files: result.files };
+    return { tracks: result.tracks, files: files.removed };
 };
 
 /**

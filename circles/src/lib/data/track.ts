@@ -4,7 +4,7 @@
 import { ObjectId } from "mongodb";
 import { ArtistCommentReaction, ArtistReply, Comment, CommentDisplay, Track } from "@/models/models";
 import { Circles, Comments, Reactions, Tracks } from "./db";
-import { removePrivateObject } from "./storage";
+import { recordAudioDeletions, removeRecordedAudio } from "./audio-deletion";
 import { MAX_FEATURED_SONGS } from "@/lib/peerify/music-limits";
 
 // Hidden songs (BACKLOG 101, part 1): a superadmin set hiddenAt (lib/data/track-takedown.ts). Every read
@@ -153,14 +153,23 @@ export const isTrackStreamable = async (trackId: string, previewKey: string): Pr
     return !!track && track.previewKey === previewKey;
 };
 
-// Deletes the track document and its underlying private storage objects
-// (original + derivative). Best-effort on the storage side.
+// Deletes the track document and its two private storage objects (original + derivative). The files
+// are recorded first (audio-deletion.ts), so the song goes at once even when storage fails, and a
+// file that can't be removed now is retried hourly until it is gone.
 export const deleteTrack = async (trackId: string): Promise<void> => {
     if (!ObjectId.isValid(trackId)) return;
     const track = (await Tracks.findOne({ _id: new ObjectId(trackId) })) as Track | null;
     if (!track) return;
-    await Promise.allSettled([removePrivateObject(track.originalKey), removePrivateObject(track.previewKey)]);
+    const recorded = await recordAudioDeletions({
+        keys: [track.originalKey, track.previewKey],
+        source: "song",
+        circleId: track.artistProfileId,
+        trackId,
+    });
     await Tracks.deleteOne({ _id: new ObjectId(trackId) });
+    // Ids only, never the title: after a restore from backup, these lines say which songs to delete
+    // again (scripts/backup/RESTORE-RUNBOOK.md).
+    console.log(`[SONG DELETED] track=${trackId} profile=${track.artistProfileId} via=song`);
 
     // Best-effort follow-up write, not atomic with the delete above (this codebase doesn't use
     // Mongo transactions anywhere). Matched against the current featuredTrackId value so this
@@ -176,6 +185,7 @@ export const deleteTrack = async (trackId: string): Promise<void> => {
         { _id: new ObjectId(track.artistProfileId), featuredTrackIds: trackId },
         { $pull: { featuredTrackIds: trackId } },
     );
+    await removeRecordedAudio(recorded);
 };
 
 // Ovation ("clap") taps are repeatable and uncapped: a single (userDid, trackId,

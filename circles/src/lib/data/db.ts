@@ -99,6 +99,7 @@ let Tasks: Collection<Task>;
 let Tracks: Collection<Track>;
 let TrackTakedowns: Collection<TrackTakedown>;
 let TracksTakenDown: Collection<any>;
+let AudioDeletions: Collection<any>;
 let FundingAsks: Collection<FundingAsk>;
 let Goals: Collection<Goal>;
 let Events: Collection<Event>;
@@ -163,6 +164,9 @@ if (process.env.IS_BUILD !== "true") {
     // Rows moved aside by scripts/takedown-song.mongosh.js (emergency, before part 1). Read only by
     // song deletion and account erasure, which remove them with their profile.
     TracksTakenDown = db.collection("tracksTakenDown");
+    // Audio files a song deletion still has to remove from storage (lib/data/audio-deletion.ts):
+    // written before the song's row goes, cleared once the file is gone, retried by the cron route.
+    AudioDeletions = db.collection("audioDeletions");
     FundingAsks = db.collection<FundingAsk>("fundingAsks");
     Goals = db.collection<Goal>("goals");
     Events = db.collection<Event>("events");
@@ -232,6 +236,7 @@ export {
     Tracks,
     TrackTakedowns,
     TracksTakenDown,
+    AudioDeletions,
     FundingAsks,
     Goals,
     Events,

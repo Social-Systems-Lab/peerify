@@ -70,6 +70,11 @@ describe("peerify-cron", async () => {
         expect(seen.map((s) => s.path)).toEqual(["/api/cron/event-review-prompts?dryRun=1"]);
     });
 
+    test("audio-cleanup (2026-12-25) is a known route too", async () => {
+        expect((await run(["audio-cleanup", "--dry-run"])).code).toBe(0);
+        expect(seen.map((s) => s.path)).toEqual(["/api/cron/audio-cleanup?dryRun=1"]);
+    });
+
     test("--dry-run adds ?dryRun=1", async () => {
         expect((await run(["email-reminders", "--dry-run"])).code).toBe(0);
         expect(seen.map((s) => s.path)).toEqual(["/api/cron/email-reminders?dryRun=1"]);

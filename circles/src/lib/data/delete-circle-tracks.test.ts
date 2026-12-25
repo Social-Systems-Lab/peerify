@@ -12,6 +12,7 @@ mock.module("@/lib/data/db", () => fakeDb.module);
 
 let bucket: Set<string>;
 let listFails = false;
+let removeFails = false;
 const realStorage = await import("@/lib/data/storage");
 mock.module("@/lib/data/storage", () => ({
     ...realStorage,
@@ -19,7 +20,12 @@ mock.module("@/lib/data/storage", () => ({
         if (listFails) throw new Error("storage down");
         return which === "private" ? [...bucket].filter((k) => k.startsWith(prefix)) : [];
     },
+    listPrivateObjectsByPrefix: async (prefix: string) => {
+        if (listFails) throw new Error("storage down");
+        return [...bucket].filter((k) => k.startsWith(prefix)).map((k) => ({ key: k }));
+    },
     removeObjectKeys: async (which: string, keys: string[]) => {
+        if (removeFails) throw new Error("storage down");
         if (which === "private") keys.forEach((k) => bucket.delete(k));
         return new Set(keys).size;
     },
@@ -33,6 +39,14 @@ mock.module("@/lib/data/vdb", () => ({
 }));
 
 const { deleteCircle } = await import("@/lib/data/circle");
+const { retryAudioDeletions } = await import("@/lib/data/audio-deletion");
+const retryLater = () =>
+    retryAudioDeletions({ now: new Date(Date.now() + 60 * 60 * 1000), sendAlert: async () => true });
+const recorded = () =>
+    fakeDb
+        .col("AudioDeletions")
+        .docs.map((r: any) => r.key ?? r.prefix)
+        .sort();
 
 const ARTIST = new ObjectId("6a40ee541b387a97b3cd8414");
 const OTHER = new ObjectId("6a40ee541b387a97b3cd8999");
@@ -43,6 +57,7 @@ const key = (circle: ObjectId, id: string, file: string) => `audio/${circle}/${i
 
 beforeEach(() => {
     listFails = false;
+    removeFails = false;
     bucket = new Set([
         key(ARTIST, "k1", "original.wav"),
         key(ARTIST, "k1", "preview.mp3"),
@@ -100,6 +115,39 @@ describe("deleting an artist circle", () => {
         expect(ids("Circles")).toEqual([String(OTHER)]);
         // The songs' own files still go; only the folder listing (the orphan upload) failed.
         expect([...bucket].sort()).toEqual([key(ARTIST, "orphan", "original.mp3"), key(OTHER, "k3", "preview.mp3")]);
+        // The folder stays recorded, and the retry removes the orphan once listing works again.
+        expect(recorded()).toEqual([`audio/${ARTIST}/`]);
+        listFails = false;
+        await retryLater();
+        expect([...bucket]).toEqual([key(OTHER, "k3", "preview.mp3")]);
+        expect(recorded()).toEqual([]);
+    });
+
+    // Leftover audio (2026-12-25): storage down while the profile is deleted.
+    test("storage down: the songs go at once; every file is recorded and the retry removes them", async () => {
+        removeFails = true;
+        await deleteCircle(String(ARTIST));
+        expect(ids("Tracks")).toEqual([String(T_OTHER)]);
+        expect(bucket.size).toBe(6);
+        expect(recorded()).toEqual(
+            [
+                `audio/${ARTIST}/`,
+                key(ARTIST, "k1", "original.wav"),
+                key(ARTIST, "k1", "preview.mp3"),
+                key(ARTIST, "k2", "original.mp3"),
+                key(ARTIST, "k2", "preview.mp3"),
+            ].sort(),
+        );
+        removeFails = false;
+        const result = await retryLater();
+        expect(result.failed).toBe(0);
+        expect([...bucket]).toEqual([key(OTHER, "k3", "preview.mp3")]);
+        expect(recorded()).toEqual([]);
+    });
+
+    test("nothing is left recorded after a deletion that worked", async () => {
+        await deleteCircle(String(ARTIST));
+        expect(recorded()).toEqual([]);
     });
 
     test("another circle's songs and files are not touched", async () => {
