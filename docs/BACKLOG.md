@@ -35,6 +35,24 @@ The old Hetzner box (65.21.91.96) has been wiped and is no longer in use. These 
 - **Scripts and code:** `circles/scripts/deploy-peerify.sh` (the `peerify)` hostname case), `circles/deploy-staging.sh` (old staging paths), the example run lines in `circles/scripts/scrub-comment-author-snapshots.mongosh.js`, `count-admin-and-notification-exposure.mongosh.js` and `count-dm-legacy-permissions.mongosh.js`, and the fallback URL `http://65.21.91.96:3000` in `circles/src/config/app.ts`.
 - **Public text:** `circles/src/content/privacy-policy.md` still says Peerify runs at Hetzner in Helsinki until the move to Cleura is complete.
 
+## Privacy policy update, January
+
+Found 25 December 2026 while fixing the hosting line (report `20261225-privacy-and-site-address.tar.gz`). Not changed yet. Already fixed on `staging` and going with the January release: the hosting and backup lines, the two empty bullets, and the "Last updated" line.
+
+- **Backups "kept for up to 30 days":** true only while the nightly job runs; old snapshots are pruned by that job (see BACKLOG 101, promises).
+- **Server logs "14 days":** nothing in the repo confirms it (the only logrotate file in the repo is the backup log's: 30 files, no personal data). Check the real retention of nginx and PM2 logs on both servers. Restore runbook section 8 finds deleted songs from `[SONG DELETED]` PM2 log lines, so if those logs go after 14 days, a restore from an older snapshot can't be fully checked that way.
+- **OpenAI:** not listed, and not used: `OPENAI_API_KEY` and `VDB_ENABLED` are not set in prod's env file (Tim checked, 25 December 2026). `src/lib/data/vdb.ts` only sends profile text to OpenAI when both are set. If it is ever turned on, add OpenAI to the policy first.
+- **Web push:** browser push notifications (`web-push`, VAPID keys on prod) go through the browser makers' push services (Google, Apple, Mozilla). The content is encrypted, but the service sees that a push was sent. Not mentioned.
+- **Email:** "service emails such as login links and important notices" leaves out message notifications and reminders, and song hidden/restored notices to artists. Not wrong ("such as"), only incomplete.
+- **Song uploads:** not mentioned. "What we collect" names neither the audio files nor the rights agreement stored with each song (the tick, its version and date). The deletion retry can keep a file longer than usual if storage keeps failing (superadmins are emailed after 3 days).
+- **Hidden songs:** takedown logs, the artist-facing reason and the private note are kept even when the artist's account is deleted (BACKLOG 101 Q4: 12 months after the case closes, pending legal advice). The policy's only exception is "where the law requires us to keep it", which doesn't cover this. Together with the lines on reporter data and rights agreements already needed for Part 2.
+- **Messages after account deletion** (code checked 25 December 2026, `src/lib/data/account-erasure.ts`): it matches the policy. The person's own messages all go, and so do conversations about them; other people's messages in shared conversations stay.
+  - **Deleted with everyone's messages in them:** contact threads and booking enquiries about the person's own artist profiles (the ones auto-created at signup with no other member); booking enquiries they sent; contact threads they started and their direct messages (both found by their DID in the conversation's handle); their welcome and other automatic conversations; and any conversation left with no messages.
+  - **Kept:** other conversations they were in, such as group chats and threads about a profile they co-run with others. Their own messages, and every reply in a thread they started, are deleted; they are taken out of the participants; other people's messages stay.
+  - The 12 December rule (contact threads and booking enquiries are kept) applies when a **profile** is deleted and the account stays, and to profiles co-run with others. Their messages are then still the account's, and go when the account is deleted.
+  - **Holds only while** messages are sent as the person. When messaging as a profile is built (BACKLOG 23), messages sent with a profile's DID must also go when that profile's owner deletes their account; check this then.
+  - Mentions of the person inside other people's messages ("[Name](/circles/<id>)") stay, as documented in the code. The policy could say so.
+
 ## Yearly reminders
 
 - **Every 1 January: update the years on `/music-rights`** (`circles/src/content/music-rights.md`). In the "out of copyright" row, add 1 to each year: "In 2027, that means they died in 1956 or earlier and it was published in 1931 or earlier" becomes "In 2028 … 1957 … 1932". Change the "Last updated" date too.
@@ -750,7 +768,8 @@ The old Hetzner box (65.21.91.96) has been wiped and is no longer in use. These 
       3. the updated `peerify-cron` script installed (`scripts/cron/INSTALL.md`, last section);
       4. a dry run with `PEERIFY_APP_PORT=3000`;
       5. the timer `peerify-cron@audio-cleanup.timer` enabled;
-      6. `scripts/count-unused-audio.ts` with `EXPECT_DB=circles` (read-only).
+      6. `scripts/count-unused-audio.ts` with `EXPECT_DB=circles` (read-only);
+      7. set "Last updated" in `circles/src/content/privacy-policy.md` to the actual prod release date (it says 25 December 2026 on staging).
   - After a restore from backup, songs deleted since that backup come back: `RESTORE-RUNBOOK.md` section 8 says how to find them (`[SONG DELETED]` log lines) and delete them again.
 - **Done when:** a superadmin can hide and restore any song; a hidden song can't be played or found anywhere (leak tests pass); anyone can report a song and Tim gets the email; every artist profile has a recorded rights agreement before its next upload.
 - **Status:** Part 1 **on prod** at `a4f087d7` (24 December 2026), after Tim's staging and prod checks. Both Postmark templates exist on prod. Two follow-up fixes on `staging` (24 December, not deployed): a hidden song leaves every list on the page at once (Discover's open card, the map popup, About, the Playlist), and songs that work no longer show "not available" while a slow page loads. Tim's staging checks of those two passed (24 December). **On prod at `9086b4b8` (25 December 2026), with Part 4** (the new upload wording and the public page `/music-rights`); prod checks passed. **Leftover audio fix:** tested on staging (25 December), prod release planned for January (steps above). Parts 2 and 3 not started.

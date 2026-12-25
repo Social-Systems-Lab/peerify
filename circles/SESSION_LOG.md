@@ -123,6 +123,27 @@ Live at: https://peerify.one  ·  Staging: https://staging.peerify.one
 
 ---
 
+## 2026-12-25 (cont. 3) — Privacy policy tidy-up; January policy list; account deletion and messages (staging)
+
+**Tim:** both commits (`4e581ebc`, `f85c9f16`) look good. Remove the two empty bullets, add "Last updated", list the other findings in BACKLOG, and check in the code which messages account deletion keeps.
+
+- **`privacy-policy.md`:** the two empty bullets are gone, and "Last updated: 25 December 2026" sits under the effective date, which is unchanged. The January release steps (BACKLOG 101) now include setting "Last updated" to the actual prod release date.
+- **BACKLOG "Privacy policy update, January":**
+  - findings 2, 3, 5, 6, 7, 8 and 9 from `20261225-privacy-and-site-address`;
+  - OpenAI: `OPENAI_API_KEY` and `VDB_ENABLED` are not set in prod's env file (Tim checked, 25 December).
+- **Account deletion and messages (read-only code check):** matches the policy; details in BACKLOG. The person's own messages and the conversations about them go; other people's messages in shared conversations stay. This holds only while messages are sent as the person: recheck with BACKLOG 23.
+- Docs and policy text only: no deploy, no database or storage command.
+
+---
+
+## 2026-12-25 (cont. 2) — Privacy policy hosting line; site address fallback (staging)
+
+- `4e581ebc`: the policy says hosting is at Cleura in Stockholm, and the backups are at Cleura in Karlskrona, kept for up to 30 days. The Hetzner line is gone.
+- `f85c9f16`: `appConfig.publicUrl` falls back to `http://localhost:3000`, not the old server's IP. `no-old-server-address.test.ts` checks that the IP is nowhere in `src/`.
+- Report `20261225-privacy-and-site-address.tar.gz`. Pushed to `staging` (`14716837..f85c9f16`).
+
+---
+
 ## 2026-12-25 (cont.) — Prod release `9086b4b8`; leftover audio tested on staging; old server wiped (docs only)
 
 **Tim:** record the prod release, the staging test results and the January plan; list what still points to the old server, without changing it.
