@@ -52,6 +52,15 @@ Found 25 December 2026 while fixing the hosting line (report `20261225-privacy-a
   - The 12 December rule (contact threads and booking enquiries are kept) applies when a **profile** is deleted and the account stays, and to profiles co-run with others. Their messages are then still the account's, and go when the account is deleted.
   - **Holds only while** messages are sent as the person. When messaging as a profile is built (BACKLOG 23), messages sent with a profile's DID must also go when that profile's owner deletes their account; check this then.
   - Mentions of the person inside other people's messages ("[Name](/circles/<id>)") stay, as documented in the code. The policy could say so.
+- **Draft for the lawyer:** `PRIVACY-DRAFT.md` (25 December 2026), next to `TERMS-DRAFT.md` in `~/cc-reports/outbox/20261224-music-rights-page/`. Not published. Its last section lists where the draft doesn't match the code yet.
+- **January work before the new policy is published:**
+  - **Deleted-song ids that outlive a restore.** The `[SONG DELETED]` lines are in the PM2 logs, which last about two weeks, but backups last 29 days, so a restore from an older snapshot can bring back songs nobody can list. Proposal:
+    - the app also appends each line (`track`, `profile`, `via`, the time; ids only, no titles) to its own file, `/var/log/peerify/song-deletions.log`, outside the database, so a database restore can't touch it;
+    - a logrotate rule keeps it 40 days (daily, `rotate 40`), so it always covers the 29-day backups plus a margin;
+    - the nightly backup copies the file too, so that after the loss of the whole box a restore still has the list up to the night before;
+    - runbook section 8 reads this file first, and the PM2 logs only as a fallback.
+  - **Song decisions after 12 months:** checked 25 December 2026: **nothing deletes them.** `trackTakedowns` is only ever added to (`track-takedown.ts`), and kept when the song, profile or account is deleted. There is no "case closed" date yet either. The automatic deletion must be built (with Part 2's reports, BACKLOG 101 Q4) before a policy saying "12 months" is published.
+  - **Test:** a contact thread a person started (`contact-circle-<circleId>-<their DID>`) is deleted with their account, with the artist's replies in it. Today only reading the code shows this (the erasure matches their DID in the conversation's handle); `account-erasure.test.ts` has no such case.
 
 ## Yearly reminders
 

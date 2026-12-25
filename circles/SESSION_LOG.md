@@ -123,6 +123,17 @@ Live at: https://peerify.one  ·  Staging: https://staging.peerify.one
 
 ---
 
+## 2026-12-25 (cont. 4) — Privacy policy draft for legal review; January items (docs only)
+
+- **`PRIVACY-DRAFT.md`** (not in the repo): in `~/cc-reports/outbox/20261224-music-rights-page/`, next to `TERMS-DRAFT.md`, marked "Draft for legal review, not published". It has Tim's additions: music, song decisions, emails, music rights, browser notifications, logs, messages and how long song decisions are kept. Its last section lists six places where the text doesn't match the code yet. The main one: nothing deletes song decisions after 12 months. The live policy is unchanged.
+- **BACKLOG "Privacy policy update, January":**
+  - deleted-song ids kept 40 days in their own log file (proposal);
+  - song decisions: nothing deletes them yet, so this must be built before publishing;
+  - a test that contact threads a person started go with their account.
+- Docs only: no code, no deploy, no database or storage command.
+
+---
+
 ## 2026-12-25 (cont. 3) — Privacy policy tidy-up; January policy list; account deletion and messages (staging)
 
 **Tim:** both commits (`4e581ebc`, `f85c9f16`) look good. Remove the two empty bullets, add "Last updated", list the other findings in BACKLOG, and check in the code which messages account deletion keeps.
