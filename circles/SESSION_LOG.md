@@ -13,7 +13,7 @@ Live at: https://peerify.one  ·  Staging: https://staging.peerify.one
   5. `758a3765`: personal location stopgap (part of 99).
   6. `1bdec9b2`: as above.
 - **Holiday plan: no prod deploys 23 December – 2 January.** The one exception was `a4f087d7` (24 December); otherwise the pause holds until 2 January.
-- **Music rights (2026-12-24): BACKLOG 101 Part 1 on prod (`a4f087d7`).** The two song fixes (`dbfe94c0`) passed Tim's staging checks; they go to prod with the next release, after 2 January. **Part 4 on `staging`, not deployed (`20261224-music-rights-page.tar.gz`):** the new upload wording and the public page `/music-rights`. Two of its promises aren't fully true yet (the old box's data; best-effort file deletion): see the 2026-12-24 (cont. 2) entry. Parts 2 and 3 not started.
+- **Music rights (2026-12-25): BACKLOG 101 Part 1 on prod (`a4f087d7`).** The two song fixes (`dbfe94c0`) passed Tim's staging checks and go to prod with the next release, after 2 January. **Part 4 pushed to `staging` (`9086b4b8`, not deployed):** the new upload wording and `/music-rights`. **Leftover audio fix on `staging` (25 December, not deployed; `20261224-leftover-audio.tar.gz`):** a deleted song's files are recorded first and retried hourly until gone; read-only count script `count-unused-audio.ts` (not run); runbook section 8 (songs deleted after a backup). Tim handles the old Hetzner server; prod's backup alert addresses were set in November. Parts 2 and 3 not started.
 - **January prep (2026-12-22, cont.): BACKLOG 96 venue count script (`scripts/count-venue-locations.mongosh.js`, read-only, counts only, fake-mongosh tested; not run) and the 96/97 build plan (`docs/VENUE_LOCATION_PLAN.md`).** Report `20261222-january-prep.tar.gz`.
 - **January's first items, in order:** BACKLOG 96/97 (one public location, meeting spots, space types, venue pins), 99 ("Your area" + the clean-up script), 23/24 (messaging as a profile), 74 (Now listening).
 - **Closed:** Tim's iPhone fade test passed (lock screen and silent switch; `SONG_FADES_ON_IOS` stays `true`). The prod follower-count repair is done: Tim's dry run when `4a8d17f0` was released found 135 circles, 0 off, nothing to apply.
@@ -119,6 +119,25 @@ Live at: https://peerify.one  ·  Staging: https://staging.peerify.one
   - The followers/Team card staging checks were run by Tim on 2026-11-07, before the prod release. All passed.
   - **Venue contacts in notifications:** prod count 0 (2026-11-06 07:26Z).
   - **Reports:** `20261107-1225-r3-medium` and `-final`, `20261107-1548-followers-count-only` and `-final`. See the two 2026-11-07 entries.
+
+---
+
+## 2026-12-25 — Leftover audio: deleted songs' files are retried until gone (staging)
+
+**Tim:** Part 4 is pushed (`9086b4b8`). The prod backup alert addresses were set in November (`ALERT_TO` hello@peerify.net), so that point is done. Tim handles the old Hetzner server himself. Fix the leftover audio, write a read-only count script, and add the restore line.
+
+- **Cause:** `deleteTrack` removed the two files with `Promise.allSettled` and deleted the row whatever happened. `deleteCircleTracksAndAudio` logged a storage error and deleted the rows. Either way, nothing remembered the files. Account erasure stopped on any storage error, before any row went, so the account and its songs stayed.
+- **Fix** (`src/lib/data/audio-deletion.ts`, collection `audioDeletions`):
+  - every song deletion records the files first: one row per key, plus the `audio/<id>/` folder for a profile or account;
+  - then it deletes the rows, then tries the files at once;
+  - a refused file keeps its row (error, tries); the cron route `/api/cron/audio-cleanup` retries rows older than 10 minutes, hourly;
+  - superadmins get the Postmark template `audio-deletion-stuck`, at most once a day, about rows older than 3 days.
+- **Never removed:** a file any live, hidden or held-aside song uses (the row is dropped); the folder of a profile that still exists; a folder file younger than an hour (an upload in progress stores the file before its row).
+- **Account erasure:** audio is recorded and tried after the rows, so it no longer stops the erasure. Photos and other files keep the old rule (a failure stops the run before any row goes).
+- **Restore:** every song deletion logs `[SONG DELETED] track=<id> profile=<id> via=song|profile|account` (ids only). `RESTORE-RUNBOOK.md` section 8 says how to find the songs to delete again.
+- **`scripts/count-unused-audio.ts`:** read-only, counts only; tested with fake data; **not run**. Run sheet `scripts/count-unused-audio.md`.
+- **Tests:** `audio-deletion.test.ts` (21, the route included), `delete-circle-tracks.test.ts` (+2), `account-erasure.test.ts` (+1), `peerify-cron.test.ts` (+1), `count-unused-audio.test.ts` (8). Mutation checks: 9 of 9 caught.
+- Not deployed; no database or storage command run.
 
 ---
 

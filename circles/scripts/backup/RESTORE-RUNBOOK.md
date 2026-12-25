@@ -205,6 +205,7 @@ You should see `... document(s) restored successfully. 0 document(s) failed to r
 ### 4.4 Re-apply erasures, start the app, check
 
 1. **Re-apply erasures:** accounts deleted after the snapshot are back. Follow section 7 **before** starting the app.
+   **Then songs:** songs deleted after the snapshot are back too, and must be deleted again. Section 8 says how we know which ones.
 2. **Start the app and check it:**
 
 **Box: staging** · **User: tim** (prod: `peerify`, port 3000)
@@ -448,6 +449,8 @@ If a `STOP:` line appears instead, send it to me. It contains only the user name
 ### 5.7 Re-apply erasures
 
 Follow section 7 **before** the app is opened to anyone.
+
+Then section 8: songs deleted after the snapshot must be deleted again.
 
 ### 5.8 The app
 
@@ -774,3 +777,23 @@ echo "restic locks: $(sudo peerify-backup --restic list locks --no-lock | wc -l)
 
 - Send me the output, together with the snapshot date, and I'll match the prefixes against the restored database and give you the exact commands.
 - After a box loss, these logs are gone. That gap is what the erasure log closes.
+
+## 8. Songs deleted after the snapshot (2026-12-25)
+
+**Why it's needed:** a restore brings back every song that was deleted after the snapshot was taken: one song deleted by its artist, the songs of a deleted profile, and the songs of an erased account (section 7 covers those with the account). They must be deleted again before the app is opened to users, because we promise a removed song stays removed.
+
+**How we know which ones:**
+1. **The app log (once the 25 December 2026 change is deployed).** Every song deletion writes one line to the PM2 log, with ids only and no title: `[SONG DELETED] track=<id> profile=<id> via=song|profile|account`. The lines after the snapshot's time are the songs to delete again. On a box that still works:
+
+   **Box: the box restored** · **User: tim**
+
+   ```
+   sudo -iu peerify sh -c 'grep -h "\[SONG DELETED\]" ~/.pm2/logs/*.log'
+   ```
+
+2. **Missing files, if only the database was restored.** If the files were not restored with it, a deleted song's audio is already gone. `scripts/check-missing-audio.ts` then lists it as a song whose preview is missing. Compare its list with the log lines.
+3. **After a box loss** the PM2 logs are gone too. Then only (2) helps, when the files come from a newer copy than the database. Otherwise, ask artists in the reopening notice to check their songs.
+
+Send me the lines (or the list from (2)), with the snapshot date. I'll match the ids against the restored database and give you the exact commands. Don't use the emergency takedown script for this: it holds songs aside, it doesn't delete them.
+
+**Files:** songs deleted again by the app go through the normal deletion. Their files are recorded and removed, and retried hourly if storage refuses. Deletion records restored from the snapshot are harmless: the retry never removes a file that a restored song uses, and drops such a record instead.
