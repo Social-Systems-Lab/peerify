@@ -3,7 +3,11 @@ export const appConfig = {
     legalName: "Peerify",
     tagline: "The Next Stage of Music",
     description: "A community-powered platform for discovering, supporting and hosting real musicians.",
-    publicUrl: process.env.NEXT_PUBLIC_APP_URL || "http://65.21.91.96:3000",
+    // The site's own address, for share links and link previews. NEXT_PUBLIC_APP_URL is set in each
+    // server's env file (staging: https://staging.peerify.one, prod: https://peerify.one) and is built
+    // into the pages at build time. Without it, links point to localhost: never to another site, so
+    // staging can't link to prod, and never to an address someone else may own.
+    publicUrl: process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000",
 
     brand: {
         mode: "peerify",
