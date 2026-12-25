@@ -2,6 +2,8 @@
 
 **Effective date:** 21 October 2026
 
+**Last updated:** 25 December 2026
+
 This policy explains what personal data Peerify (peerify.one) collects, why, who we share it with, and the rights you have. We keep it short and plain on purpose. If anything is unclear, write to us.
 
 ## Who is responsible for your data
@@ -26,7 +28,6 @@ We don't collect special categories of data (such as health or beliefs), we don'
 - **To provide Peerify** — your account, profile, messages, events, crews and offers. Legal basis: our agreement with you (GDPR Art. 6(1)(b)).
 - **To keep Peerify safe** — preventing abuse and investigating security problems. Legal basis: our legitimate interest in a secure platform (Art. 6(1)(f)).
 - **To send service emails** — such as login links and important notices. Legal basis: our agreement with you.
--
 
 ## Who can see what
 
@@ -42,7 +43,6 @@ We use a few service providers who process data on our behalf, under data proces
 - **Cleura AB** — hosting, in Stockholm, Sweden (EU). Our backups are also stored with Cleura, in Karlskrona, Sweden (EU).
 - **Postmark** — sending emails. Postmark is operated by ActiveCampaign in the USA; the transfer is based on the EU–US Data Privacy Framework, under which ActiveCampaign is certified.
 - **Mapbox** — showing maps; your browser connects to Mapbox, which sees your IP address. Mapbox is based in the USA; the transfer is based on the EU–US Data Privacy Framework, under which Mapbox is certified.
--
 
 We don't share your data with anyone else unless the law requires it.
 
