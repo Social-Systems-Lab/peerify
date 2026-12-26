@@ -2553,10 +2553,13 @@ export const eventSchema = z.object({
     // Invitations
     invitations: z.array(didSchema).optional(),
     // The person named as host of the event (event host v1, 2026-12-26), separate from the venue (the
-    // event's circle), which keeps full control. Gives no permissions. Set by addEventHostAction as
-    // "pending", "accepted" by that person only; declining or removing unsets it. Server only: in no
-    // event projection, and stripped from every event a page or action sends (stripEventHost), for
-    // managers and platform admins too. Pages get EventDisplay.hostedBy / hostInvite instead.
+    // event's circle), which keeps full control. Set by addEventHostAction as "pending", "accepted" by
+    // that person only; declining or removing unsets it. Server only: in no event projection, and
+    // stripped from every event a page or action sends (stripEventHost), for managers and platform
+    // admins too. Pages get EventDisplay.hostedBy / hostInvite instead.
+    // editAccess (2026-12-26): the venue gave the accepted host edit access to this event, the rights
+    // an added artist's admins have (setEventHostEditAccessAction). Off unless true. Kept inside the
+    // host record, so declining, removal or account deletion ends it with the record.
     host: z
         .object({
             userDid: didSchema,
@@ -2564,6 +2567,7 @@ export const eventSchema = z.object({
             status: z.enum(["pending", "accepted"]),
             invitedAt: z.date(),
             respondedAt: z.date().optional(),
+            editAccess: z.boolean().optional(),
         })
         .optional(),
     // When the "Review this show" prompts went out (reviews, step 11): set once, atomically, by the
@@ -2600,6 +2604,10 @@ export interface EventDisplay extends Event {
     hostedBy?: EventHostIdentity;
     hostInvite?: { host: EventHostIdentity; forViewer: boolean };
     viewerIsHost?: boolean;
+    // Whether the accepted host has edit access to this event: for the venue side and the host only.
+    hostEditAccess?: boolean;
+    // The viewer may switch the host's edit access (the venue side: hasVenueSideEventAccess).
+    canSetHostEditAccess?: boolean;
 }
 
 // The only host fields that ever reach a browser: no DID, id, location or anything else.

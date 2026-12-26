@@ -104,6 +104,9 @@ type Props = {
     circleHandle: string;
     event: EventDisplay;
     canEdit?: boolean;
+    // Add, remove or invite a host (event host v1). Narrower than canEdit, which includes the host
+    // with edit access.
+    canManageHost?: boolean;
     canReview?: boolean;
     canModerate?: boolean;
     isAuthor?: boolean;
@@ -146,6 +149,7 @@ export default function EventDetail({
     circleHandle,
     event,
     canEdit,
+    canManageHost,
     canReview,
     canModerate,
     isPreview,
@@ -898,7 +902,8 @@ export default function EventDetail({
                             eventId={eventId}
                             event={event}
                             venueName={event.circle?.name}
-                            canManage={!!canEdit && !previewAsAnonymous}
+                            canManage={!!canManageHost && !previewAsAnonymous}
+                            isVisitorPreview={!!previewAsAnonymous}
                         />
                     )}
                 </div>

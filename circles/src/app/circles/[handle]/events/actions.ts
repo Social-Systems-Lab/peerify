@@ -96,7 +96,8 @@ import {
     updateEventHostChangeRequestStatus,
 } from "@/lib/data/eventHostChangeRequests";
 import { inviteUsersToEvent, InviteUsersToEventResult } from "@/lib/data/event";
-import { loadEventHostView } from "@/lib/data/event-host";
+import { hostEditAccessFilter, isHostWithEditAccess, loadEventHostView } from "@/lib/data/event-host";
+import { trimEventForSingleEventEditor } from "@/lib/events/single-event-editor";
 import { stripEventHost } from "@/lib/events/event-host-rules";
 import { getMembers, isCircleAdmin, isCircleAdminOfAny } from "@/lib/data/member";
 import { addCommentToDiscussion } from "@/lib/data/discussion";
@@ -617,11 +618,17 @@ export async function getEventAction(circleHandle: string, eventId: string): Pro
             const canViewHost = await isAuthorized(userDid, event.circleId, features.events.view);
             if (!canViewHost) return null;
         }
-        const shaped = await shapeEventForViewer(event, userDid);
+        const venueSide = await hasVenueSideEventAccess(event, userDid);
+        // The host with edit access (2026-12-26): the event as an added artist's admin gets it
+        // (trimEventForSingleEventEditor: not who made it or who is invited), unless they run the venue.
+        const shaped =
+            !venueSide && (await isHostWithEditAccess(eventId, userDid))
+                ? trimEventForSingleEventEditor(event)
+                : await shapeEventForViewer(event, userDid);
         if (!shaped) return null;
         // Event host v1: never the raw host record (shapeEventForViewer strips it); a pending
         // invitation only for the invited person and the event's managers (loadEventHostView).
-        const hostView = await loadEventHostView(eventId, userDid, await canManageEvent(event, userDid));
+        const hostView = await loadEventHostView(eventId, userDid, await canManageEvent(event, userDid), venueSide);
         return { ...stripEventHost(shaped), ...hostView };
     } catch (error) {
         console.error("Error in getEventAction:", error);
@@ -933,7 +940,12 @@ export async function updateEventAction(
         const isAuthor = userDid === event.createdBy;
         const canModerate = await isAuthorized(userDid, circle._id as string, features.events.moderate);
         const isArtistAdmin = await isCircleAdminOfAny(userDid, event.artistAdminCircleIds);
-        const canEdit = isAuthor || canModerate || isArtistAdmin;
+        // The host with edit access (2026-12-26): their saves only go through while they still have it.
+        const onlyAsHost =
+            !isAuthor && !canModerate && !isArtistAdmin && (await isHostWithEditAccess(eventId, userDid))
+                ? hostEditAccessFilter(userDid)
+                : undefined;
+        const canEdit = isAuthor || canModerate || isArtistAdmin || !!onlyAsHost;
         if (!canEdit) return { success: false, message: "Not authorized to update this event" };
 
         const validated = updateEventSchema.safeParse({
@@ -1101,17 +1113,26 @@ export async function updateEventAction(
                 {
                     _id: new ObjectId(eventId),
                     ...confirmedFitWithinFilter(parsedCapacity.capacity, placesTakenOutside),
+                    ...(onlyAsHost ?? {}),
                 },
                 { $set: { capacity: parsedCapacity.capacity, metadata } },
             );
             if (capacitySet.matchedCount === 0) {
+                if (onlyAsHost && !(await isHostWithEditAccess(eventId, userDid))) {
+                    return { success: false, message: "Not authorized to update this event" };
+                }
                 const confirmed = await countConfirmedGuestsOf(eventId);
                 return { success: false, message: capacityBelowConfirmedMessage(confirmed, placesTakenOutside) };
             }
         }
 
-        const success = await updateEventDb(eventId, updateData, user);
-        if (!success) return { success: false, message: "Failed to update event" };
+        const success = await updateEventDb(eventId, updateData, user, onlyAsHost);
+        if (!success) {
+            return {
+                success: false,
+                message: onlyAsHost ? "Not authorized to update this event" : "Failed to update event",
+            };
+        }
 
         // Only resync the linked Noticeboard post while the event is already open — for
         // draft/review, `publishToNoticeboard` above just records host intent, and the post
@@ -1944,17 +1965,21 @@ export async function ensureShadowPostForEventAction(eventId: string, circleId: 
 // anyone with events.moderate on the hosting circle, or an admin of one of the event's artist
 // circles. The invite picker's follower rows follow it too (getCircleMembersAction).
 // "all": anyone who may see the circle's events, picked from its followers or the people search.
-// "connections": edit access on this event only (an added artist's admin who doesn't also run the
-// venue, 2026-12-26): only their own accepted connections, never the venue's people.
+// "connections": edit access on this event only (an added artist's admin or the host with edit
+// access, who don't also run the venue, 2026-12-26): only their own accepted connections, never the
+// venue's people.
 type InviteScope = "all" | "connections";
 async function getInviteScope(
     userDid: string,
     circle: Circle,
-    event: { createdBy?: string; circleId?: string; artistAdminCircleIds?: string[] },
+    event: { _id?: unknown; createdBy?: string; circleId?: string; artistAdminCircleIds?: string[] },
 ): Promise<InviteScope | null> {
     if (userDid === event.createdBy) return "all";
     if (await isAuthorized(userDid, circle._id as string, features.events.moderate)) return "all";
-    if (!(await isCircleAdminOfAny(userDid, event.artistAdminCircleIds))) return null;
+    const singleEventEditor =
+        (await isCircleAdminOfAny(userDid, event.artistAdminCircleIds)) ||
+        (await isHostWithEditAccess(String(event._id ?? ""), userDid));
+    if (!singleEventEditor) return null;
     return (await hasVenueSideEventAccess({ createdBy: event.createdBy ?? "", circleId: String(circle._id) }, userDid))
         ? "all"
         : "connections";
@@ -2052,9 +2077,10 @@ const getAttendeeListScope = async (
     const event = await getEventById(eventId, userDid);
     if (!event || event.circleId !== String(circle._id)) return null;
     if (list === "guests") return (await canSeeEventGuests(event, userDid)) ? "all" : "self";
-    if (!(await canManageEvent(event, userDid))) return "self";
-    // Edit access on this event only (an added artist's admin who doesn't also run the venue,
-    // 2026-12-26): how many are invited, never who. Who invited whom isn't stored.
+    if (!(await canManageEvent(event, userDid)) && !(await isHostWithEditAccess(eventId, userDid))) return "self";
+    // Edit access on this event only (an added artist's admin or the host with edit access, who
+    // don't also run the venue, 2026-12-26): how many are invited, never who. Who invited whom
+    // isn't stored.
     return (await hasVenueSideEventAccess(event, userDid)) ? "all" : "count";
 };
 
@@ -2178,7 +2204,11 @@ export async function getEventGuestDetailsAction(circleHandle: string, eventId: 
         const event = await getEventById(eventId, userDid);
         if (!event || String(event.circleId) !== String(circle._id)) return nothing;
 
-        const isOrganiser = (await canSeeEventGuests(event, userDid)) || (await canManageEvent(event, userDid));
+        // The host with edit access sees the guest note too, as an added artist's admins do (2026-12-26).
+        const isOrganiser =
+            (await canSeeEventGuests(event, userDid)) ||
+            (await canManageEvent(event, userDid)) ||
+            (await isHostWithEditAccess(eventId, userDid));
         if (!isOrganiser && !(await shapeEventForViewer(event, userDid))) return nothing;
 
         const baseEventId = String(eventId).split("_")[0];

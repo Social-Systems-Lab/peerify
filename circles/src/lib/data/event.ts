@@ -1373,7 +1373,14 @@ export const applyEventHostChange = async (
 /**
  * Update an event
  */
-export const updateEvent = async (eventId: string, updates: Partial<Event>, inviter: Circle): Promise<boolean> => {
+// onlyIf: more conditions for the write (e.g. hostEditAccessFilter: only while the editor still has
+// the access the save was allowed by). Nothing is saved if they no longer hold.
+export const updateEvent = async (
+    eventId: string,
+    updates: Partial<Event>,
+    inviter: Circle,
+    onlyIf?: Record<string, unknown>,
+): Promise<boolean> => {
     try {
         if (!ObjectId.isValid(eventId)) {
             console.error("Invalid eventId provided for update:", eventId);
@@ -1397,7 +1404,8 @@ export const updateEvent = async (eventId: string, updates: Partial<Event>, invi
             return true;
         }
 
-        const result = await Events.updateOne({ _id: new ObjectId(eventId) }, updateOp);
+        const result = await Events.updateOne({ _id: new ObjectId(eventId), ...(onlyIf ?? {}) }, updateOp);
+        if (onlyIf && result.matchedCount === 0) return false;
 
         // Handle new invitations
         if (updates.invitations) {

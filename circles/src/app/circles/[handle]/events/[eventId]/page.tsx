@@ -11,6 +11,7 @@ import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { canAnonymousViewCircleEvents } from "@/lib/data/event";
 import { isCircleAdminOfAny } from "@/lib/data/member";
+import { isHostWithEditAccess } from "@/lib/data/event-host";
 
 type PageProps = {
     params: Promise<{ handle: string; eventId: string }>;
@@ -59,7 +60,10 @@ export default async function EventDetailPage(props: PageProps) {
     const canReview = userDid ? await isAuthorized(userDid, circle._id as string, features.events.review) : false;
     const isAuthor = !!userDid && userDid === event.createdBy;
     const isArtistAdmin = userDid ? await isCircleAdminOfAny(userDid, event.artistAdminCircleIds) : false;
-    const canEdit = canModerate || isAuthor || isArtistAdmin;
+    // Adding, removing and inviting a host: as before (event host v1). Not the host themselves.
+    const canManageHost = canModerate || isAuthor || isArtistAdmin;
+    // The host with edit access (2026-12-26) edits and invites like an added artist's admin.
+    const canEdit = canManageHost || (!!userDid && (await isHostWithEditAccess(params.eventId, userDid)));
     // Narrower than canEdit: lets an admin of a listed (non-delegated) band remove that band from
     // this event, without granting them any other edit rights.
     const canRemoveSelfAsArtist = userDid ? await isCircleAdminOfAny(userDid, event.additionalArtistCircleIds) : false;
@@ -84,6 +88,7 @@ export default async function EventDetailPage(props: PageProps) {
                         circleHandle={circle.handle!}
                         event={event}
                         canEdit={!!canEdit}
+                        canManageHost={!!canManageHost}
                         canReview={!!canReview}
                         canModerate={!!canModerate}
                         isAuthor={isAuthor}

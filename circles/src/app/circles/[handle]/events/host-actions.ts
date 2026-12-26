@@ -1,13 +1,18 @@
 "use server";
 
 // Event host v1 (2026-12-26): name a person as host of an event, separate from the venue (the event's
-// circle), which keeps full control. Being host gives no permissions at all.
+// circle), which keeps full control. Being host gives no permissions, unless the venue gives the host
+// edit access (below).
 // - The event's managers (canManageEvent) add one host, picked from the signed-in PERSON's accepted
 //   connections (never the venue's), with a published personal profile.
 // - The person gets a notification from the venue (no admin named) and accepts or declines on the
 //   event page. Accept only saves if the invitation is still pending for that exact person.
 // - The host can remove themselves; managers can remove the host (or withdraw the invitation).
 // - Only on an open, non-repeating event everyone may see, until HOST_WINDOW_DAYS after it ends.
+// - Edit access (2026-12-26): the venue side (hasVenueSideEventAccess) may give the accepted host
+//   edit access to this event (setEventHostEditAccessAction): the rights an added artist's admins
+//   have, with the same trimmed view (lib/events/single-event-editor.ts). Off by default; never for
+//   a pending invitation; stored in the host record, so it ends with it.
 // These actions return no host DIDs or ids: only name, handle and picture URL.
 
 import { ObjectId } from "mongodb";
@@ -15,7 +20,7 @@ import { revalidatePath } from "next/cache";
 import { getAuthenticatedUserDid } from "@/lib/auth/auth";
 import { Circles, Events, UserRelationships } from "@/lib/data/db";
 import { getCircleByHandle, isCirclePublished } from "@/lib/data/circle";
-import { canManageEvent } from "@/lib/data/event";
+import { canManageEvent, hasVenueSideEventAccess } from "@/lib/data/event";
 import { getHostProfile, toHostIdentity, type StoredEventHost } from "@/lib/data/event-host";
 import { isAcceptedConnectionForUserDid } from "@/lib/data/relationships";
 import { sendNotifications } from "@/lib/data/notifications";
@@ -35,6 +40,7 @@ type Result = { success: boolean; message?: string };
 const NOT_FOUND = "Event not found";
 const SIGN_IN = "Please sign in";
 const NOT_ALLOWED = "You don't have permission to do that";
+const HOST_NOT_ACCEPTED = "The host has changed or hasn't accepted yet. Reload the page and try again.";
 
 type HostEvent = Pick<
     Event,
@@ -235,5 +241,52 @@ export async function removeEventHostAction(circleHandle: string, eventId: strin
     } catch (error) {
         console.error("Error in removeEventHostAction:", error);
         return { success: false, message: "Couldn't remove the host. Please try again." };
+    }
+}
+
+/**
+ * The venue side switches the accepted host's edit access on or off (2026-12-26). hostHandle is the
+ * host the manager sees on the page: the write only saves while that same person is still the
+ * accepted host, so access can't land on someone else after a change, nor on a pending invitation.
+ * Not for the host themselves, an added artist's admin or anyone else (NOT_ALLOWED).
+ */
+export async function setEventHostEditAccessAction(
+    circleHandle: string,
+    eventId: string,
+    hostHandle: string,
+    editAccess: boolean,
+): Promise<Result> {
+    try {
+        const userDid = await getAuthenticatedUserDid();
+        if (!userDid) return { success: false, message: SIGN_IN };
+        const loaded = await loadEventAndVenue(circleHandle, eventId);
+        if (!loaded) return { success: false, message: NOT_FOUND };
+        const { event } = loaded;
+        if (!(await hasVenueSideEventAccess(event as any, userDid))) return { success: false, message: NOT_ALLOWED };
+
+        const host = event.host;
+        if (!host || host.status !== "accepted" || typeof hostHandle !== "string" || !hostHandle) {
+            return { success: false, message: HOST_NOT_ACCEPTED };
+        }
+        const profile = await getHostProfile(host.circleId);
+        if (!profile || profile.did !== host.userDid || profile.handle !== hostHandle) {
+            return { success: false, message: HOST_NOT_ACCEPTED };
+        }
+
+        const sameAcceptedHost = { _id: event._id, "host.userDid": host.userDid, "host.status": "accepted" } as any;
+        const saved = await Events.updateOne(
+            sameAcceptedHost,
+            (editAccess === true ? { $set: { "host.editAccess": true } } : { $unset: { "host.editAccess": "" } }) as any,
+        );
+        if (saved.matchedCount === 0) return { success: false, message: HOST_NOT_ACCEPTED };
+
+        revalidateEvent(circleHandle, eventId);
+        return {
+            success: true,
+            message: editAccess === true ? "The host can now edit this event" : "Edit access removed",
+        };
+    } catch (error) {
+        console.error("Error in setEventHostEditAccessAction:", error);
+        return { success: false, message: "Couldn't change edit access. Please try again." };
     }
 }
