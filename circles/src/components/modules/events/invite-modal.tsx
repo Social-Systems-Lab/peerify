@@ -20,16 +20,20 @@ export default function InviteModal({ circleHandle, eventId, open, onOpenChange 
     const [isPending, startTransition] = useTransition();
     const [selectedUsers, setSelectedUsers] = useState<Circle[]>([]);
     const [invitedUsers, setInvitedUsers] = useState<Circle[]>([]);
+    // Edit access on this event only: how many are invited, never who (getInvitedUsersAction).
+    const [invitedCount, setInvitedCount] = useState<number | undefined>(undefined);
 
     useEffect(() => {
         if (!open) return;
         (async () => {
             try {
-                const { users } = await getInvitedUsersAction(circleHandle, eventId);
+                const { users, count } = await getInvitedUsersAction(circleHandle, eventId);
                 setInvitedUsers(users || []);
+                setInvitedCount(count);
             } catch (e) {
                 console.error("Failed to fetch invited users:", e);
                 setInvitedUsers([]);
+                setInvitedCount(undefined);
             }
         })();
     }, [open, circleHandle, eventId]);
@@ -63,7 +67,7 @@ export default function InviteModal({ circleHandle, eventId, open, onOpenChange 
             );
             const reason =
                 invitation.skippedReason === "not_connected"
-                    ? "You can only invite your connections to events on your profile."
+                    ? "You can only invite your own connections."
                     : "They can't see this circle's events.";
             toast({
                 title:
@@ -106,6 +110,11 @@ export default function InviteModal({ circleHandle, eventId, open, onOpenChange 
                             const remaining = names.length - 3;
                             return remaining > 0 ? `${shown}, and ${remaining} more` : shown;
                         })()}
+                    </p>
+                )}
+                {typeof invitedCount === "number" && invitedCount > 0 && (
+                    <p className="mt-2 text-xs text-muted-foreground">
+                        Already invited: {invitedCount} {invitedCount === 1 ? "person" : "people"}
                     </p>
                 )}
                 <DialogFooter>
