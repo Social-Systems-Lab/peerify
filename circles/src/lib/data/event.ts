@@ -1356,11 +1356,29 @@ export const applyEventHostChange = async (
         return false;
     }
 
-    const result = await Events.updateOne(
-        { _id: new ObjectId(eventId) },
-        { $set: { circleId: toCircleId, updatedAt: new Date() } },
-    );
-    if (result.matchedCount === 0) {
+    // Event host (2026-12-26), in the same write as the move: an accepted host stays named but loses
+    // edit access (the new venue can give it again); a pending invitation came from the old venue, so
+    // it is withdrawn. The filter pins the host state read just before, so a host change in between
+    // can't be missed; then it reads again (a few tries).
+    let moved = false;
+    for (let attempt = 0; attempt < 3 && !moved; attempt++) {
+        const stored = (await Events.findOne({ _id: new ObjectId(eventId) } as any, {
+            projection: { host: 1 },
+        })) as { host?: { userDid?: string; status?: string } } | null;
+        if (!stored) return false;
+        const host = stored.host;
+        const $set = { circleId: toCircleId, updatedAt: new Date() };
+        const result = !host
+            ? await Events.updateOne({ _id: new ObjectId(eventId), host: { $exists: false } } as any, { $set })
+            : await Events.updateOne(
+                  { _id: new ObjectId(eventId), "host.userDid": host.userDid, "host.status": host.status } as any,
+                  host.status === "accepted"
+                      ? ({ $set, $unset: { "host.editAccess": "" } } as any)
+                      : ({ $set, $unset: { host: "" } } as any),
+              );
+        moved = result.matchedCount > 0;
+    }
+    if (!moved) {
         return false;
     }
 

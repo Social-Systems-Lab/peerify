@@ -359,6 +359,18 @@ const parsePeerifyEventMetadata = (value?: string): ParsedPeerifyEventMetadata |
     };
 };
 
+// Puts back the stored metadata.peerify.venueCircleId (or its absence) into metadata about to be saved.
+const keepStoredVenueCircleId = (
+    metadata: EventModel["metadata"] | undefined,
+    stored: EventModel["metadata"] | undefined,
+): void => {
+    const peerify = metadata?.peerify as Record<string, unknown> | undefined;
+    if (!peerify) return;
+    const storedId = stored?.peerify?.venueCircleId;
+    if (storedId) peerify.venueCircleId = storedId;
+    else delete peerify.venueCircleId;
+};
+
 const mergePeerifyEventMetadata = (
     existingMetadata: EventModel["metadata"] | undefined,
     peerifyMetadata: ParsedPeerifyEventMetadata | undefined,
@@ -627,8 +639,9 @@ export async function getEventAction(circleHandle: string, eventId: string): Pro
                 : await shapeEventForViewer(event, userDid);
         if (!shaped) return null;
         // Event host v1: never the raw host record (shapeEventForViewer strips it); a pending
-        // invitation only for the invited person and the event's managers (loadEventHostView).
-        const hostView = await loadEventHostView(eventId, userDid, await canManageEvent(event, userDid), venueSide);
+        // invitation only for the invited person and the venue side (loadEventHostView; not an added
+        // artist's admins, 2026-12-26).
+        const hostView = await loadEventHostView(eventId, userDid, venueSide, venueSide);
         return { ...stripEventHost(shaped), ...hostView };
     } catch (error) {
         console.error("Error in getEventAction:", error);
@@ -1077,6 +1090,12 @@ export async function updateEventAction(
             mergePeerifyEventMetadata(event.metadata, parsedPeerifyMetadata),
             placesTakenOutside,
         );
+        // Edit access on this event only (an added artist's admin or the host with edit access, who
+        // don't also run the venue, 2026-12-26): the venue shown in reviews (venueCircleId) keeps its
+        // stored value, whatever the request sends.
+        if (!(await hasVenueSideEventAccess(event, userDid))) {
+            keepStoredVenueCircleId(metadata, event.metadata);
+        }
 
         const updateData: Partial<EventModel> = {
             title: data.title,

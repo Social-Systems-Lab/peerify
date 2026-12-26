@@ -3,11 +3,12 @@
 // Event host v1 (2026-12-26): name a person as host of an event, separate from the venue (the event's
 // circle), which keeps full control. Being host gives no permissions, unless the venue gives the host
 // edit access (below).
-// - The event's managers (canManageEvent) add one host, picked from the signed-in PERSON's accepted
+// - The venue side (hasVenueSideEventAccess: creator, platform admin, venue moderator or admin; not an
+//   added artist's admins, 2026-12-26) adds one host, picked from the signed-in PERSON's accepted
 //   connections (never the venue's), with a published personal profile.
 // - The person gets a notification from the venue (no admin named) and accepts or declines on the
 //   event page. Accept only saves if the invitation is still pending for that exact person.
-// - The host can remove themselves; managers can remove the host (or withdraw the invitation).
+// - The host can remove themselves; the venue side can remove the host (or withdraw the invitation).
 // - Only on an open, non-repeating event everyone may see, until HOST_WINDOW_DAYS after it ends.
 // - Edit access (2026-12-26): the venue side (hasVenueSideEventAccess) may give the accepted host
 //   edit access to this event (setEventHostEditAccessAction): the rights an added artist's admins
@@ -20,7 +21,7 @@ import { revalidatePath } from "next/cache";
 import { getAuthenticatedUserDid } from "@/lib/auth/auth";
 import { Circles, Events, UserRelationships } from "@/lib/data/db";
 import { getCircleByHandle, isCirclePublished } from "@/lib/data/circle";
-import { canManageEvent, hasVenueSideEventAccess } from "@/lib/data/event";
+import { hasVenueSideEventAccess } from "@/lib/data/event";
 import { getHostProfile, toHostIdentity, type StoredEventHost } from "@/lib/data/event-host";
 import { isAcceptedConnectionForUserDid } from "@/lib/data/relationships";
 import { sendNotifications } from "@/lib/data/notifications";
@@ -91,7 +92,9 @@ export async function getEventHostCandidatesAction(
         if (!userDid) return { candidates: [], message: SIGN_IN };
         const loaded = await loadEventAndVenue(circleHandle, eventId);
         if (!loaded) return { candidates: [], message: NOT_FOUND };
-        if (!(await canManageEvent(loaded.event as any, userDid))) return { candidates: [], message: NOT_ALLOWED };
+        if (!(await hasVenueSideEventAccess(loaded.event as any, userDid))) {
+            return { candidates: [], message: NOT_ALLOWED };
+        }
 
         const edges = await UserRelationships.find(
             { fromDid: userDid, connectStatus: "accepted" } as any,
@@ -121,7 +124,7 @@ export async function getEventHostCandidatesAction(
     }
 }
 
-/** A manager invites one of their own accepted connections to be named host. */
+/** The venue side invites one of their own accepted connections to be named host. */
 export async function addEventHostAction(circleHandle: string, eventId: string, hostHandle: string): Promise<Result> {
     try {
         const userDid = await getAuthenticatedUserDid();
@@ -129,7 +132,7 @@ export async function addEventHostAction(circleHandle: string, eventId: string, 
         const loaded = await loadEventAndVenue(circleHandle, eventId);
         if (!loaded) return { success: false, message: NOT_FOUND };
         const { event, venue } = loaded;
-        if (!(await canManageEvent(event as any, userDid))) return { success: false, message: NOT_ALLOWED };
+        if (!(await hasVenueSideEventAccess(event as any, userDid))) return { success: false, message: NOT_ALLOWED };
 
         const refusal = getHostRefusal(event);
         if (refusal) return { success: false, message: refusal };
@@ -214,7 +217,7 @@ export async function respondEventHostAction(circleHandle: string, eventId: stri
     }
 }
 
-/** The host removes themselves, or a manager removes the host or withdraws the invitation. */
+/** The host removes themselves, or the venue side removes the host or withdraws the invitation. */
 export async function removeEventHostAction(circleHandle: string, eventId: string): Promise<Result> {
     try {
         const userDid = await getAuthenticatedUserDid();
@@ -224,7 +227,7 @@ export async function removeEventHostAction(circleHandle: string, eventId: strin
         const { event } = loaded;
         if (!event.host) return { success: false, message: "This event has no host" };
 
-        if (await canManageEvent(event as any, userDid)) {
+        if (await hasVenueSideEventAccess(event as any, userDid)) {
             await Events.updateOne({ _id: event._id } as any, { $unset: { host: "" } } as any);
         } else if (event.host.userDid === userDid) {
             const saved = await Events.updateOne(

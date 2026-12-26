@@ -104,8 +104,8 @@ type Props = {
     circleHandle: string;
     event: EventDisplay;
     canEdit?: boolean;
-    // Add, remove or invite a host (event host v1). Narrower than canEdit, which includes the host
-    // with edit access.
+    // Add, withdraw or remove a host: the venue side only (hasVenueSideEventAccess, 2026-12-26). Not
+    // the same as canEdit, which includes added artists' admins and the host with edit access.
     canManageHost?: boolean;
     canReview?: boolean;
     canModerate?: boolean;
