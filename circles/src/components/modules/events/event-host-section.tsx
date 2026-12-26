@@ -4,8 +4,10 @@
 // Accept/Decline banner, and the managers' "Add host" / "Remove host". Everything shown comes from
 // EventDisplay.hostedBy / hostInvite (name, handle, picture only); the server decides who gets them.
 // Edit access (2026-12-26): the venue side's switch next to an accepted host (canSetHostEditAccess).
+// While an invitation is pending, a manager's page refreshes its data when they come back to the tab
+// or window (no polling). router.refresh() keeps client state, so open forms and typed text stay.
 
-import React, { useState, useTransition } from "react";
+import React, { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { EventDisplay, EventHostIdentity } from "@/models/models";
@@ -14,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/components/ui/use-toast";
 import { getHostRefusal } from "@/lib/events/event-host-rules";
+import { listenForReturn } from "@/lib/events/refresh-on-return";
 import {
     addEventHostAction,
     getEventHostCandidatesAction,
@@ -67,6 +70,15 @@ export default function EventHostSection({
     const canAdd = canManage && !hostedBy && !invite && !getHostRefusal(event);
     const canSetEditAccess = !!hostedBy && event.canSetHostEditAccess === true && !isVisitorPreview;
     const editAccessSwitchId = `event-host-edit-access-${eventId}`;
+
+    // A manager waiting for the invited person's answer: refresh when they come back to the page.
+    const waitingForAnswer = !!invite && !invite.forViewer && canManage;
+    const busy = useRef(false);
+    busy.current = isPending;
+    useEffect(() => {
+        if (!waitingForAnswer) return;
+        return listenForReturn(window, document, () => router.refresh(), { isBusy: () => busy.current });
+    }, [waitingForAnswer, router]);
 
     const run = (action: () => Promise<{ success: boolean; message?: string }>, onDone?: () => void) =>
         startTransition(async () => {
