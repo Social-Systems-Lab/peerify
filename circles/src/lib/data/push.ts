@@ -26,6 +26,7 @@ export const PUSH_NOTIFICATION_CATEGORIES: Record<
             "event_invitation",
             "event_guest_confirmed",
             "event_artist_added",
+            "event_host_invited",
             "event_host_change_requested",
             "event_host_change_decided",
             "event_review_prompt",
@@ -142,6 +143,7 @@ export const resolvePushUrl = (type: string, payload: any): string | undefined =
         case "event_invitation":
         case "event_guest_confirmed":
         case "event_artist_added":
+        case "event_host_invited":
         case "event_host_change_decided":
             return circleHandle && payload?.eventId ? `/circles/${circleHandle}/events/${payload.eventId}` : undefined;
         // Open the review form, or the guest list, on arrival (2026-12-09).

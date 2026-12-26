@@ -188,6 +188,11 @@ function seed() {
         { _id: id("guestEvent"), circleId: s(CO_ID), createdBy: B, guestConfirmations: [{ userDid: A, confirmedBy: B }, { userDid: C, confirmedBy: A, attendance: "attended", attendanceMarkedBy: A }] },
         // Attendance (2026-12-07): an event that references Alice only as the one who marked attendance.
         { _id: id("markEvent"), circleId: s(CO_ID), createdBy: B, guestConfirmations: [{ userDid: C, confirmedBy: B, attendance: "no_show", attendanceMarkedBy: A }] },
+        // Event host v1 (2026-12-26): Bob's venue event with Alice as accepted host, one with her
+        // invitation pending, and one with Carol as host (kept).
+        { _id: id("hostEvent"), circleId: s(V_ID), createdBy: B, title: "Hosted", host: { userDid: A, circleId: s(A_ID), status: "accepted", invitedAt: new Date(), respondedAt: new Date() } },
+        { _id: id("hostPendingEvent"), circleId: s(V_ID), createdBy: B, title: "Pending", host: { userDid: A, circleId: s(A_ID), status: "pending", invitedAt: new Date() } },
+        { _id: id("otherHostEvent"), circleId: s(V_ID), createdBy: B, title: "Carol hosts", host: { userDid: C, circleId: "64e0000000000000000000cc", status: "accepted", invitedAt: new Date() } },
     );
     d.eventRsvps.docs.push(
         { _id: oid(), eventId: s(id("aEvent")), userDid: B },
@@ -568,6 +573,13 @@ describe("eraseAccount", () => {
             { userDid: C, confirmedBy: B, attendance: "no_show", attendanceMarkedBy: DELETED_USER_DID },
         ]);
         expect(find("events", id("aEventAtV"))).toBeUndefined();
+        // Event host v1: Alice is no longer host (accepted or pending); the events stay; Carol stays host.
+        for (const name of ["hostEvent", "hostPendingEvent"]) {
+            const hosted = find("events", id(name))!;
+            expect(hosted).not.toBeUndefined();
+            expect("host" in hosted).toBe(false);
+        }
+        expect(find("events", id("otherHostEvent"))!.host.userDid).toBe(C);
         const bTask = find("tasks", id("bTask"))!;
         expect(bTask.assignedTo).toBeUndefined();
         expect(bTask.verifiedBy).toBe(DELETED_USER_DID);
