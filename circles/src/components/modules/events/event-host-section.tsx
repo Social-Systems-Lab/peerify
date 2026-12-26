@@ -17,6 +17,7 @@ import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/components/ui/use-toast";
 import { getHostRefusal } from "@/lib/events/event-host-rules";
 import { listenForReturn } from "@/lib/events/refresh-on-return";
+import { callOrFallback, UNREACHABLE_MESSAGE } from "@/lib/events/call-or-unreachable";
 import {
     addEventHostAction,
     getEventHostCandidatesAction,
@@ -80,9 +81,11 @@ export default function EventHostSection({
         return listenForReturn(window, document, () => router.refresh(), { isBusy: () => busy.current });
     }, [waitingForAnswer, router]);
 
+    // A server action that can't reach the server (offline, a deploy in between) rejects: say so
+    // instead of letting it crash the page.
     const run = (action: () => Promise<{ success: boolean; message?: string }>, onDone?: () => void) =>
         startTransition(async () => {
-            const result = await action();
+            const result = await callOrFallback(action, { success: false, message: UNREACHABLE_MESSAGE });
             toast({
                 title: result.success ? result.message || "Done" : "Couldn't do that",
                 description: result.success ? undefined : result.message,
@@ -98,7 +101,10 @@ export default function EventHostSection({
         setPickerOpen(true);
         setSelected("");
         startTransition(async () => {
-            const result = await getEventHostCandidatesAction(circleHandle, eventId);
+            const result = await callOrFallback(() => getEventHostCandidatesAction(circleHandle, eventId), {
+                candidates: [] as EventHostIdentity[],
+                message: UNREACHABLE_MESSAGE,
+            });
             setCandidates(result.candidates);
             setPickerMessage(result.message);
         });

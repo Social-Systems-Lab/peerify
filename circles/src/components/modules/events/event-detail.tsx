@@ -104,8 +104,8 @@ type Props = {
     circleHandle: string;
     event: EventDisplay;
     canEdit?: boolean;
-    // Add, remove or invite a host (event host v1). Narrower than canEdit, which includes the host
-    // with edit access.
+    // Add, withdraw or remove a host: the venue side only (hasVenueSideEventAccess, 2026-12-26). Not
+    // the same as canEdit, which includes added artists' admins and the host with edit access.
     canManageHost?: boolean;
     canReview?: boolean;
     canModerate?: boolean;
@@ -526,7 +526,7 @@ export default function EventDetail({
                 setNewHostCircle(null);
             }
             if (res.success) {
-                toast({ title: res.message || "Event host changed" });
+                toast({ title: res.message || "Event moved" });
                 if (res.newCircleHandle) {
                     router.push(`/circles/${res.newCircleHandle}/events/${(event as any)._id?.toString?.() || ""}`);
                 }
@@ -536,7 +536,7 @@ export default function EventDetail({
             } else {
                 toast({
                     title: "Error",
-                    description: res.message || "Failed to change event host",
+                    description: res.message || "Couldn't move the event",
                     variant: "destructive",
                 });
             }
@@ -1285,15 +1285,16 @@ export default function EventDetail({
                         <DialogTitle>Move event</DialogTitle>
                     </DialogHeader>
                     <p className="text-sm text-muted-foreground">
-                        Pick a new circle to host this event. If you administer that circle, the change happens
-                        immediately. Otherwise, its admins will need to approve it first — RSVPs, comments, and tasks
-                        stay exactly as they are either way.
+                        Choose the circle to move this event to. If you administer that circle, the event moves
+                        immediately. Otherwise, its admins need to approve the move first. RSVPs, comments and tasks
+                        stay exactly as they are either way. A named host stays, without edit access; a pending host
+                        invitation is withdrawn.
                     </p>
                     {eventItemDetail && (
                         <CircleSelector
                             itemType={eventItemDetail}
                             onCircleSelected={setNewHostCircle}
-                            label="New host:"
+                            label="Move to:"
                         />
                     )}
                     <DialogFooter>

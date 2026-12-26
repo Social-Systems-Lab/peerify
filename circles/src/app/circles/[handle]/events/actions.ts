@@ -359,6 +359,18 @@ const parsePeerifyEventMetadata = (value?: string): ParsedPeerifyEventMetadata |
     };
 };
 
+// Puts back the stored metadata.peerify.venueCircleId (or its absence) into metadata about to be saved.
+const keepStoredVenueCircleId = (
+    metadata: EventModel["metadata"] | undefined,
+    stored: EventModel["metadata"] | undefined,
+): void => {
+    const peerify = metadata?.peerify as Record<string, unknown> | undefined;
+    if (!peerify) return;
+    const storedId = stored?.peerify?.venueCircleId;
+    if (storedId) peerify.venueCircleId = storedId;
+    else delete peerify.venueCircleId;
+};
+
 const mergePeerifyEventMetadata = (
     existingMetadata: EventModel["metadata"] | undefined,
     peerifyMetadata: ParsedPeerifyEventMetadata | undefined,
@@ -627,8 +639,9 @@ export async function getEventAction(circleHandle: string, eventId: string): Pro
                 : await shapeEventForViewer(event, userDid);
         if (!shaped) return null;
         // Event host v1: never the raw host record (shapeEventForViewer strips it); a pending
-        // invitation only for the invited person and the event's managers (loadEventHostView).
-        const hostView = await loadEventHostView(eventId, userDid, await canManageEvent(event, userDid), venueSide);
+        // invitation only for the invited person and the venue side (loadEventHostView; not an added
+        // artist's admins, 2026-12-26).
+        const hostView = await loadEventHostView(eventId, userDid, venueSide, venueSide);
         return { ...stripEventHost(shaped), ...hostView };
     } catch (error) {
         console.error("Error in getEventAction:", error);
@@ -1077,6 +1090,12 @@ export async function updateEventAction(
             mergePeerifyEventMetadata(event.metadata, parsedPeerifyMetadata),
             placesTakenOutside,
         );
+        // Edit access on this event only (an added artist's admin or the host with edit access, who
+        // don't also run the venue, 2026-12-26): the venue shown in reviews (venueCircleId) keeps its
+        // stored value, whatever the request sends.
+        if (!(await hasVenueSideEventAccess(event, userDid))) {
+            keepStoredVenueCircleId(metadata, event.metadata);
+        }
 
         const updateData: Partial<EventModel> = {
             title: data.title,
@@ -1230,7 +1249,7 @@ export async function changeEventHostAction(
         if (!event) return { success: false, message: "Event not found" };
 
         if (event.createdBy !== userDid) {
-            return { success: false, message: "Only the event's creator can change its host" };
+            return { success: false, message: "Only the event's creator can move it" };
         }
 
         const targetCircle = await getCircleByHandle(targetCircleHandle);
@@ -1239,7 +1258,7 @@ export async function changeEventHostAction(
         const fromCircleId = event.circleId;
         const targetCircleId = targetCircle._id.toString();
         if (targetCircleId === fromCircleId) {
-            return { success: false, message: "This is already the event's host" };
+            return { success: false, message: "The event is already in this circle" };
         }
 
         const isTargetAdminOrOwner =
@@ -1247,7 +1266,7 @@ export async function changeEventHostAction(
 
         if (isTargetAdminOrOwner) {
             const applied = await applyEventHostChange(eventId, fromCircleId, targetCircleId);
-            if (!applied) return { success: false, message: "Failed to change event host" };
+            if (!applied) return { success: false, message: "Couldn't move the event" };
 
             revalidatePath(`/circles/${circleHandle}/events/${eventId}`);
             revalidatePath(`/circles/${circleHandle}/events`);
@@ -1269,7 +1288,7 @@ export async function changeEventHostAction(
                 message:
                     existingRequest.toCircleId === targetCircleId
                         ? "A request to move this event there is already pending"
-                        : "A different host-change request is already pending for this event",
+                        : "A request to move this event to another circle is already pending",
             };
         }
 
@@ -1288,7 +1307,7 @@ export async function changeEventHostAction(
         };
     } catch (error) {
         console.error("Error changing event host:", error);
-        return { success: false, message: "Failed to change event host" };
+        return { success: false, message: "Couldn't move the event" };
     }
 }
 
@@ -1372,7 +1391,7 @@ async function decideEventHostChangeRequest(
 
         if (decision === "approved") {
             const applied = await applyEventHostChange(request.eventId, request.fromCircleId, request.toCircleId);
-            if (!applied) return { success: false, message: "Failed to change event host" };
+            if (!applied) return { success: false, message: "Couldn't move the event" };
         }
 
         await updateEventHostChangeRequestStatus(requestId, decision);
