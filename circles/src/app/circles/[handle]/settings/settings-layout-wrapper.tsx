@@ -54,7 +54,7 @@ const settingsForms: SettingsForm[] = [
         handle: "crew-applications",
     },
     {
-        name: "Event Host Requests",
+        name: "Event Move Requests",
         handle: "event-host-requests",
     },
     {

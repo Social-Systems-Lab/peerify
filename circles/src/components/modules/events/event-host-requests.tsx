@@ -41,10 +41,11 @@ const EventHostRequests: React.FC<Props> = ({ circle, requests: initialRequests 
         <div className="flex h-full flex-1 items-start justify-center">
             <div className="flex flex-1 flex-row items-center justify-center pb-8 pl-6 pr-6">
                 <div className="flex w-full max-w-2xl flex-1 flex-col">
-                    <h1 className="m-0 p-0 pb-3 text-3xl font-bold">Event Host Requests</h1>
+                    <h1 className="m-0 p-0 pb-3 text-3xl font-bold">Event Move Requests</h1>
                     <p className="pb-8 text-gray-500">
-                        Other hosts have asked to move an event to {circle.name || circle.handle}. Approving moves
-                        the event here immediately — its RSVPs, comments, and tasks stay exactly as they are.
+                        Other circles have asked to move an event to {circle.name || circle.handle}. Approving moves
+                        the event here immediately — its RSVPs, comments, and tasks stay exactly as they are. A named
+                        host stays, without edit access; a pending host invitation is withdrawn.
                     </p>
 
                     {requests.length === 0 ? (

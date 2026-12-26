@@ -23,7 +23,7 @@ const ACTION_NEEDED_REMINDERS: Record<string, string> = {
     follow_request: "Action needed: approve or decline this follow request",
     contact_request_received: "Action needed: accept or decline this request",
     admin_invitation_received: "Action needed: accept or decline this invitation",
-    event_host_change_requested: "Action needed: approve or decline this host change",
+    event_host_change_requested: "Action needed: approve or decline this move",
     event_invitation: "Action needed: let them know if you're coming",
 };
 
