@@ -31,6 +31,7 @@ import { isPeerifyManagedIdentity } from "@/lib/peerify/artist-profile";
 import { placesTakenExpr } from "@/lib/events/guest-capacity";
 import { EVENT_HAS_ENDED, eventHasEnded } from "@/lib/events/guest-attendance";
 import { stripEventHost } from "@/lib/events/event-host-rules";
+import { trimEventForSingleEventEditor } from "@/lib/events/single-event-editor";
 
 // Safe projection for event queries
 export const SAFE_EVENT_PROJECTION = {
@@ -1372,7 +1373,14 @@ export const applyEventHostChange = async (
 /**
  * Update an event
  */
-export const updateEvent = async (eventId: string, updates: Partial<Event>, inviter: Circle): Promise<boolean> => {
+// onlyIf: more conditions for the write (e.g. hostEditAccessFilter: only while the editor still has
+// the access the save was allowed by). Nothing is saved if they no longer hold.
+export const updateEvent = async (
+    eventId: string,
+    updates: Partial<Event>,
+    inviter: Circle,
+    onlyIf?: Record<string, unknown>,
+): Promise<boolean> => {
     try {
         if (!ObjectId.isValid(eventId)) {
             console.error("Invalid eventId provided for update:", eventId);
@@ -1396,7 +1404,8 @@ export const updateEvent = async (eventId: string, updates: Partial<Event>, invi
             return true;
         }
 
-        const result = await Events.updateOne({ _id: new ObjectId(eventId) }, updateOp);
+        const result = await Events.updateOne({ _id: new ObjectId(eventId), ...(onlyIf ?? {}) }, updateOp);
+        if (onlyIf && result.matchedCount === 0) return false;
 
         // Handle new invitations
         if (updates.invitations) {
@@ -1567,6 +1576,30 @@ export const canManageEvent = async (
     return isCircleAdminOfAny(viewerDid, event.artistAdminCircleIds);
 };
 
+// An admin of the event's own circle, or the personal account a personal-profile venue belongs to.
+const isVenueAdminOrOwner = async (viewerDid: string, circleId: string): Promise<boolean> => {
+    if (await isCircleAdmin(viewerDid, circleId)) return true;
+    const venue = await getCircleById(circleId);
+    return !!venue?.did && venue.did === viewerDid;
+};
+
+/**
+ * Whether this viewer keeps the full view of an event when they also have edit access given on that
+ * one event (lib/events/single-event-editor.ts): its creator, platform admins, the event circle's
+ * event moderators (events.moderate) and admins, or the personal account that circle belongs to.
+ * Not admins of an added artist: their access is for this event only.
+ */
+export const hasVenueSideEventAccess = async (
+    event: Pick<EventDisplay, "createdBy" | "circleId">,
+    viewerDid?: string,
+): Promise<boolean> => {
+    if (!viewerDid) return false;
+    if (event.createdBy === viewerDid || (await resolveViewerIsAdmin(viewerDid))) return true;
+    if (!event.circleId) return false;
+    if (await isAuthorized(viewerDid, event.circleId, features.events.moderate)) return true;
+    return isVenueAdminOrOwner(viewerDid, event.circleId);
+};
+
 /**
  * Who sees an event's guests (the people who clicked Attend or Interested) and may message them
  * (event guests, D1, 2026-11-20): the event's creator, platform admins, and whoever has "See and
@@ -1631,7 +1664,9 @@ const EVENT_STAGES_FOR_MANAGERS_ONLY = new Set(["draft", "review"]);
  * A list of events as a viewer-facing page or action may send it (leak round 3, 2026-11-05;
  * getEventsByCircleId returns them unshaped). Per event, its managers (the canManageEvent rules:
  * creator, platform admin, events.moderate on the event's circle, admin of a delegated artist
- * circle) get it unchanged. Everyone else never gets drafts or events in review, nor an event whose
+ * circle) get it unchanged, except admins of a delegated artist circle who don't also run the venue
+ * (hasVenueSideEventAccess): they get it without who made it or who is invited
+ * (trimEventForSingleEventEditor, 2026-12-26). Everyone else never gets drafts or events in review, nor an event whose
  * audience (userGroups) leaves them out, and gets the rest through sanitizePeerifyPublicEventDisplay.
  * The admin check runs once and the per-circle checks are cached, so a list costs a few queries.
  */
@@ -1658,14 +1693,21 @@ const shapeEventsForViewerWithHost = async <T extends EventDisplay>(events: T[],
             return (member?.userGroups ?? []) as string[];
         });
 
-    const isManager = async (event: T): Promise<boolean> => {
-        if (!viewerDid) return false;
-        if (event.createdBy === viewerDid) return true;
-        if (event.circleId && (await canModerate(event.circleId))) return true;
+    const isVenueAdmin = (circleId: string) =>
+        cached(`venue-admin:${circleId}`, () => isVenueAdminOrOwner(viewerDid!, circleId));
+
+    // "full": the event as stored; "single": edit access on this event only (an added artist's
+    // admin), so without who made it or who is invited.
+    const managerView = async (event: T): Promise<"full" | "single" | null> => {
+        if (!viewerDid) return null;
+        if (event.createdBy === viewerDid) return "full";
+        if (event.circleId && (await canModerate(event.circleId))) return "full";
         for (const circleId of event.artistAdminCircleIds ?? []) {
-            if (await isArtistAdmin(circleId)) return true;
+            if (await isArtistAdmin(circleId)) {
+                return event.circleId && (await isVenueAdmin(event.circleId)) ? "full" : "single";
+            }
         }
-        return false;
+        return null;
     };
     const inAudience = async (event: T): Promise<boolean> => {
         const audience = event.userGroups ?? [];
@@ -1677,7 +1719,9 @@ const shapeEventsForViewerWithHost = async <T extends EventDisplay>(events: T[],
 
     const shaped = await Promise.all(
         events.map(async (event): Promise<T | null> => {
-            if (await isManager(event)) return event;
+            const view = await managerView(event);
+            if (view === "full") return event;
+            if (view === "single") return trimEventForSingleEventEditor(event);
             if (EVENT_STAGES_FOR_MANAGERS_ONLY.has(event.stage)) return null;
             if (!(await inAudience(event))) return null;
             const shaped = sanitizePeerifyPublicEventDisplay(event) as T;

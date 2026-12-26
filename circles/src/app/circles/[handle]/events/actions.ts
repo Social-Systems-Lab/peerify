@@ -66,6 +66,7 @@ import {
     getEventRsvpRefusal,
     RSVP_EVENT_NOT_FOUND,
     canSeeEventGuests,
+    hasVenueSideEventAccess,
 } from "@/lib/data/event";
 import { getCirclesByDids } from "@/lib/data/circle";
 import { upsertRsvp, cancelRsvp, listEventGuests, type EventGuest } from "@/lib/data/eventRsvp";
@@ -95,7 +96,8 @@ import {
     updateEventHostChangeRequestStatus,
 } from "@/lib/data/eventHostChangeRequests";
 import { inviteUsersToEvent, InviteUsersToEventResult } from "@/lib/data/event";
-import { loadEventHostView } from "@/lib/data/event-host";
+import { hostEditAccessFilter, isHostWithEditAccess, loadEventHostView } from "@/lib/data/event-host";
+import { trimEventForSingleEventEditor } from "@/lib/events/single-event-editor";
 import { stripEventHost } from "@/lib/events/event-host-rules";
 import { getMembers, isCircleAdmin, isCircleAdminOfAny } from "@/lib/data/member";
 import { addCommentToDiscussion } from "@/lib/data/discussion";
@@ -113,7 +115,11 @@ import {
     sendManualReviewPrompt,
     type ManualReviewPromptState,
 } from "@/lib/data/event-review-prompts";
-import { listAcceptedConnectionsForUserDid, searchAcceptedConnectionsForUserDid } from "@/lib/data/relationships";
+import {
+    isAcceptedConnectionForUserDid,
+    listAcceptedConnectionsForUserDid,
+    searchAcceptedConnectionsForUserDid,
+} from "@/lib/data/relationships";
 import { isPeerifyArtistIdentity, isPeerifyVenueIdentity } from "@/lib/peerify/artist-profile";
 import {
     EVENT_LOCATION_REQUIRED_MESSAGE,
@@ -129,6 +135,8 @@ type GetEventsActionResult = {
 
 type GetInvitedUsersActionResult = {
     users: Circle[];
+    // Edit access on this event only (an added artist's admin): how many people are invited, never who.
+    count?: number;
 };
 
 type GetCircleMembersActionResult = {
@@ -610,11 +618,17 @@ export async function getEventAction(circleHandle: string, eventId: string): Pro
             const canViewHost = await isAuthorized(userDid, event.circleId, features.events.view);
             if (!canViewHost) return null;
         }
-        const shaped = await shapeEventForViewer(event, userDid);
+        const venueSide = await hasVenueSideEventAccess(event, userDid);
+        // The host with edit access (2026-12-26): the event as an added artist's admin gets it
+        // (trimEventForSingleEventEditor: not who made it or who is invited), unless they run the venue.
+        const shaped =
+            !venueSide && (await isHostWithEditAccess(eventId, userDid))
+                ? trimEventForSingleEventEditor(event)
+                : await shapeEventForViewer(event, userDid);
         if (!shaped) return null;
         // Event host v1: never the raw host record (shapeEventForViewer strips it); a pending
         // invitation only for the invited person and the event's managers (loadEventHostView).
-        const hostView = await loadEventHostView(eventId, userDid, await canManageEvent(event, userDid));
+        const hostView = await loadEventHostView(eventId, userDid, await canManageEvent(event, userDid), venueSide);
         return { ...stripEventHost(shaped), ...hostView };
     } catch (error) {
         console.error("Error in getEventAction:", error);
@@ -926,7 +940,12 @@ export async function updateEventAction(
         const isAuthor = userDid === event.createdBy;
         const canModerate = await isAuthorized(userDid, circle._id as string, features.events.moderate);
         const isArtistAdmin = await isCircleAdminOfAny(userDid, event.artistAdminCircleIds);
-        const canEdit = isAuthor || canModerate || isArtistAdmin;
+        // The host with edit access (2026-12-26): their saves only go through while they still have it.
+        const onlyAsHost =
+            !isAuthor && !canModerate && !isArtistAdmin && (await isHostWithEditAccess(eventId, userDid))
+                ? hostEditAccessFilter(userDid)
+                : undefined;
+        const canEdit = isAuthor || canModerate || isArtistAdmin || !!onlyAsHost;
         if (!canEdit) return { success: false, message: "Not authorized to update this event" };
 
         const validated = updateEventSchema.safeParse({
@@ -1094,17 +1113,26 @@ export async function updateEventAction(
                 {
                     _id: new ObjectId(eventId),
                     ...confirmedFitWithinFilter(parsedCapacity.capacity, placesTakenOutside),
+                    ...(onlyAsHost ?? {}),
                 },
                 { $set: { capacity: parsedCapacity.capacity, metadata } },
             );
             if (capacitySet.matchedCount === 0) {
+                if (onlyAsHost && !(await isHostWithEditAccess(eventId, userDid))) {
+                    return { success: false, message: "Not authorized to update this event" };
+                }
                 const confirmed = await countConfirmedGuestsOf(eventId);
                 return { success: false, message: capacityBelowConfirmedMessage(confirmed, placesTakenOutside) };
             }
         }
 
-        const success = await updateEventDb(eventId, updateData, user);
-        if (!success) return { success: false, message: "Failed to update event" };
+        const success = await updateEventDb(eventId, updateData, user, onlyAsHost);
+        if (!success) {
+            return {
+                success: false,
+                message: onlyAsHost ? "Not authorized to update this event" : "Failed to update event",
+            };
+        }
 
         // Only resync the linked Noticeboard post while the event is already open — for
         // draft/review, `publishToNoticeboard` above just records host intent, and the post
@@ -1936,25 +1964,47 @@ export async function ensureShadowPostForEventAction(eventId: string, circleId: 
 // Who may invite people to an event: the same rule as editing it (updateEventAction): its creator,
 // anyone with events.moderate on the hosting circle, or an admin of one of the event's artist
 // circles. The invite picker's follower rows follow it too (getCircleMembersAction).
-async function mayInviteToEvent(
+// "all": anyone who may see the circle's events, picked from its followers or the people search.
+// "connections": edit access on this event only (an added artist's admin or the host with edit
+// access, who don't also run the venue, 2026-12-26): only their own accepted connections, never the
+// venue's people.
+type InviteScope = "all" | "connections";
+async function getInviteScope(
     userDid: string,
     circle: Circle,
-    event: { createdBy?: string; artistAdminCircleIds?: string[] },
-): Promise<boolean> {
-    if (userDid === event.createdBy) return true;
-    if (await isAuthorized(userDid, circle._id as string, features.events.moderate)) return true;
-    return await isCircleAdminOfAny(userDid, event.artistAdminCircleIds);
+    event: { _id?: unknown; createdBy?: string; circleId?: string; artistAdminCircleIds?: string[] },
+): Promise<InviteScope | null> {
+    if (userDid === event.createdBy) return "all";
+    if (await isAuthorized(userDid, circle._id as string, features.events.moderate)) return "all";
+    const singleEventEditor =
+        (await isCircleAdminOfAny(userDid, event.artistAdminCircleIds)) ||
+        (await isHostWithEditAccess(String(event._id ?? ""), userDid));
+    if (!singleEventEditor) return null;
+    return (await hasVenueSideEventAccess({ createdBy: event.createdBy ?? "", circleId: String(circle._id) }, userDid))
+        ? "all"
+        : "connections";
 }
 
 // The invite picker lists a circle's followers. Since 2026-11-07 follower rows are for the circle's
 // admins and moderators (canViewFollowerList), and for someone who may invite people to the event
-// the picker is open for, so inviting keeps working for event creators and artist admins.
-async function mayListInviteCandidates(userDid: string, circle: Circle, eventId?: string): Promise<boolean> {
-    if (await canViewFollowerList(circle, userDid)) return true;
-    if (!eventId || !ObjectId.isValid(eventId)) return false;
+// the picker is open for, so inviting keeps working for event creators and artist admins. Someone
+// with edit access on this event only gets their own connections instead (getInviteScope).
+async function getInviteCandidateScope(userDid: string, circle: Circle, eventId?: string): Promise<InviteScope | null> {
+    if (await canViewFollowerList(circle, userDid)) return "all";
+    if (!eventId || !ObjectId.isValid(eventId)) return null;
     const event = await getEventById(eventId, userDid);
-    if (!event || event.circleId !== String(circle._id)) return false;
-    return await mayInviteToEvent(userDid, circle, event);
+    if (!event || event.circleId !== String(circle._id)) return null;
+    return await getInviteScope(userDid, circle, event);
+}
+
+// Only the people who may themselves see this circle's events (inviteUsersToEvent's own rule).
+async function keepEventViewers(circle: Circle, users: Circle[]): Promise<Circle[]> {
+    const eligibilityChecks = await Promise.all(
+        users.map((u) =>
+            u.did ? isAuthorized(u.did, circle._id as string, features.events.view) : Promise.resolve(false),
+        ),
+    );
+    return users.filter((_, idx) => eligibilityChecks[idx]);
 }
 
 export async function inviteUsersToEventAction(
@@ -1975,11 +2025,35 @@ export async function inviteUsersToEventAction(
         const event = await getEventById(eventId, userDid);
         if (!event || event.circleId !== String(circle._id)) return { success: false, message: "Event not found" };
 
-        if (!(await mayInviteToEvent(userDid, circle, event))) {
+        const scope = await getInviteScope(userDid, circle, event);
+        if (!scope) {
             return { success: false, message: "Only people who can edit this event can invite others to it." };
         }
 
-        const invitation = await inviteUsersToEvent(eventId, circle._id!.toString(), userDids, user);
+        const submitted = Array.isArray(userDids) ? userDids.filter((did) => typeof did === "string" && !!did) : [];
+        if (scope === "all") {
+            const invitation = await inviteUsersToEvent(eventId, circle._id!.toString(), submitted, user);
+            revalidatePath(`/circles/${circleHandle}/events/${eventId}`);
+            return { success: true, message: "Invitations sent", invitation };
+        }
+
+        // Edit access on this event only: their own accepted connections, checked here whatever the
+        // picker showed. Never who was already invited: a connection already on the list is reported
+        // as invited, like the others (no second notification is sent).
+        const connected = await Promise.all(submitted.map((did) => isAcceptedConnectionForUserDid(userDid, did)));
+        const notConnected = submitted.filter((_, idx) => !connected[idx]);
+        const result = await inviteUsersToEvent(
+            eventId,
+            circle._id!.toString(),
+            submitted.filter((_, idx) => connected[idx]),
+            user,
+        );
+        const invitation: InviteUsersToEventResult = {
+            invitedDids: [...result.invitedDids, ...result.alreadyInvitedDids],
+            alreadyInvitedDids: [],
+            skippedDids: [...notConnected, ...result.skippedDids],
+            skippedReason: notConnected.length > 0 ? "not_connected" : result.skippedReason,
+        };
 
         revalidatePath(`/circles/${circleHandle}/events/${eventId}`);
         return { success: true, message: "Invitations sent", invitation };
@@ -1999,12 +2073,15 @@ const getAttendeeListScope = async (
     eventId: string,
     userDid: string,
     list: "guests" | "invitees",
-): Promise<"all" | "self" | null> => {
+): Promise<"all" | "count" | "self" | null> => {
     const event = await getEventById(eventId, userDid);
     if (!event || event.circleId !== String(circle._id)) return null;
-    const seesAll =
-        list === "guests" ? await canSeeEventGuests(event, userDid) : await canManageEvent(event, userDid);
-    return seesAll ? "all" : "self";
+    if (list === "guests") return (await canSeeEventGuests(event, userDid)) ? "all" : "self";
+    if (!(await canManageEvent(event, userDid)) && !(await isHostWithEditAccess(eventId, userDid))) return "self";
+    // Edit access on this event only (an added artist's admin or the host with edit access, who
+    // don't also run the venue, 2026-12-26): how many are invited, never who. Who invited whom
+    // isn't stored.
+    return (await hasVenueSideEventAccess(event, userDid)) ? "all" : "count";
 };
 
 export type EventGuestsResult = {
@@ -2127,7 +2204,11 @@ export async function getEventGuestDetailsAction(circleHandle: string, eventId: 
         const event = await getEventById(eventId, userDid);
         if (!event || String(event.circleId) !== String(circle._id)) return nothing;
 
-        const isOrganiser = (await canSeeEventGuests(event, userDid)) || (await canManageEvent(event, userDid));
+        // The host with edit access sees the guest note too, as an added artist's admins do (2026-12-26).
+        const isOrganiser =
+            (await canSeeEventGuests(event, userDid)) ||
+            (await canManageEvent(event, userDid)) ||
+            (await isHostWithEditAccess(eventId, userDid));
         if (!isOrganiser && !(await shapeEventForViewer(event, userDid))) return nothing;
 
         const baseEventId = String(eventId).split("_")[0];
@@ -2348,9 +2429,9 @@ export async function getInvitedUsersAction(
 
         // Invitations are stored in EventInvitations collection (not on the event document)
         const invitations = await EventInvitations.find({ eventId }).toArray();
-        const invitedDids = Array.from(new Set(invitations.map((inv: any) => inv.userDid).filter(Boolean))).filter(
-            (did) => scope === "all" || did === userDid,
-        );
+        const allInvitedDids = Array.from(new Set(invitations.map((inv: any) => inv.userDid).filter(Boolean)));
+        if (scope === "count") return { users: [], count: allInvitedDids.length };
+        const invitedDids = allInvitedDids.filter((did) => scope === "all" || did === userDid);
         if (invitedDids.length === 0) return defaultResult;
 
         const users = await getCirclesByDids(invitedDids, { viewerDid: userDid });
@@ -2436,22 +2517,20 @@ export async function getCircleMembersAction(
         }
 
         // The invite picker lists the circle's followers: only for the circle's admins and
-        // moderators, or someone who may invite people to this event (2026-11-07).
-        if (!(await mayListInviteCandidates(userDid, circle, eventId))) return defaultResult;
+        // moderators, or someone who may invite people to this event (2026-11-07). Edit access on
+        // this event only: their own connections, never the venue's members (2026-12-26).
+        const scope = await getInviteCandidateScope(userDid, circle, eventId);
+        if (!scope) return defaultResult;
+        if (scope === "connections") {
+            return { members: await keepEventViewers(circle, await listAcceptedConnectionsForUserDid(userDid)) };
+        }
 
         const members = await getMembers(circle._id!.toString());
         const memberDids = members.map((m) => m.userDid);
         const users = await getCirclesByDids(memberDids, { viewerDid: userDid });
 
         // Filter to only users who themselves have permission to view events in this circle
-        const eligibilityChecks = await Promise.all(
-            users.map((u) =>
-                u.did ? isAuthorized(u.did, circle._id as string, features.events.view) : Promise.resolve(false),
-            ),
-        );
-        const eligibleUsers = users.filter((_, idx) => eligibilityChecks[idx]);
-
-        return { members: eligibleUsers };
+        return { members: await keepEventViewers(circle, users) };
     } catch (error) {
         console.error("Error in getCircleMembersAction:", error);
         return defaultResult;
@@ -2582,7 +2661,13 @@ export async function searchEligibleUsersAction(
 
         // The eligibility filter below tells who may view this circle's events, which can be its
         // followers: same rule as the picker's list (getCircleMembersAction).
-        if (!(await mayListInviteCandidates(userDid, circle, eventId))) return defaultResult;
+        const scope = await getInviteCandidateScope(userDid, circle, eventId);
+        if (!scope) return defaultResult;
+        if (scope === "connections") {
+            return {
+                circles: await keepEventViewers(circle, await searchAcceptedConnectionsForUserDid(userDid, query, limit)),
+            };
+        }
 
         // The people search rule (getCirclesBySearchQuery), plus this circle's followers even with
         // "Show me in search" off: the organiser already sees them in the Followers list.

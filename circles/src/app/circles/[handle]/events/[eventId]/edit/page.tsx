@@ -10,6 +10,7 @@ import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { isCircleAdminOfAny } from "@/lib/data/member";
 import { isPeerifyVenueIdentity } from "@/lib/peerify/artist-profile";
+import { isHostWithEditAccess } from "@/lib/data/event-host";
 
 type PageProps = {
     params: Promise<{ handle: string; eventId: string }>;
@@ -41,7 +42,8 @@ export default async function EditEventPage(props: PageProps) {
     const isAuthor = userDid === event.createdBy;
     const canModerate = await isAuthorized(userDid, circle._id as string, features.events.moderate);
     const isArtistAdmin = await isCircleAdminOfAny(userDid, event.artistAdminCircleIds);
-    const canEdit = isAuthor || canModerate || isArtistAdmin;
+    // The host with edit access (2026-12-26) edits like an added artist's admin.
+    const canEdit = isAuthor || canModerate || isArtistAdmin || (await isHostWithEditAccess(params.eventId, userDid));
     if (!canEdit) {
         return (
             <div className="flex h-full w-full flex-col items-center justify-center p-4 text-center">

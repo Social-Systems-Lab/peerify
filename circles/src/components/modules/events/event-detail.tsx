@@ -104,6 +104,9 @@ type Props = {
     circleHandle: string;
     event: EventDisplay;
     canEdit?: boolean;
+    // Add, remove or invite a host (event host v1). Narrower than canEdit, which includes the host
+    // with edit access.
+    canManageHost?: boolean;
     canReview?: boolean;
     canModerate?: boolean;
     isAuthor?: boolean;
@@ -146,6 +149,7 @@ export default function EventDetail({
     circleHandle,
     event,
     canEdit,
+    canManageHost,
     canReview,
     canModerate,
     isPreview,
@@ -898,7 +902,8 @@ export default function EventDetail({
                             eventId={eventId}
                             event={event}
                             venueName={event.circle?.name}
-                            canManage={!!canEdit && !previewAsAnonymous}
+                            canManage={!!canManageHost && !previewAsAnonymous}
+                            isVisitorPreview={!!previewAsAnonymous}
                         />
                     )}
                 </div>
@@ -1009,7 +1014,7 @@ export default function EventDetail({
                                 disabled={isPending}
                                 onClick={() => setChangeHostDialogOpen(true)}
                             >
-                                Change host
+                                Move event
                             </Button>
                         )}
                         {event.stage === "open" && (canReview || canModerate) && (
@@ -1277,7 +1282,7 @@ export default function EventDetail({
             >
                 <DialogContent>
                     <DialogHeader>
-                        <DialogTitle>Change event host</DialogTitle>
+                        <DialogTitle>Move event</DialogTitle>
                     </DialogHeader>
                     <p className="text-sm text-muted-foreground">
                         Pick a new circle to host this event. If you administer that circle, the change happens
@@ -1303,7 +1308,7 @@ export default function EventDetail({
                             disabled={isChangingHost || !newHostCircle || newHostCircle._id === circle?._id}
                             onClick={onChangeHost}
                         >
-                            {isChangingHost ? "Changing..." : "Change host"}
+                            {isChangingHost ? "Moving..." : "Move event"}
                         </Button>
                     </DialogFooter>
                 </DialogContent>

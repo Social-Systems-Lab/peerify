@@ -3,20 +3,26 @@
 // Event host v1 (2026-12-26): "Hosted by <name> at <venue>" on the event page, the invited person's
 // Accept/Decline banner, and the managers' "Add host" / "Remove host". Everything shown comes from
 // EventDisplay.hostedBy / hostInvite (name, handle, picture only); the server decides who gets them.
+// Edit access (2026-12-26): the venue side's switch next to an accepted host (canSetHostEditAccess).
+// While an invitation is pending, a manager's page refreshes its data when they come back to the tab
+// or window (no polling). router.refresh() keeps client state, so open forms and typed text stay.
 
-import React, { useState, useTransition } from "react";
+import React, { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { EventDisplay, EventHostIdentity } from "@/models/models";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/components/ui/use-toast";
 import { getHostRefusal } from "@/lib/events/event-host-rules";
+import { listenForReturn } from "@/lib/events/refresh-on-return";
 import {
     addEventHostAction,
     getEventHostCandidatesAction,
     removeEventHostAction,
     respondEventHostAction,
+    setEventHostEditAccessAction,
 } from "@/app/circles/[handle]/events/host-actions";
 
 type Props = {
@@ -25,6 +31,8 @@ type Props = {
     event: EventDisplay;
     venueName?: string;
     canManage: boolean;
+    // The page shown as a visitor would see it: no controls.
+    isVisitorPreview?: boolean;
 };
 
 const HostAvatar = ({ host, size = "h-6 w-6" }: { host: EventHostIdentity; size?: string }) => (
@@ -41,7 +49,14 @@ const HostName = ({ host }: { host: EventHostIdentity }) => (
     </Link>
 );
 
-export default function EventHostSection({ circleHandle, eventId, event, venueName, canManage }: Props) {
+export default function EventHostSection({
+    circleHandle,
+    eventId,
+    event,
+    venueName,
+    canManage,
+    isVisitorPreview,
+}: Props) {
     const { toast } = useToast();
     const router = useRouter();
     const [isPending, startTransition] = useTransition();
@@ -53,6 +68,17 @@ export default function EventHostSection({ circleHandle, eventId, event, venueNa
     const hostedBy = event.hostedBy;
     const invite = event.hostInvite;
     const canAdd = canManage && !hostedBy && !invite && !getHostRefusal(event);
+    const canSetEditAccess = !!hostedBy && event.canSetHostEditAccess === true && !isVisitorPreview;
+    const editAccessSwitchId = `event-host-edit-access-${eventId}`;
+
+    // A manager waiting for the invited person's answer: refresh when they come back to the page.
+    const waitingForAnswer = !!invite && !invite.forViewer && canManage;
+    const busy = useRef(false);
+    busy.current = isPending;
+    useEffect(() => {
+        if (!waitingForAnswer) return;
+        return listenForReturn(window, document, () => router.refresh(), { isBusy: () => busy.current });
+    }, [waitingForAnswer, router]);
 
     const run = (action: () => Promise<{ success: boolean; message?: string }>, onDone?: () => void) =>
         startTransition(async () => {
@@ -101,12 +127,38 @@ export default function EventHostSection({ circleHandle, eventId, event, venueNa
                 </div>
             )}
 
+            {canSetEditAccess && hostedBy && (
+                <div className="flex items-start gap-3 rounded-lg border p-3 text-foreground">
+                    <Switch
+                        id={editAccessSwitchId}
+                        checked={event.hostEditAccess === true}
+                        disabled={isPending}
+                        onCheckedChange={(checked) =>
+                            run(() => setEventHostEditAccessAction(circleHandle, eventId, hostedBy.handle, checked))
+                        }
+                    />
+                    <div>
+                        <label htmlFor={editAccessSwitchId} className="cursor-pointer font-medium">
+                            Give the host edit access to this event
+                        </label>
+                        <p className="text-muted-foreground">
+                            They can edit the event, see the address and guest note, and invite people. They
+                            can&apos;t see the guest list.
+                        </p>
+                    </div>
+                </div>
+            )}
+
+            {event.viewerIsHost && event.hostEditAccess === true && !canSetEditAccess && !isVisitorPreview && (
+                <p>You have edit access to this event.</p>
+            )}
+
             {invite?.forViewer && (
                 <div className="rounded-lg border border-blue-200 bg-blue-50 p-3 text-foreground">
                     <p>
                         {venueName || "The venue"} invited you to host this event. If you accept, the event page
                         shows &quot;Hosted by {invite.host.name}&quot; with your picture, to everyone who can see the
-                        event. Being host doesn&apos;t give you any rights on the event.
+                        event. The venue can choose to give you edit access to this event.
                     </p>
                     <div className="mt-2 flex gap-2">
                         <Button

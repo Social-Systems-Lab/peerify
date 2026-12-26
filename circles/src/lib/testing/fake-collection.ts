@@ -4,7 +4,7 @@
 // $ne, $exists, $not, $size, $gt/$gte/$lt/$lte, RegExp values, top-level $or/$and/$nor, find().toArray() and
 // find() with sort/limit/project, inclusion projections (dotted paths too), countDocuments, insertOne
 // (adds an ObjectId _id when there is none), deleteOne, deleteMany,
-// and updateOne ($set, $unset, $inc, $addToSet (with $each), $push (top-level, single value), $pull) / findOneAndUpdate with $set (findOneAndUpdate is atomic, as in MongoDB: nothing can run
+// and updateOne ($set, $unset (dotted paths too), $inc, $addToSet (with $each), $push (top-level, single value), $pull) / findOneAndUpdate with $set (findOneAndUpdate is atomic, as in MongoDB: nothing can run
 // between its match and its write). $set takes dotted paths, the positional "$" (the first element
 // that the filter's $elemMatch or "array.field" condition matched), and "$[name]" with arrayFilters.
 // $pull takes a value or a condition object on the elements. A top-level $expr supports the few
@@ -461,8 +461,14 @@ export const createFakeCollection = (initial: Doc[] = []) => {
                 const current = getPath(found, key);
                 setPath(found, key, (typeof current === "number" ? current : 0) + (amount as number));
             }
-            // Top-level fields only.
             for (const key of Object.keys(update.$unset ?? {})) {
+                // A dotted path removes the nested field, as in MongoDB ("host.editAccess").
+                if (key.includes(".")) {
+                    const parts = key.split(".");
+                    const parent = parts.slice(0, -1).reduce<any>((at, part) => (at == null ? at : at[part]), found);
+                    if (parent && typeof parent === "object") delete parent[parts[parts.length - 1]];
+                    continue;
+                }
                 delete found[key];
             }
             // Top-level array fields and single values only.
