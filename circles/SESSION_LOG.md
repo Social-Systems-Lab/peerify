@@ -3,8 +3,9 @@
 Live at: https://peerify.one  ·  Staging: https://staging.peerify.one
 (This log was migrated from the Kamooni/Circles repo during the 2026-06 split; entries before ~June 2026 describe Kamooni lineage and shared Circles work.)
 
-## Current Status (2026-12-25)
-- **Prod = `9086b4b8` (released 2026-12-25, Tim; prod checks passed):** the two song fixes, the new upload wording and `/music-rights` (BACKLOG 101 Part 4).
+## Current Status (2026-12-26)
+- **Prod = `aea106a4` (released 2026-12-26 by Tim, as an exception to the freeze):** event host v1: the venue names a person as host of an event ("Hosted by <name> at <venue>"), separate from the venue, with the person's Accept/Decline. See the 2026-12-26 entry.
+- **Before that, prod was `9086b4b8` (released 2026-12-25, Tim; prod checks passed):** the two song fixes, the new upload wording and `/music-rights` (BACKLOG 101 Part 4).
 - **Before that, prod was `a4f087d7` (released 2026-12-24, Tim):** BACKLOG 101 Part 1, the superadmin takedown, after Tim's staging and prod checks. Both Postmark templates (`song-hidden`, `song-restored`) exist on prod. Tim tested the emergency script on staging (hide and restore); it was never used on prod, so prod needs no migration.
 - **Before that, prod was `1bdec9b2` (2026-12-22):** the draft banner (BACKLOG 45), audio fade (76), seek bar (84) and artist profile link previews. Releases since `d12a3602` (2026-12-15), in order:
   1. `accb0fb4`: Main tag admins-only, fresh play links (82), upload guards (83), item 64, offline fix and error page.
@@ -13,7 +14,7 @@ Live at: https://peerify.one  ·  Staging: https://staging.peerify.one
   4. `32438d23`: offer spots (100).
   5. `758a3765`: personal location stopgap (part of 99).
   6. `1bdec9b2`: as above.
-- **Holiday plan: no prod deploys 23 December – 2 January.** The exceptions were `a4f087d7` (24 December) and `9086b4b8` (25 December); otherwise the pause holds until 2 January.
+- **Holiday plan: no prod deploys 23 December – 2 January.** The exceptions were `a4f087d7` (24 December), `9086b4b8` (25 December) and `aea106a4` (26 December, event host v1); otherwise the pause holds until 2 January.
 - **Music rights (2026-12-25): BACKLOG 101 Parts 1 and 4 and the two song fixes on prod (`9086b4b8`).** **Leftover audio fix (`2d6ca52c`, `16580ec0`, `bfed8692`) deployed to staging and tested by Tim (25 December); not on prod yet, planned for January** with the steps in BACKLOG 101, in order. The old Hetzner server has been wiped and is no longer in use; docs and scripts that still point to it are listed in BACKLOG ("Old server references"), not changed yet. Prod's backup alert addresses were set in November. Parts 2 and 3 not started.
 - **January prep (2026-12-22, cont.): BACKLOG 96 venue count script (`scripts/count-venue-locations.mongosh.js`, read-only, counts only, fake-mongosh tested; not run) and the 96/97 build plan (`docs/VENUE_LOCATION_PLAN.md`).** Report `20261222-january-prep.tar.gz`.
 - **January's first items, in order:** BACKLOG 96/97 (one public location, meeting spots, space types, venue pins), 99 ("Your area" + the clean-up script), 23/24 (messaging as a profile), 74 (Now listening).
@@ -120,6 +121,15 @@ Live at: https://peerify.one  ·  Staging: https://staging.peerify.one
   - The followers/Team card staging checks were run by Tim on 2026-11-07, before the prod release. All passed.
   - **Venue contacts in notifications:** prod count 0 (2026-11-06 07:26Z).
   - **Reports:** `20261107-1225-r3-medium` and `-final`, `20261107-1548-followers-count-only` and `-final`. See the two 2026-11-07 entries.
+
+---
+
+## 2026-12-26 — Event host v1 released to prod (`aea106a4`), as an exception to the freeze
+
+- **Prod = `aea106a4`, released by Tim on 26 December 2026, as an exception to the holiday freeze (23 December – 2 January).** Tim tested it on staging first (merge `f3ed8763`).
+- **What it does (event host v1):** the venue's managers name one person as host of an open, public, non-repeating event, from their own accepted connections with a published profile, until 30 days after the event ends. The person gets a notification from the venue and accepts or declines on the event page. Accepted: the event page shows "Hosted by <name> at <venue>" to everyone who can see the event. The host can remove themselves; managers can remove the host. Only name, handle and picture reach browsers, never the raw host record. Account deletion removes the person as host.
+- **Later items** (host and space ratings, hosted events on the profile, guest list access for hosts, notices to managers, repeating events, event times in the server's time zone, Organiser profiles) are in BACKLOG 102–108.
+- Docs only in this entry: no deploy, no database command.
 
 ---
 

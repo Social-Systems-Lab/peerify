@@ -1,6 +1,6 @@
 # Peerify backlog
 
-_Last updated: 25 December 2026_
+_Last updated: 26 December 2026_
 
 Each item can become one GitHub issue: the heading is the issue title, and the rest is the issue body. Sizes are rough guesses (S = under a day, M = 1–3 days, L = more than 3 days). Priorities are suggestions: **P1** means now (the December–January artist onboarding push), **P2** means soon after, **P3** means later.
 
@@ -14,7 +14,7 @@ Each item can become one GitHub issue: the heading is the issue title, and the r
 
 - Tim spends about half his time onboarding artists, so the build pace is lower.
 - One staging round and one prod release a week, until the break.
-- **No prod deploys 23 December – 2 January**, with two exceptions, both after Tim's staging and prod checks: BACKLOG 101 Part 1 (superadmin takedown) at `a4f087d7` on 24 December 2026, and `9086b4b8` on 25 December 2026 (the two song fixes, the new upload wording and `/music-rights`; prod checks passed). Otherwise the pause holds until 2 January.
+- **No prod deploys 23 December – 2 January**, with three exceptions: BACKLOG 101 Part 1 (superadmin takedown) at `a4f087d7` on 24 December 2026, and `9086b4b8` on 25 December 2026 (the two song fixes, the new upload wording and `/music-rights`; prod checks passed), both after Tim's staging and prod checks; and event host v1 at `aea106a4` on 26 December 2026, after Tim's staging test. Otherwise the pause holds until 2 January.
 - **Next prod release (January):** the leftover audio fix (staging `2d6ca52c`, `16580ec0`, `bfed8692`; tested on staging 25 December). It needs the steps in BACKLOG 101, in order.
 - **Week 1: done.** Mobile check of signup and profile setup (item 46); its fixes shipped 12 December (see below). Thumbnails (item 49) only if pages are slow.
 - **Week 3's Playlist module (item 73): done early,** shipped 11 December.
@@ -67,6 +67,9 @@ Found 25 December 2026 while fixing the hosting line (report `20261225-privacy-a
 - **Every 1 January: update the years on `/music-rights`** (`circles/src/content/music-rights.md`). In the "out of copyright" row, add 1 to each year: "In 2027, that means they died in 1956 or earlier and it was published in 1931 or earlier" becomes "In 2028 … 1957 … 1932". Change the "Last updated" date too.
 
 ## Recently shipped
+
+- **Shipped to prod (`aea106a4`), 26 December 2026 (an exception to the holiday pause):**
+  - **Event host v1:** the venue's managers name one person as host of an open, public, non-repeating event, from their own accepted connections with a published profile, until 30 days after the event ends. The person accepts or declines on the event page (notification from the venue). The event page then shows "Hosted by <name> at <venue>". The host can remove themselves; managers can remove the host. Later items: 102–108.
 
 - **Shipped to prod (`a4f087d7`), 24 December 2026 (the one exception to the holiday pause):**
   - **Superadmin takedown (item 101, Part 1):** superadmins hide a song from its ⋯ menu, with a reason for the artist and a private note. The song is gone everywhere and can't be played. The artist's admins get a bell notification and an email, and can't edit, delete or restore it. Admin → Hidden songs restores it. Tim checked it on staging and prod. The Postmark templates `song-hidden` and `song-restored` exist on prod.
@@ -309,11 +312,49 @@ Found 25 December 2026 while fixing the hosting line (report `20261225-privacy-a
 ### 22. Events backlog (to scope)
 - **Area:** Events · **Type:** Feature · **Priority:** P3 · **Size:** M–L in total
 - Each of these can become its own issue once scoped:
-  - **Editable host:** the host can't be changed after an event is created. This touches author checks and RSVP ties to the host.
+  - **Moving an event to another circle:** already possible. The event's creator uses "Move event" (called "Change host" until December 2026) on the event page; if they don't administer the new circle, its admins approve first. RSVPs, comments and tasks stay. Since 26 December 2026 a person can also be named host, separately from the venue (event host v1, see Recently shipped and items 102–108).
   - **Private/Public choice:** replace the "Public event" toggle with a clear Private/Public choice, with invitees picked at draft time.
-  - **Co-hosting:** naming and credit only (the main host keeps control), instant add, the co-host can remove themselves, and the event is listed under the co-host while active. Build the co-host notification with a working deep link from the start.
+  - **Co-hosting:** naming and credit only (the main host keeps control), instant add, the co-host can remove themselves, and the event is listed under the co-host while active. Build the co-host notification with a working deep link from the start. Event host v1 (26 December 2026) covers naming one person, with their accept; listing under that person is item 103.
   - **Tag filtering:** search and filter events by tag (extends the existing category filter).
   - **Review notification link:** the "event submitted for review" notification needs a link to the event. It's paired with a silent no-op in the function that sends it.
+
+### 102. Separate host and space ratings; host ratings on the host's profile
+- **Area:** Events, Trust · **Type:** Feature · **Priority:** P1 · **Size:** M–L
+- **Deadline:** wanted before 25 January 2027, when reviews for the 26 December 2026 event close (30 days after it ends).
+- **Background:** guests' host feedback (item 21) rates the evening as one thing, and only the event's guest-list managers read it. Since event host v1 a person can be named host, separately from the venue.
+- **Proposal:** guests rate the host (the person) and the space separately. Host ratings are saved to the host's profile, not only to the venue's event.
+- **Done when:** a guest of an event with a named host can rate host and space separately, and the host's ratings are kept on their profile; leak tests show who can read what.
+
+### 103. Hosted events on the host's profile
+- **Area:** Events, Profiles · **Type:** Feature · **Priority:** P2 · **Size:** M
+- **Proposal:** events a person has accepted to host are listed on their profile's Events tab, with the same audience rules as the event itself.
+- **Done when:** an accepted host's profile lists the events they host, and nobody sees an event there they couldn't open.
+
+### 104. Guest list access for hosts
+- **Area:** Events · **Type:** Feature · **Priority:** P2 · **Size:** M
+- **Proposal:** the venue can let the event's host see and manage the guest list of that event (today only the creator and people with "See and manage guests" on the venue can).
+- **Done when:** the venue can switch it on per event, it ends when the person stops being host, and leak tests cover it.
+
+### 105. Notices to managers when a host declines or is removed
+- **Area:** Events, Notifications · **Type:** Feature · **Priority:** P3 · **Size:** S
+- **Proposal:** the venue's managers get a notice when the invited person declines, or when the host removes themselves.
+- **Done when:** both notices arrive, from the event, naming only the host's public name.
+
+### 106. Hosts on repeating events
+- **Area:** Events · **Type:** Feature · **Priority:** P3 · **Size:** M
+- **Background:** event host v1 is for non-repeating events only.
+- **Proposal:** decide whether a host is named for the whole series or per date, then allow it.
+- **Done when:** a repeating event can have a host, with the rules decided.
+
+### 107. Event times rendered in the server's time zone
+- **Area:** Events · **Type:** Bug · **Priority:** P2 · **Size:** S–M
+- **Problem:** some event times are rendered on the server, in the server's time zone, instead of the event's or the viewer's. Found while scoping event host (26 December 2026).
+- **Done when:** every event time shows in the intended time zone, with a test that runs with a different server time zone.
+
+### 108. Organiser profiles
+- **Area:** Events, Profiles · **Type:** Feature · **Priority:** P3 · **Size:** to scope
+- **Proposal:** to scope with Tim.
+- **Done when:** scoped.
 
 ---
 
