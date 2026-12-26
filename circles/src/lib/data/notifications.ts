@@ -252,6 +252,9 @@ export const buildNotificationBody = (type: string, payload: any): string => {
             return `You're confirmed for ${eventName}. Guest details are on the event page.`;
         case "event_artist_added":
             return `${artistCircleName} was added to the lineup for ${eventName}`;
+        // Event host v1 (2026-12-26): from the venue; never names the admin who sent it.
+        case "event_host_invited":
+            return `${circleName} invited you to host ${eventName}`;
         // Reviews, step 8: names the artist, not who replied; no review or reply text.
         case "review_reply_received":
             return `${circleName} replied to your review`;

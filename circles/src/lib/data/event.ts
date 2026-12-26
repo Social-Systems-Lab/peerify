@@ -30,6 +30,7 @@ import { canViewUnpublishedCircle, isCircleAdmin, isCircleAdminOfAny } from "./m
 import { isPeerifyManagedIdentity } from "@/lib/peerify/artist-profile";
 import { placesTakenExpr } from "@/lib/events/guest-capacity";
 import { EVENT_HAS_ENDED, eventHasEnded } from "@/lib/events/guest-attendance";
+import { stripEventHost } from "@/lib/events/event-host-rules";
 
 // Safe projection for event queries
 export const SAFE_EVENT_PROJECTION = {
@@ -301,13 +302,14 @@ export function sanitizePeerifyPublicEventDisplay(fullEvent: EventDisplay): Even
     // picture): a venue run from a personal account must not name its owner (Tim, 2026-11-15).
     // Nothing a non-manager sees reads them; the managers' checks (canManageEvent) run on the
     // unshaped event.
+    // The raw host record (event host v1) is for no browser at all (stripEventHost).
     const {
         invitations: _invitations,
         userGroups: _userGroups,
         createdBy: _createdBy,
         author: _author,
         ...withoutPrivate
-    } = fullEvent;
+    } = stripEventHost(fullEvent);
     const event = (isJoinLinkGated(fullEvent) ? { ...withoutPrivate, virtualUrl: undefined } : withoutPrivate) as EventDisplay;
     const locationDisclosure = getPeerifyEventLocationDisclosure(event);
     const metadata = sanitizePeerifyPublicEventMetadata(event);
@@ -1633,7 +1635,13 @@ const EVENT_STAGES_FOR_MANAGERS_ONLY = new Set(["draft", "review"]);
  * audience (userGroups) leaves them out, and gets the rest through sanitizePeerifyPublicEventDisplay.
  * The admin check runs once and the per-circle checks are cached, so a list costs a few queries.
  */
-export const shapeEventsForViewer = async <T extends EventDisplay>(events: T[], viewerDid?: string): Promise<T[]> => {
+// Event host v1 (2026-12-26): every event this returns is without its raw `host` record, for every
+// viewer, managers and platform admins included (stripEventHost). Pages get hostedBy/hostInvite
+// from loadEventHostView instead.
+export const shapeEventsForViewer = async <T extends EventDisplay>(events: T[], viewerDid?: string): Promise<T[]> =>
+    (await shapeEventsForViewerWithHost(events, viewerDid)).map((event) => stripEventHost(event));
+
+const shapeEventsForViewerWithHost = async <T extends EventDisplay>(events: T[], viewerDid?: string): Promise<T[]> => {
     if (viewerDid && (await resolveViewerIsAdmin(viewerDid))) return events;
 
     const cache = new Map<string, Promise<unknown>>();
@@ -1693,11 +1701,13 @@ const hasOpenAudience = (event: Pick<EventDisplay, "userGroups">): boolean =>
  */
 export const filterEventsByAudience = async <T extends EventDisplay>(events: T[], viewerDid?: string): Promise<T[]> => {
     const restricted = events.filter((event) => !hasOpenAudience(event));
-    if (restricted.length === 0) return events;
+    if (restricted.length === 0) return events.map((event) => stripEventHost(event));
     const visible = new Set(
         (await shapeEventsForViewer(restricted, viewerDid || undefined)).map((event) => String(event._id)),
     );
-    return events.filter((event) => hasOpenAudience(event) || visible.has(String(event._id)));
+    return events
+        .filter((event) => hasOpenAudience(event) || visible.has(String(event._id)))
+        .map((event) => stripEventHost(event));
 };
 
 /**

@@ -55,6 +55,7 @@ const getDistanceString = (distance: number) => {
 };
 import InvitedUserList from "./invited-user-list";
 import EventArtistList from "./event-artist-list";
+import EventHostSection from "./event-host-section";
 import InviteModal from "./invite-modal";
 import AttendeesList from "./attendees-list";
 import RsvpDialog from "./rsvp-dialog";
@@ -890,6 +891,16 @@ export default function EventDetail({
                                 </span>
                             ))}
                     </div>
+                    {/* Event host v1: nothing at all when the event has no host and the viewer can't add one. */}
+                    {eventId && (
+                        <EventHostSection
+                            circleHandle={circleHandle}
+                            eventId={eventId}
+                            event={event}
+                            venueName={event.circle?.name}
+                            canManage={!!canEdit && !previewAsAnonymous}
+                        />
+                    )}
                 </div>
                 <div className="flex flex-wrap gap-2">
                     <a href={googleCalendarUrl(event)} target="_blank" rel="noreferrer">

@@ -95,6 +95,8 @@ import {
     updateEventHostChangeRequestStatus,
 } from "@/lib/data/eventHostChangeRequests";
 import { inviteUsersToEvent, InviteUsersToEventResult } from "@/lib/data/event";
+import { loadEventHostView } from "@/lib/data/event-host";
+import { stripEventHost } from "@/lib/events/event-host-rules";
 import { getMembers, isCircleAdmin, isCircleAdminOfAny } from "@/lib/data/member";
 import { addCommentToDiscussion } from "@/lib/data/discussion";
 import { getAllCommentsAction } from "@/components/modules/feeds/actions";
@@ -588,7 +590,10 @@ export async function getEventAction(circleHandle: string, eventId: string): Pro
 
         const isPublicEvents = !userDid && (await canAnonymousViewCircleEvents(circle));
         if (isPublicEvents) {
-            return getPublicEventByIdForCircle(circle._id!.toString(), eventId);
+            const publicEvent = await getPublicEventByIdForCircle(circle._id!.toString(), eventId);
+            if (!publicEvent) return null;
+            // Event host v1: signed out, only an accepted host (name, handle, picture).
+            return { ...stripEventHost(publicEvent), ...(await loadEventHostView(eventId, undefined, false)) };
         }
 
         if (!userDid) return null;
@@ -605,7 +610,12 @@ export async function getEventAction(circleHandle: string, eventId: string): Pro
             const canViewHost = await isAuthorized(userDid, event.circleId, features.events.view);
             if (!canViewHost) return null;
         }
-        return shapeEventForViewer(event, userDid);
+        const shaped = await shapeEventForViewer(event, userDid);
+        if (!shaped) return null;
+        // Event host v1: never the raw host record (shapeEventForViewer strips it); a pending
+        // invitation only for the invited person and the event's managers (loadEventHostView).
+        const hostView = await loadEventHostView(eventId, userDid, await canManageEvent(event, userDid));
+        return { ...stripEventHost(shaped), ...hostView };
     } catch (error) {
         console.error("Error in getEventAction:", error);
         return null;

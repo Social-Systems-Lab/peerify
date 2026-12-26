@@ -490,9 +490,14 @@ export async function planAccountErasure(did: string): Promise<ErasurePlan> {
             { "guestConfirmations.userDid": inDids },
             { "guestConfirmations.confirmedBy": inDids },
             { "guestConfirmations.attendanceMarkedBy": inDids },
+            // Event host v1 (2026-12-26): the erased person named as host (pending or accepted).
+            { "host.userDid": inDids },
+            { "host.circleId": inOwn },
         ],
     })) {
         const set: Fields = {};
+        const unset: string[] = [];
+        if (didSet.has(e.host?.userDid) || ownSet.has(str(e.host?.circleId ?? ""))) unset.push("host");
         if (Array.isArray(e.invitations)) set.invitations = dropDids(e.invitations);
         // Event guests (2026-11-20): an erased guest's confirmation goes; an erased organiser who
         // confirmed someone is marked, as on tasks. The same for whoever marked attendance (2026-12-07).
@@ -510,7 +515,7 @@ export async function planAccountErasure(did: string): Promise<ErasurePlan> {
             const { venueCircleId: _drop, ...peerify } = e.metadata.peerify;
             set.metadata = { ...e.metadata, peerify };
         }
-        update("events", e, set);
+        update("events", e, set, unset);
     }
 
     // --- Tasks, issues and goals of other people that reference them ----------------------------

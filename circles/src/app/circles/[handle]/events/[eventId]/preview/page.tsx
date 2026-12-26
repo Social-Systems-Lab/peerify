@@ -5,6 +5,7 @@ import { notFound, redirect } from "next/navigation";
 import { getAuthenticatedUserDid, isAuthorized } from "@/lib/auth/auth";
 import { features } from "@/lib/data/constants";
 import { getEventById, sanitizePeerifyPublicEventDisplay } from "@/lib/data/event";
+import { loadEventHostView } from "@/lib/data/event-host";
 import EventDetail from "@/components/modules/events/event-detail";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
@@ -66,7 +67,12 @@ export default async function EventPreviewPage(props: PageProps) {
     // stage is forced to "open" — a real anonymous visitor can never reach a draft at all (the
     // public query filters stage: "open"), so this preview is inherently "what a fan would see
     // once you publish," not "what a fan sees of the draft right now."
-    const publicEvent = { ...sanitizePeerifyPublicEventDisplay(event), stage: "open" as const };
+    // The host as a signed-out visitor sees it: an accepted host only (event host v1).
+    const publicEvent = {
+        ...sanitizePeerifyPublicEventDisplay(event),
+        stage: "open" as const,
+        ...(await loadEventHostView(params.eventId, undefined, false)),
+    };
 
     // Only what's serialised to client components is shaped; everything above reads the full circle.
     const publicCircle = await getPublicCircleForViewer(circle, userDid);

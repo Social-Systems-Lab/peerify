@@ -266,6 +266,9 @@ export const Notifications = ({
                     case "event_artist_added":
                         groupKey = `event_artist_added_${content.eventId}_${content.artistCircle?._id}`;
                         break;
+                    case "event_host_invited":
+                        groupKey = `event_host_invited_${content.eventId}`;
+                        break;
                     case "pm_received":
                         groupKey = `pm_received_${content.roomId || record._id}`;
                         break;
@@ -667,6 +670,7 @@ export const Notifications = ({
                 case "event_invitation":
                 case "event_guest_confirmed":
                 case "event_artist_added":
+                case "event_host_invited":
                 case "event_host_change_decided":
                     return notification.eventId ? `/circles/${circleHandle}/events/${notification.eventId}` : null;
                 // Open the review form, or the guest list, on arrival (2026-12-09).

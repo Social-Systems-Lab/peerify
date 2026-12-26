@@ -1845,6 +1845,7 @@ export type NotificationType =
     | "event_status_changed"
     | "event_invitation"
     | "event_artist_added" // A circle was added as an additional artist/band on an event
+    | "event_host_invited" // A venue invited a person to be named host of an event (from the venue, no admin named)
     | "event_host_change_requested" // A circle's admins are asked to approve an event moving to them
     | "event_host_change_decided" // The requester is told whether their host-change request was approved/rejected
     | "event_guest_confirmed" // An organiser confirmed someone who clicked Attend (event guests, D3)
@@ -1939,6 +1940,7 @@ export const notificationTypeValues = [
     "event_status_changed",
     "event_invitation",
     "event_artist_added",
+    "event_host_invited",
     "event_host_change_requested",
     "event_host_change_decided",
     "event_guest_confirmed",
@@ -2550,6 +2552,20 @@ export const eventSchema = z.object({
         .optional(),
     // Invitations
     invitations: z.array(didSchema).optional(),
+    // The person named as host of the event (event host v1, 2026-12-26), separate from the venue (the
+    // event's circle), which keeps full control. Gives no permissions. Set by addEventHostAction as
+    // "pending", "accepted" by that person only; declining or removing unsets it. Server only: in no
+    // event projection, and stripped from every event a page or action sends (stripEventHost), for
+    // managers and platform admins too. Pages get EventDisplay.hostedBy / hostInvite instead.
+    host: z
+        .object({
+            userDid: didSchema,
+            circleId: z.string(),
+            status: z.enum(["pending", "accepted"]),
+            invitedAt: z.date(),
+            respondedAt: z.date().optional(),
+        })
+        .optional(),
     // When the "Review this show" prompts went out (reviews, step 11): set once, atomically, by the
     // event-review-prompts cron before it notifies, so a show is never prompted twice. Server only: in
     // no event projection.
@@ -2578,7 +2594,16 @@ export interface EventDisplay extends Event {
     // and never the two parts: the outside count is for organisers only (2026-11-22).
     placesTaken?: number;
     userRsvpStatus?: "going" | "interested" | "none"; // Current user RSVP status
+    // Event host v1 (2026-12-26): built per viewer by loadEventHostView, never the raw `host`.
+    // hostedBy: an accepted host, for everyone who may see the event. hostInvite: a pending
+    // invitation, only for the invited person (forViewer) and the event's managers.
+    hostedBy?: EventHostIdentity;
+    hostInvite?: { host: EventHostIdentity; forViewer: boolean };
+    viewerIsHost?: boolean;
 }
+
+// The only host fields that ever reach a browser: no DID, id, location or anything else.
+export type EventHostIdentity = { name: string; handle: string; picture?: { url: string } };
 
 /**
  * Event RSVP model
