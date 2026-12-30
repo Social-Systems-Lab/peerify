@@ -14,8 +14,8 @@ Each item can become one GitHub issue: the heading is the issue title, and the r
 
 - Tim spends about half his time onboarding artists, so the build pace is lower.
 - One staging round and one prod release a week, until the break.
-- **No prod deploys 23 December – 2 January**, with four exceptions: BACKLOG 101 Part 1 (superadmin takedown) at `a4f087d7` on 24 December 2026, and `9086b4b8` on 25 December 2026 (the two song fixes, the new upload wording and `/music-rights`; prod checks passed), both after Tim's staging and prod checks; event host v1 at `aea106a4` on 26 December 2026, after Tim's staging test; and the explainer video and FAQ (items 109 and 110) at `c976b943` on 30 December 2026, after Tim's staging test (prod checks passed). Otherwise the pause holds until 2 January.
-- **On staging, not on prod yet:** the explainer video v2 with "Join for free" at the end (item 111, `05ece8bb`, merged to staging as `c8b13c19`; built from `main`, so `main` can fast-forward to it), the host edit access round (`2f3bedb4`, `7ffdc29d`, `fb84a001`, `d3a7681b`, `76785cb5`, `faac637e`), the leftover audio fix (`2d6ca52c`, `16580ec0`, `bfed8692`) and the privacy policy and site address changes (`4e581ebc`, `f85c9f16`, `c99aabdc`).
+- **No prod deploys 23 December – 2 January**, with five exceptions: BACKLOG 101 Part 1 (superadmin takedown) at `a4f087d7` on 24 December 2026, and `9086b4b8` on 25 December 2026 (the two song fixes, the new upload wording and `/music-rights`; prod checks passed), both after Tim's staging and prod checks; event host v1 at `aea106a4` on 26 December 2026, after Tim's staging test; and the explainer video and FAQ (items 109 and 110) at `c976b943` on 30 December 2026, after Tim's staging test (prod checks passed); and the explainer video v2 (item 111) at `05ece8bb`, also on 30 December 2026. Otherwise the pause holds until 2 January.
+- **On staging, not on prod yet:** the host edit access round (`2f3bedb4`, `7ffdc29d`, `fb84a001`, `d3a7681b`, `76785cb5`, `faac637e`), the leftover audio fix (`2d6ca52c`, `16580ec0`, `bfed8692`) and the privacy policy and site address changes (`4e581ebc`, `f85c9f16`, `c99aabdc`).
 - **Next prod release (January):** the leftover audio fix (staging `2d6ca52c`, `16580ec0`, `bfed8692`; tested on staging 25 December). It needs the steps in BACKLOG 101, in order.
 - **Week 1: done.** Mobile check of signup and profile setup (item 46); its fixes shipped 12 December (see below). Thumbnails (item 49) only if pages are slow.
 - **Week 3's Playlist module (item 73): done early,** shipped 11 December.
@@ -68,6 +68,9 @@ Found 25 December 2026 while fixing the hosting line (report `20261225-privacy-a
 - **Every 1 January: update the years on `/music-rights`** (`circles/src/content/music-rights.md`). In the "out of copyright" row, add 1 to each year: "In 2027, that means they died in 1956 or earlier and it was published in 1931 or earlier" becomes "In 2028 … 1957 … 1932". Change the "Last updated" date too.
 
 ## Recently shipped
+
+- **Shipped to prod (`05ece8bb`), 30 December 2026:**
+  - **Explainer video v2 (item 111):** the new 1:45 cut, and when it ends "Join for free" (to sign-up) and "Watch again"; logged-in visitors only get "Watch again". `main` was fast-forwarded from `c976b943`, so nothing else came along.
 
 - **Shipped to prod (`c976b943`), 30 December 2026 (an exception to the holiday pause; Tim's prod checks passed):**
   - **Explainer video (item 109):** "See how it works" below the hero on the landing page: the 1:43 video, self-hosted, with an amber play button over the poster; nothing downloads until play.
@@ -715,7 +718,7 @@ Found 25 December 2026 while fixing the hosting line (report `20261225-privacy-a
 - **Area:** Landing page · **Type:** Feature · **Priority:** P1 · **Size:** S
 - **Proposal:** the new 1:45 cut (`peerify-explainer-v2.mp4`, `peerify-explainer-poster-v2.jpg`; the v1 files stay for cached pages). When it ends: "Join for free" (solid `#FF811C`, a link to the page's sign-up route `/signup/pilot`, shared with the hero's "Join Peerify" through `SIGN_UP_HREF`) and a quieter "Watch again". Logged-in visitors only get "Watch again". Over the band under the hand-written address above 768 px, under the video at 768 px and below. Native controls hidden while they show; playing or moving back hides them; leaves fullscreen at the end (iPhone included); the last picture stays.
 - **Done when:** at the end of the video, on a phone and a laptop, both buttons show without covering the address or the native controls, "Join for free" opens sign-up and "Watch again" restarts it.
-- **Status:** merged to staging as `c8b13c19` (30 December 2026), **not on prod yet**. Built as `release/landing-video-v2` from `main` (`c976b943`), one commit `05ece8bb`, so `main` can fast-forward to it. Report `landing-video-v2.tar.gz`. Not checked here: a real iPhone, and the logged-in case in a browser.
+- **Status:** ✓ Shipped to prod 30 December 2026 (`05ece8bb`; `main` fast-forwarded from `c976b943`). Merged to staging first as `c8b13c19`. Built as `release/landing-video-v2` from `main` (`c976b943`), one commit `05ece8bb`. Report `landing-video-v2.tar.gz`. Not checked here: a real iPhone, and the logged-in case in a browser.
 - **Later, if wanted:** remove the v1 files from `public/peerify/` once no cached page asks for them. Around 769–1024 px the buttons have less room under the address (about 20 px at 769 px); they could be smaller there, or move under the video from 1024 px.
 
 ---
