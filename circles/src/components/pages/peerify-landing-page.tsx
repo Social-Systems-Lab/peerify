@@ -8,6 +8,7 @@ import { useAtom } from "jotai"
 import { userAtom } from "@/lib/data/atoms"
 import { getCircleDefaultPath } from "@/lib/utils/circle-routes"
 import PeerifyContactDialog from "@/components/pages/contact/peerify-contact-dialog"
+import PeerifyExplainerVideo from "@/components/pages/peerify-explainer-video"
 import PeerifyFooter from "@/components/pages/peerify-footer"
 import PeerifyHomeShell from "@/components/pages/peerify-home-shell"
 import PeerifyReveal from "@/components/pages/peerify-reveal"
@@ -126,6 +127,14 @@ export default function PeerifyLandingPage() {
                             <Link href="/signup/pilot" className={"btnGhost"}>Join Peerify</Link>
                         )}
                     </div>
+                </div>
+            </section>
+
+            {/* ── EXPLAINER VIDEO ── */}
+            <section className={"videoSection reveal"} id="video">
+                <div className={"videoInner"}>
+                    <h2 className={"serif videoHeading"}>See how it works</h2>
+                    <PeerifyExplainerVideo />
                 </div>
             </section>
 
