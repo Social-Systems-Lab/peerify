@@ -1,6 +1,6 @@
 # Peerify backlog
 
-_Last updated: 15 December 2026_
+_Last updated: 30 December 2026_
 
 Each item can become one GitHub issue: the heading is the issue title, and the rest is the issue body. Sizes are rough guesses (S = under a day, M = 1–3 days, L = more than 3 days). Priorities are suggestions: **P1** means now (the December–January artist onboarding push), **P2** means soon after, **P3** means later.
 
@@ -611,6 +611,14 @@ Each item can become one GitHub issue: the heading is the issue title, and the r
 - **Proposal:** Give the photo and attachment forms the same guard as the song upload (`runSongUpload`): any failure becomes a friendly error in the form.
 - **Done when:** A failed photo or attachment upload shows an error in the form, and the page keeps working.
 - **Status:** ✓ Shipped (prod at `accb0fb4`; built 15 December) (`runUpload`, `lib/utils/run-upload.ts`). Changed: the post form, the Community composer, the space form, the funding request form, the click-to-change profile picture, both verification reply cards, the onboarding photo step. Already safe: chat attachments, group chat pictures, the profile cover, About settings, the profile setup steps, the Crew composer, the event form.
+
+### 109. Explainer video on the landing page
+- **Area:** Landing page · **Type:** Feature · **Priority:** P1 · **Size:** S
+- **Proposal:** the 1:43 Peerify explainer video (captions burned in) directly below the hero, under "See how it works": self-hosted from `public/peerify/` (`peerify-explainer-v1.mp4`, `peerify-explainer-poster-v1.jpg`), native player, a large amber play button over the poster until the first play. The native controls appear only once that button is pressed (or if play fails), so the poster never shows two play buttons. No autoplay, no third-party player, no tracking; nothing is downloaded until play is pressed.
+- **Done when:** the video plays on a phone (iPhone included) and a laptop from the landing page, and the page doesn't download the mp4 before play.
+- **Status:** built 30 December 2026, local commit on `staging`, not pushed (report `20261229-landing-video.tar.gz`). Checked on a local check build only: Range requests get 206 with `video/mp4`, no mp4 request before play, only the amber button on the poster, plays in Chrome at 390 and 1280 px; keyboard Tab → Enter plays, Space pauses; a failed play leaves the native controls usable. Still to check on staging: Tim's iPhone test, and a Range request through nginx.
+- **Later, if wanted:** a new cut gets a new name (`-v2`), never the same name. Next.js serves `public/` with `Cache-Control: public, max-age=0` (browsers check back every visit and get a 304); since the names are versioned, nginx could give `/peerify/*.mp4` a long cache. Not changed.
+- **Found while building, not changed:** `src/components/pages/peerify-landing-page.module.css` isn't imported anywhere (the page uses the global `peerify-landing-page.css`); and that file's tablet rule (769–1024 px) names `.heroInner`, `.ideaSection` and others without `.peerify-home`, so it loses to the main rules and the 40 px tablet padding never applies. For Developer housekeeping.
 
 ---
 

@@ -4,6 +4,7 @@ Live at: https://peerify.one  ·  Staging: https://staging.peerify.one
 (This log was migrated from the Kamooni/Circles repo during the 2026-06 split; entries before ~June 2026 describe Kamooni lineage and shared Circles work.)
 
 ## Current Status (2026-12-24)
+- **Landing page explainer video (BACKLOG 109, 2026-12-30): local commit on `staging`, not pushed, not deployed.** "See how it works" below the hero, self-hosted mp4 with a poster and an amber play button. Report `20261229-landing-video.tar.gz`. See the 2026-12-30 entry.
 - **Prod = `main` = `a4f087d7` (released 2026-12-24, Tim):** BACKLOG 101 Part 1, the superadmin takedown, after Tim's staging and prod checks. Both Postmark templates (`song-hidden`, `song-restored`) exist on prod. Tim tested the emergency script on staging (hide and restore); it was never used on prod, so prod needs no migration.
 - **Before that, prod was `1bdec9b2` (2026-12-22):** the draft banner (BACKLOG 45), audio fade (76), seek bar (84) and artist profile link previews. Releases since `d12a3602` (2026-12-15), in order:
   1. `accb0fb4`: Main tag admins-only, fresh play links (82), upload guards (83), item 64, offline fix and error page.
@@ -119,6 +120,17 @@ Live at: https://peerify.one  ·  Staging: https://staging.peerify.one
   - The followers/Team card staging checks were run by Tim on 2026-11-07, before the prod release. All passed.
   - **Venue contacts in notifications:** prod count 0 (2026-11-06 07:26Z).
   - **Reports:** `20261107-1225-r3-medium` and `-final`, `20261107-1548-followers-count-only` and `-final`. See the two 2026-11-07 entries.
+
+---
+
+## 2026-12-30 — Landing page explainer video (BACKLOG 109; staging, local commit, not pushed)
+
+- **What:** a "See how it works" section directly below the hero, before "The idea": the 1:43 explainer video (1280×720, H.264/AAC, 11 MB, captions burned in), self-hosted as `public/peerify/peerify-explainer-v1.mp4` with `peerify-explainer-poster-v1.jpg`. The `-v1` stays in the names, so a later cut gets a new name and no old cache serves it.
+- **How:** new `src/components/pages/peerify-explainer-video.tsx`: native `<video>` with `playsInline`, `preload="none"`, the poster and the aria-label "Peerify explainer video, 1 minute 43 seconds, with captions"; no autoplay, no loop, no `<track>` (captions are in the picture). Until the first play a round amber (`#FF811C`) `<button>` "Play the Peerify video" sits centred on the poster, with a white focus ring and a dark halo, and it's the only play button there: the native controls (`controls={started}`) appear only once it's pressed, so there's no second play button and no iPhone Safari one drawn under ours. The click sets `started` and calls `play()` in the same handler, so iPhones count it as the visitor's action and allow sound; if `play()` fails, the controls are already in and the visitor can start it from there. Focus moves to the player after the controls appear (`preventScroll`). If playback starts another way (a media key), `onPlay` hands over to the native controls too. Styles in `peerify-landing-page.css` (the stylesheet the page really uses; `peerify-landing-page.module.css` isn't imported anywhere): dark background, 8 px corners, `aspect-ratio: 16 / 9` holding the space, max 1000 px, 24 px side padding on phones. No new dependency, no third-party player, no tracking. Nothing else on the page changed.
+- **Checked before building:** nginx's CSP has `media-src 'self'`, and `middleware.ts` already skips `.mp4`, so nothing blocks a self-hosted video. The mp4 has its `moov` atom at the front (fast start).
+- **Checks:** tsc (only the old `peerify-backup.test.ts` error), eslint and prettier on the touched files, `peerify-explainer-video.test.tsx` (new, 7 pass; no `controls` before the first play) and `peerify-home-shell.test.tsx` (4 pass). `bun run build` passes (check build only). The check build was started on 127.0.0.1 with `IS_BUILD=true` and no `MONGODB_URI`, so it could not reach any database: a Range request gets `206 Partial Content`, `Content-Type: video/mp4`, `Accept-Ranges: bytes`. In Google Chrome (headless, unpacked in the scratchpad; Playwright's Chromium can't decode H.264) at 390 and 1280 px: no mp4 request and no native controls before play, only the amber button; keyboard: Tab reaches the button, Enter plays (one `206` request, `Range: bytes=0-`), the button is gone, the controls are in, focus is on the player, Space pauses and Space plays again, the page doesn't move; no console errors. With `play()` made to fail: the button goes, the native controls show. Screenshots of the first version are in the report; the controls change (amended into the same commit) was checked the same way, without a new report.
+- **Not checked here:** a real iPhone, and a Range request through nginx on staging (Tim's staging check).
+- No push, no deploy, no database command.
 
 ---
 

@@ -176,6 +176,55 @@
 }
 .peerify-home .serifLight { color: #f5f5f5; }
 
+/* ── EXPLAINER VIDEO ── (peerify-explainer-video.tsx)
+   No bottom padding: the idea section below brings its own 96px. aspect-ratio holds the space
+   before the poster loads, so nothing below jumps. */
+.peerify-home .videoSection { background: #0a0a0a; padding: 96px 72px 0; }
+.peerify-home .videoInner { max-width: 1000px; margin: 0 auto; }
+.peerify-home .videoHeading { text-align: center; }
+.peerify-home .videoFrame {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    border-radius: 8px;
+    overflow: hidden;
+    background: #1a1a1a;
+}
+.peerify-home .videoEl {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    background: #000;
+}
+.peerify-home .videoPlay {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 88px;
+    height: 88px;
+    border-radius: 50%;
+    border: none;
+    padding: 0;
+    background: #FF811C;
+    color: #fff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    box-shadow: 0 8px 28px rgba(0,0,0,0.45);
+    transition: transform 0.15s, background 0.2s;
+}
+.peerify-home .videoPlay:hover { background: #ff9440; transform: translate(-50%, -50%) scale(1.06); }
+/* White ring with a dark halo, so it shows on light and dark parts of the poster alike. */
+.peerify-home .videoPlay:focus-visible {
+    outline: 3px solid #fff;
+    outline-offset: 3px;
+    box-shadow: 0 0 0 9px rgba(10,10,10,0.75);
+}
+.peerify-home .videoPlay svg { width: 38px; height: 38px; margin-left: 4px; }
+
 /* ── IDEA ── */
 .peerify-home .ideaSection { background: #0a0a0a; padding: 96px 72px; }
 
@@ -520,6 +569,10 @@
     .peerify-home .heroSub { font-size: 15px; max-width: 100%; }
     .peerify-home .heroActions { flex-direction: column; gap: 12px; }
     .peerify-home .btnOrange, .peerify-home .btnGhost { width: 100%; text-align: center; padding: 15px 24px; }
+
+    .peerify-home .videoSection { padding: 64px 24px 0; }
+    .peerify-home .videoPlay { width: 72px; height: 72px; }
+    .peerify-home .videoPlay svg { width: 30px; height: 30px; }
 
     .peerify-home .ideaSection, .peerify-home .featuresSection, .peerify-home .howSection { padding: 64px 24px; }
     .peerify-home .rolesSection { padding: 64px 24px; }
