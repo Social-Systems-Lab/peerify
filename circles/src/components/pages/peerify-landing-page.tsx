@@ -9,10 +9,12 @@ import { userAtom } from "@/lib/data/atoms"
 import { getCircleDefaultPath } from "@/lib/utils/circle-routes"
 import PeerifyContactDialog from "@/components/pages/contact/peerify-contact-dialog"
 import PeerifyExplainerVideo from "@/components/pages/peerify-explainer-video"
+import FaqAnswer from "@/components/pages/faq-answer"
 import PeerifyFooter from "@/components/pages/peerify-footer"
 import PeerifyHomeShell from "@/components/pages/peerify-home-shell"
 import PeerifyReveal from "@/components/pages/peerify-reveal"
 import { CreatePeerifyArtistDialog } from "@/components/global-create/create-peerify-artist-dialog"
+import { getLandingFaq } from "@/lib/peerify/faq"
 
 // ─── Stats ────────────────────────────────────────────────────────────────────
 // TODO: replace with appConfig.stats once wired to the database
@@ -331,6 +333,24 @@ export default function PeerifyLandingPage() {
                         <strong>Open by design</strong>
                         <span>You own your audience. Your data is yours. No lock-in, no extractive terms, no algorithms obscuring your fans.</span>
                     </div>
+                </div>
+            </section>
+
+            {/* ── QUESTIONS AND ANSWERS ── (six of the questions on /faq; text in lib/peerify/faq.ts) */}
+            <section className={"faqSection reveal"} id="faq">
+                <div className={"faqInner"}>
+                    <h2 className={"serif faqHeading"}>Questions and answers</h2>
+                    <div className={"faqList"}>
+                        {getLandingFaq().map((item) => (
+                            <details key={item.id} className={"faqItem"}>
+                                <summary className={"faqQuestion"}>{item.question}</summary>
+                                <div className={"faqAnswer"}>
+                                    <FaqAnswer text={item.answer} />
+                                </div>
+                            </details>
+                        ))}
+                    </div>
+                    <Link href="/faq" className={"faqAllLink"}>See all questions</Link>
                 </div>
             </section>
 

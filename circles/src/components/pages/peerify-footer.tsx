@@ -15,6 +15,7 @@ export default function PeerifyFooter() {
                 <Link href="/hosts">For hosts</Link>
                 <Link href="/explore">Explore map</Link>
                 <Link href="/discover">Discover</Link>
+                <Link href="/faq">FAQ</Link>
                 <Link href="/privacy">Privacy</Link>
                 <Link href="/terms">Terms</Link>
                 <Link href="/music-rights">Music rights</Link>

@@ -225,6 +225,74 @@
 }
 .peerify-home .videoPlay svg { width: 38px; height: 38px; margin-left: 4px; }
 
+/* ── QUESTIONS AND ANSWERS ── (native <details>; the full list is on /faq)
+   The whole summary row is the click target, at least 44px high. The marker is a + that turns into
+   a − when open, so open/closed is a change of shape, not only of colour. */
+.peerify-home .faqSection { background: #0a0a0a; padding: 96px 72px; border-top: 1px solid rgba(255,255,255,0.08); }
+.peerify-home .faqInner { max-width: 760px; margin: 0 auto; }
+.peerify-home .faqHeading { text-align: center; margin-bottom: 36px; }
+.peerify-home .faqList { border-top: 1px solid rgba(245,245,245,0.14); }
+.peerify-home .faqItem { border-bottom: 1px solid rgba(245,245,245,0.14); }
+.peerify-home .faqQuestion {
+    list-style: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    min-height: 56px;
+    padding: 14px 4px;
+    cursor: pointer;
+    font-size: 17px;
+    font-weight: 600;
+    line-height: 1.4;
+    color: #f0ece4;
+    border-radius: 4px;
+}
+.peerify-home .faqQuestion::-webkit-details-marker { display: none; }
+.peerify-home .faqQuestion::after {
+    content: "+";
+    flex: none;
+    width: 28px;
+    height: 28px;
+    border: 1.5px solid rgba(245,245,245,0.45);
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+    font-weight: 400;
+    line-height: 1;
+    color: #ff8c2a;
+}
+.peerify-home .faqItem[open] > .faqQuestion::after { content: "\2212"; }
+.peerify-home .faqQuestion:hover { color: #fff; }
+.peerify-home .faqQuestion:focus-visible { outline: 2px solid #ff8c2a; outline-offset: 2px; }
+.peerify-home .faqAnswer { padding: 0 52px 22px 4px; }
+.peerify-home .faqAnswer p {
+    font-size: 16px;
+    font-weight: 300;
+    line-height: 1.8;
+    color: #b5b5b5;
+}
+.peerify-home .faqAnswer a,
+.peerify-home .faqAllLink {
+    color: #ff8c2a;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+.peerify-home .faqAnswer a:hover,
+.peerify-home .faqAllLink:hover { color: #ffa65c; }
+.peerify-home .faqAnswer a:focus-visible,
+.peerify-home .faqAllLink:focus-visible { outline: 2px solid #ff8c2a; outline-offset: 2px; border-radius: 2px; }
+.peerify-home .faqAllLink {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    margin-top: 20px;
+    font-size: 15px;
+    font-weight: 600;
+}
+
 /* ── IDEA ── */
 .peerify-home .ideaSection { background: #0a0a0a; padding: 96px 72px; }
 
@@ -573,6 +641,9 @@
     .peerify-home .videoSection { padding: 64px 24px 0; }
     .peerify-home .videoPlay { width: 72px; height: 72px; }
     .peerify-home .videoPlay svg { width: 30px; height: 30px; }
+    .peerify-home .faqSection { padding: 64px 24px; }
+    .peerify-home .faqQuestion { font-size: 16px; }
+    .peerify-home .faqAnswer { padding-right: 4px; }
 
     .peerify-home .ideaSection, .peerify-home .featuresSection, .peerify-home .howSection { padding: 64px 24px; }
     .peerify-home .rolesSection { padding: 64px 24px; }
