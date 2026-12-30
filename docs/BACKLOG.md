@@ -14,7 +14,8 @@ Each item can become one GitHub issue: the heading is the issue title, and the r
 
 - Tim spends about half his time onboarding artists, so the build pace is lower.
 - One staging round and one prod release a week, until the break.
-- **No prod deploys 23 December – 2 January**, with three exceptions: BACKLOG 101 Part 1 (superadmin takedown) at `a4f087d7` on 24 December 2026, and `9086b4b8` on 25 December 2026 (the two song fixes, the new upload wording and `/music-rights`; prod checks passed), both after Tim's staging and prod checks; and event host v1 at `aea106a4` on 26 December 2026, after Tim's staging test. Otherwise the pause holds until 2 January.
+- **No prod deploys 23 December – 2 January**, with four exceptions: BACKLOG 101 Part 1 (superadmin takedown) at `a4f087d7` on 24 December 2026, and `9086b4b8` on 25 December 2026 (the two song fixes, the new upload wording and `/music-rights`; prod checks passed), both after Tim's staging and prod checks; event host v1 at `aea106a4` on 26 December 2026, after Tim's staging test; and the explainer video and FAQ (items 109 and 110) at `c976b943` on 30 December 2026, after Tim's staging test (prod checks passed). Otherwise the pause holds until 2 January.
+- **On staging, not on prod yet:** the host edit access round (`2f3bedb4`, `7ffdc29d`, `fb84a001`, `d3a7681b`, `76785cb5`, `faac637e`), the leftover audio fix (`2d6ca52c`, `16580ec0`, `bfed8692`) and the privacy policy and site address changes (`4e581ebc`, `f85c9f16`, `c99aabdc`).
 - **Next prod release (January):** the leftover audio fix (staging `2d6ca52c`, `16580ec0`, `bfed8692`; tested on staging 25 December). It needs the steps in BACKLOG 101, in order.
 - **Week 1: done.** Mobile check of signup and profile setup (item 46); its fixes shipped 12 December (see below). Thumbnails (item 49) only if pages are slow.
 - **Week 3's Playlist module (item 73): done early,** shipped 11 December.
@@ -67,6 +68,10 @@ Found 25 December 2026 while fixing the hosting line (report `20261225-privacy-a
 - **Every 1 January: update the years on `/music-rights`** (`circles/src/content/music-rights.md`). In the "out of copyright" row, add 1 to each year: "In 2027, that means they died in 1956 or earlier and it was published in 1931 or earlier" becomes "In 2028 … 1957 … 1932". Change the "Last updated" date too.
 
 ## Recently shipped
+
+- **Shipped to prod (`c976b943`), 30 December 2026 (an exception to the holiday pause; Tim's prod checks passed):**
+  - **Explainer video (item 109):** "See how it works" below the hero on the landing page: the 1:43 video, self-hosted, with an amber play button over the poster; nothing downloads until play.
+  - **Questions and answers (item 110):** `/faq` with all 23 questions (public, an anchor on each), six of them on the landing page before the join section, and FAQ in the footer. One data file for both.
 
 - **Shipped to prod (`aea106a4`), 26 December 2026 (an exception to the holiday pause):**
   - **Event host v1:** the venue's managers name one person as host of an open, public, non-repeating event, from their own accepted connections with a published profile, until 30 days after the event ends. The person accepts or declines on the event page (notification from the venue). The event page then shows "Hosted by <name> at <venue>". The host can remove themselves; managers can remove the host. Later items: 102–108.
@@ -693,7 +698,7 @@ Found 25 December 2026 while fixing the hosting line (report `20261225-privacy-a
 - **Area:** Landing page · **Type:** Feature · **Priority:** P1 · **Size:** S
 - **Proposal:** the 1:43 Peerify explainer video (captions burned in) directly below the hero, under "See how it works": self-hosted from `public/peerify/` (`peerify-explainer-v1.mp4`, `peerify-explainer-poster-v1.jpg`), native player, a large amber play button over the poster until the first play. The native controls appear only once that button is pressed (or if play fails), so the poster never shows two play buttons. No autoplay, no third-party player, no tracking; nothing is downloaded until play is pressed.
 - **Done when:** the video plays on a phone (iPhone included) and a laptop from the landing page, and the page doesn't download the mp4 before play.
-- **Status:** ✓ On staging (`72f8fa5e`, pushed 30 December 2026); **passed Tim's staging test, iPhone included** (30 December 2026). Not on prod yet (holiday pause until 2 January). Report `20261229-landing-video.tar.gz`. Before staging it was checked on a local check build: Range requests get 206 with `video/mp4`, no mp4 request before play, only the amber button on the poster, plays in Chrome at 390 and 1280 px; keyboard Tab → Enter plays, Space pauses; a failed play leaves the native controls usable.
+- **Status:** ✓ Shipped to prod 30 December 2026 (`c976b943`, an exception to the holiday pause; Tim's prod checks passed). Staging `72f8fa5e` passed Tim's staging test, iPhone included. Report `20261229-landing-video.tar.gz`. Before staging it was checked on a local check build: Range requests get 206 with `video/mp4`, no mp4 request before play, only the amber button on the poster, plays in Chrome at 390 and 1280 px; keyboard Tab → Enter plays, Space pauses; a failed play leaves the native controls usable.
 - **Later, if wanted:** a new cut gets a new name (`-v2`), never the same name. Next.js serves `public/` with `Cache-Control: public, max-age=0` (browsers check back every visit and get a 304); since the names are versioned, nginx could give `/peerify/*.mp4` a long cache. Not changed.
 - **Found while building, not changed:** `src/components/pages/peerify-landing-page.module.css` isn't imported anywhere (the page uses the global `peerify-landing-page.css`); and that file's tablet rule (769–1024 px) names `.heroInner`, `.ideaSection` and others without `.peerify-home`, so it loses to the main rules and the 40 px tablet padding never applies. For Developer housekeeping.
 
@@ -701,7 +706,7 @@ Found 25 December 2026 while fixing the hosting line (report `20261225-privacy-a
 - **Area:** Landing page, Help · **Type:** Feature · **Priority:** P1 · **Size:** S
 - **Proposal:** Tim's approved FAQ (4 groups, 23 questions, 30 December 2026), word for word, in one data file (`src/lib/peerify/faq.ts`) used by both places. `/faq`: a public page in the style of `/music-rights`, every answer visible, a stable anchor on each question (`/faq#who-can-join`). Landing page: "Questions and answers" just before the join section, six questions as native `<details>`, closed, then "See all questions". "FAQ" in the footer.
 - **Done when:** both show the approved text, `/faq` works logged out, and the landing questions open and close with mouse, touch and keyboard.
-- **Status:** built 30 December 2026, local commit on `staging`, not pushed (report `20261230-landing-faq.tar.gz`).
+- **Status:** ✓ Shipped to prod 30 December 2026 (`c976b943`, an exception to the holiday pause; Tim's prod checks passed), after Tim's staging test of `b1c85f13`. Report `20261230-landing-faq.tar.gz`.
 - **Links in the text:** `/music-rights` ("Do I keep the rights to my music?") and two email links to hello@peerify.net, written `[text](href)`.
 - **Changing the text later:** edit `faq.ts` **and** the copy of the approved text in `src/lib/peerify/__fixtures__/peerify-faq.md`; `faq.test.tsx` fails until the two match. Keep each question's `id`, so links to `/faq#…` keep working.
 - **Found while building, not changed:** on a phone the floating Log in / Sign up buttons cover the right end of the heading on `/faq`, as they already do on `/music-rights` and the other app pages (the page starts under them). For the next UX round.
