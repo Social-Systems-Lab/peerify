@@ -32,6 +32,9 @@ const SHOW_CTA_STATS = false
 // not a bug. Flip back to true once venue signup is built.
 const SHOW_VENUE_SIGNUP = false
 
+// The page's sign-up route: the hero's "Join Peerify" button and the video's "Join for free" at the end.
+const SIGN_UP_HREF = "/signup/pilot"
+
 // ─── Feature cards ────────────────────────────────────────────────────────────
 const FEATURES = [
     {
@@ -126,7 +129,7 @@ export default function PeerifyLandingPage() {
                         {user ? (
                             <Link href={getCircleDefaultPath(user)} className={"btnGhost"}>Go to profile</Link>
                         ) : (
-                            <Link href="/signup/pilot" className={"btnGhost"}>Join Peerify</Link>
+                            <Link href={SIGN_UP_HREF} className={"btnGhost"}>Join Peerify</Link>
                         )}
                     </div>
                 </div>
@@ -136,7 +139,7 @@ export default function PeerifyLandingPage() {
             <section className={"videoSection reveal"} id="video">
                 <div className={"videoInner"}>
                     <h2 className={"serif videoHeading"}>See how it works</h2>
-                    <PeerifyExplainerVideo />
+                    <PeerifyExplainerVideo signUpHref={user ? undefined : SIGN_UP_HREF} />
                 </div>
             </section>
 

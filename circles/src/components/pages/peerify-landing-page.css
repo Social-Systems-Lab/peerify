@@ -225,6 +225,65 @@
 }
 .peerify-home .videoPlay svg { width: 38px; height: 38px; margin-left: 4px; }
 
+/* End buttons, shown when the video has played to the end. On wide screens they sit over the last
+   picture, centred in the empty band under the hand-written address: that ends about 77% of the way
+   down, so the band starts at 78%. On narrow screens the band is too small for 44px tap targets and
+   they move under the video (MOBILE below). Same white ring as the play button when focused. */
+.peerify-home .videoPlayer { position: relative; }
+.peerify-home .videoEnd {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 78%;
+    bottom: 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    pointer-events: none;
+}
+.peerify-home .videoEndJoin,
+.peerify-home .videoEndReplay {
+    pointer-events: auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    border-radius: 4px;
+    font-family: "Peerify Raleway", sans-serif;
+    text-decoration: none;
+    cursor: pointer;
+    transition: background 0.2s, border-color 0.2s, color 0.2s;
+}
+/* Same orange as the play button. Near-black text: white on #FF811C is only about 2.6:1. */
+.peerify-home .videoEndJoin {
+    min-height: 48px;
+    padding: 0 30px;
+    background: #FF811C;
+    color: #111;
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 0.3px;
+    box-shadow: 0 6px 20px rgba(0,0,0,0.45);
+}
+.peerify-home .videoEndJoin:hover { background: #ff9440; }
+.peerify-home .videoEndReplay {
+    padding: 0 18px;
+    background: rgba(10,10,10,0.6);
+    color: rgba(245,245,245,0.85);
+    border: 1px solid rgba(245,245,245,0.4);
+    font-size: 13px;
+    font-weight: 600;
+}
+.peerify-home .videoEndReplay:hover { color: #fff; border-color: rgba(245,245,245,0.8); }
+.peerify-home .videoEndJoin:focus-visible,
+.peerify-home .videoEndReplay:focus-visible {
+    outline: 3px solid #fff;
+    outline-offset: 3px;
+    box-shadow: 0 0 0 9px rgba(10,10,10,0.75);
+}
+
 /* ── QUESTIONS AND ANSWERS ── (native <details>; the full list is on /faq)
    The whole summary row is the click target, at least 44px high. The marker is a + that turns into
    a − when open, so open/closed is a change of shape, not only of colour. */
@@ -641,6 +700,7 @@
     .peerify-home .videoSection { padding: 64px 24px 0; }
     .peerify-home .videoPlay { width: 72px; height: 72px; }
     .peerify-home .videoPlay svg { width: 30px; height: 30px; }
+    .peerify-home .videoEnd { position: static; padding-top: 16px; pointer-events: auto; }
     .peerify-home .faqSection { padding: 64px 24px; }
     .peerify-home .faqQuestion { font-size: 16px; }
     .peerify-home .faqAnswer { padding-right: 4px; }
