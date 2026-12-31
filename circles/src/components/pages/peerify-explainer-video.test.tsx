@@ -39,7 +39,7 @@ const { createRoot } = await import("react-dom/client");
 const { act } = await import("react");
 
 // jsdom has no media playback: play/load/currentTime are stubbed and counted, and media events are
-// fired by hand. currentTime starts at the end (1:45).
+// fired by hand. currentTime starts at the end (1:38).
 async function mount(props: { signUpHref?: string }) {
     const container = document.createElement("div");
     document.body.appendChild(container);
@@ -47,7 +47,7 @@ async function mount(props: { signUpHref?: string }) {
     await act(async () => root.render(<PeerifyExplainerVideo {...props} />));
     const video = container.querySelector("video") as HTMLVideoElement & Record<string, unknown>;
     const calls = { play: 0, load: 0 };
-    let time = 105;
+    let time = 98.3;
     video.play = () => {
         calls.play++;
         return Promise.resolve();
@@ -83,7 +83,7 @@ describe("landing page explainer video", () => {
         expect(videoTag).toContain(`poster="${EXPLAINER_POSTER_SRC}"`);
         expect(videoTag).toContain('preload="none"');
         expect(videoTag).toContain("playsInline");
-        expect(videoTag).toContain('aria-label="Peerify explainer video, 1 minute 45 seconds, with captions"');
+        expect(videoTag).toContain('aria-label="Peerify explainer video, 1 minute 38 seconds, with captions"');
     });
 
     test("no autoplay, no loop", () => {
@@ -100,12 +100,12 @@ describe("landing page explainer video", () => {
         expect(html).toContain('<button type="button" class="videoPlay" aria-label="Play the Peerify video">');
     });
 
-    test("v2 files exist in public/peerify, and the v1 files are kept for cached pages", () => {
+    test("v3 files exist in public/peerify, and the v2 files are kept for cached pages", () => {
         for (const src of [EXPLAINER_VIDEO_SRC, EXPLAINER_POSTER_SRC]) {
-            expect(src).toContain("-v2.");
+            expect(src).toContain("-v3.");
             expect(existsSync(join(process.cwd(), "public", src))).toBe(true);
         }
-        for (const file of ["peerify-explainer-v1.mp4", "peerify-explainer-poster-v1.jpg"]) {
+        for (const file of ["peerify-explainer-v2.mp4", "peerify-explainer-poster-v2.jpg"]) {
             expect(existsSync(join(process.cwd(), "public", "peerify", file))).toBe(true);
         }
     });
