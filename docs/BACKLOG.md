@@ -14,7 +14,7 @@ Each item can become one GitHub issue: the heading is the issue title, and the r
 
 - Tim spends about half his time onboarding artists, so the build pace is lower.
 - One staging round and one prod release a week, until the break.
-- **No prod deploys 23 December – 2 January**, with six exceptions: BACKLOG 101 Part 1 (superadmin takedown) at `a4f087d7` on 24 December 2026, and `9086b4b8` on 25 December 2026 (the two song fixes, the new upload wording and `/music-rights`; prod checks passed), both after Tim's staging and prod checks; event host v1 at `aea106a4` on 26 December 2026, after Tim's staging test; and the explainer video and FAQ (items 109 and 110) at `c976b943` on 30 December 2026, after Tim's staging test (prod checks passed); the explainer video v2 (item 111) at `05ece8bb`, also on 30 December 2026; and the explainer video v3 with Tim's own voiceover (item 112) at `75c8feda` on 31 December 2026. Otherwise the pause holds until 2 January.
+- **No prod deploys 23 December – 2 January**, with seven exceptions: BACKLOG 101 Part 1 (superadmin takedown) at `a4f087d7` on 24 December 2026, and `9086b4b8` on 25 December 2026 (the two song fixes, the new upload wording and `/music-rights`; prod checks passed), both after Tim's staging and prod checks; event host v1 at `aea106a4` on 26 December 2026, after Tim's staging test; and the explainer video and FAQ (items 109 and 110) at `c976b943` on 30 December 2026, after Tim's staging test (prod checks passed); the explainer video v2 (item 111) at `05ece8bb`, also on 30 December 2026; the explainer video v3 with Tim's own voiceover (item 112) at `75c8feda` on 31 December 2026; and the explainer video v4 with a new script and Tim's new voiceover (item 113) at `6bd92a4d`, also on 31 December 2026. Otherwise the pause holds until 2 January.
 - **On staging, not on prod yet:** the host edit access round (`2f3bedb4`, `7ffdc29d`, `fb84a001`, `d3a7681b`, `76785cb5`, `faac637e`), the leftover audio fix (`2d6ca52c`, `16580ec0`, `bfed8692`) and the privacy policy and site address changes (`4e581ebc`, `f85c9f16`, `c99aabdc`).
 - **Next prod release (January):** the leftover audio fix (staging `2d6ca52c`, `16580ec0`, `bfed8692`; tested on staging 25 December). It needs the steps in BACKLOG 101, in order.
 - **Week 1: done.** Mobile check of signup and profile setup (item 46); its fixes shipped 12 December (see below). Thumbnails (item 49) only if pages are slow.
@@ -68,6 +68,9 @@ Found 25 December 2026 while fixing the hosting line (report `20261225-privacy-a
 - **Every 1 January: update the years on `/music-rights`** (`circles/src/content/music-rights.md`). In the "out of copyright" row, add 1 to each year: "In 2027, that means they died in 1956 or earlier and it was published in 1931 or earlier" becomes "In 2028 … 1957 … 1932". Change the "Last updated" date too.
 
 ## Recently shipped
+
+- **Shipped to prod (`6bd92a4d`), 31 December 2026:**
+  - **Explainer video v4 (item 113):** the same video with a new script and Tim's new voiceover, 1:44 and 1920×1080. The end buttons are unchanged. The v2 files are gone; v3 stays for cached pages. `main` was fast-forwarded from `75c8feda`, so nothing else came along.
 
 - **Shipped to prod (`75c8feda`), 31 December 2026:**
   - **Explainer video v3 (item 112):** the same video with Tim's own voiceover, 1:38 and 1920×1080. The end buttons are unchanged. The v1 files are gone; v2 stays for cached pages. `main` was fast-forwarded from `05ece8bb`, so nothing else came along.
@@ -728,7 +731,13 @@ Found 25 December 2026 while fixing the hosting line (report `20261225-privacy-a
 - **Area:** Landing page · **Type:** Content · **Priority:** P1 · **Size:** XS
 - **What:** the same video with Tim's own voiceover, now 1:38 and 1920×1080 (`peerify-explainer-v3.mp4`, `peerify-explainer-poster-v3.jpg`; 15 MB, still downloaded only on play). The constants point to v3, the aria-label says "1 minute 38 seconds". The end buttons (item 111) are unchanged and still sit under the address. The v2 files stay for cached pages; the v1 files were removed (only a test still named them).
 - **Status:** ✓ Shipped to prod 31 December 2026 (`75c8feda`; `main` fast-forwarded from `05ece8bb`). Merged to staging first as `b0a4cd6e`. Built as `release/landing-video-v3` from `main`, one commit. Report `landing-video-v3.tar.gz`.
-- **Later, if wanted:** remove the v2 files once no cached page asks for them (a new cut is `-v4`, never the same name).
+- **Later, if wanted:** the v2 files were removed in item 113 (`6bd92a4d`).
+
+### 113. Explainer video v4, with a new script and Tim's new voiceover
+- **Area:** Landing page · **Type:** Content · **Priority:** P1 · **Size:** XS
+- **What:** the same video with a new script and Tim's new voiceover, now 1:44 and 1920×1080 (`peerify-explainer-v4.mp4`, `peerify-explainer-poster-v4.jpg`; 16 MB, still downloaded only on play). The constants point to v4, the aria-label says "1 minute 44 seconds". The end buttons (item 111) are unchanged and still sit under the address. The v3 files stay for cached pages; the v2 files were removed (only a test still named them).
+- **Status:** ✓ Shipped to prod 31 December 2026 (`6bd92a4d`; `main` fast-forwarded from `75c8feda`). Merged to staging first as `a5c9dd84`. Built as `release/landing-video-v4` from `main`, one commit. Report `landing-video-v4.tar.gz`.
+- **Later, if wanted:** remove the v3 files once no cached page asks for them (a new cut is `-v5`, never the same name).
 
 ---
 
