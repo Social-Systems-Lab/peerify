@@ -3,8 +3,9 @@
 Live at: https://peerify.one  ·  Staging: https://staging.peerify.one
 (This log was migrated from the Kamooni/Circles repo during the 2026-06 split; entries before ~June 2026 describe Kamooni lineage and shared Circles work.)
 
-## Current Status (2026-12-30)
-- **Prod = `05ece8bb` (released 2026-12-30 by Tim):** the explainer video v2 with "Join for free" / "Watch again" at the end (BACKLOG 111), on top of `c976b943` and nothing else; `main` was fast-forwarded from `c976b943`. Prod's `/api/version` reports `05ece8bb` (built 12:45 UTC). Staging (`c8b13c19`) contains it. Still on staging only: the host edit access round, the leftover audio fix and the privacy policy and site address changes (commits in the line below). See the 2026-12-30 (cont. 4) entry.
+## Current Status (2026-12-31)
+- **Prod = `75c8feda` (released 2026-12-31 by Tim):** the explainer video v3, with Tim's own voiceover (1:38, 1920×1080), on top of `05ece8bb` and nothing else; `main` was fast-forwarded from `05ece8bb`. Prod's `/api/version` reports `75c8feda` (built 12:22 UTC). The v1 files are gone (404 on prod); v2 stays for cached pages. Staging (`b0a4cd6e`) contains it. Still on staging only: the host edit access round, the leftover audio fix and the privacy policy and site address changes. See the 2026-12-31 entry.
+- **Before that, prod was `05ece8bb` (released 2026-12-30 by Tim):** the explainer video v2 with "Join for free" / "Watch again" at the end (BACKLOG 111), on top of `c976b943` and nothing else; `main` was fast-forwarded from `c976b943`. Prod's `/api/version` reports `05ece8bb` (built 12:45 UTC). Staging (`c8b13c19`) contains it. Still on staging only: the host edit access round, the leftover audio fix and the privacy policy and site address changes (commits in the line below). See the 2026-12-30 (cont. 4) entry.
 - **Before that, prod was `c976b943` (released 2026-12-30 by Tim, as an exception to the freeze; Tim's prod checks passed):** the landing page explainer video (BACKLOG 109) and Questions and answers, `/faq` and six on the landing page (BACKLOG 110), and nothing else. Built as `release/landing-video-faq` from `aea106a4` with only those two commits (`9d882cc5`, `c976b943`). Still on staging only: the host edit access round (`2f3bedb4`, `7ffdc29d`, `fb84a001`, `d3a7681b`, `76785cb5`, `faac637e`), the leftover audio fix (`2d6ca52c`, `16580ec0`, `bfed8692`) and the privacy policy and site address changes (`4e581ebc`, `f85c9f16`, `c99aabdc`). See the 2026-12-30 (cont. 2) entry.
 - **Before that, prod was `aea106a4` (released 2026-12-26 by Tim, as an exception to the freeze):** event host v1: the venue names a person as host of an event ("Hosted by <name> at <venue>"), separate from the venue, with the person's Accept/Decline. See the 2026-12-26 entry.
 - **Before that, prod was `9086b4b8` (released 2026-12-25, Tim; prod checks passed):** the two song fixes, the new upload wording and `/music-rights` (BACKLOG 101 Part 4).
@@ -16,7 +17,7 @@ Live at: https://peerify.one  ·  Staging: https://staging.peerify.one
   4. `32438d23`: offer spots (100).
   5. `758a3765`: personal location stopgap (part of 99).
   6. `1bdec9b2`: as above.
-- **Holiday plan: no prod deploys 23 December – 2 January.** The exceptions were `a4f087d7` (24 December), `9086b4b8` (25 December), `aea106a4` (26 December, event host v1), `c976b943` (30 December, explainer video and FAQ) and `05ece8bb` (30 December, explainer video v2); otherwise the pause holds until 2 January.
+- **Holiday plan: no prod deploys 23 December – 2 January.** The exceptions were `a4f087d7` (24 December), `9086b4b8` (25 December), `aea106a4` (26 December, event host v1), `c976b943` (30 December, explainer video and FAQ) `05ece8bb` (30 December, explainer video v2) and `75c8feda` (31 December, explainer video v3); otherwise the pause holds until 2 January.
 - **Music rights (2026-12-25): BACKLOG 101 Parts 1 and 4 and the two song fixes on prod (`9086b4b8`).** **Leftover audio fix (`2d6ca52c`, `16580ec0`, `bfed8692`) deployed to staging and tested by Tim (25 December); not on prod yet, planned for January** with the steps in BACKLOG 101, in order. The old Hetzner server has been wiped and is no longer in use; docs and scripts that still point to it are listed in BACKLOG ("Old server references"), not changed yet. Prod's backup alert addresses were set in November. Parts 2 and 3 not started.
 - **January prep (2026-12-22, cont.): BACKLOG 96 venue count script (`scripts/count-venue-locations.mongosh.js`, read-only, counts only, fake-mongosh tested; not run) and the 96/97 build plan (`docs/VENUE_LOCATION_PLAN.md`).** Report `20261222-january-prep.tar.gz`.
 - **January's first items, in order:** BACKLOG 96/97 (one public location, meeting spots, space types, venue pins), 99 ("Your area" + the clean-up script), 23/24 (messaging as a profile), 74 (Now listening).
@@ -123,6 +124,18 @@ Live at: https://peerify.one  ·  Staging: https://staging.peerify.one
   - The followers/Team card staging checks were run by Tim on 2026-11-07, before the prod release. All passed.
   - **Venue contacts in notifications:** prod count 0 (2026-11-06 07:26Z).
   - **Reports:** `20261107-1225-r3-medium` and `-final`, `20261107-1548-followers-count-only` and `-final`. See the two 2026-11-07 entries.
+
+---
+
+## 2026-12-31 — Explainer video v3, with Tim's own voiceover, released to prod (`75c8feda`)
+
+- **Prod = `75c8feda`, released by Tim on 31 December 2026** (during the holiday freeze, like the two video releases the day before). `origin/main` = `75c8feda`, fast-forwarded from `05ece8bb`, so the release is exactly that one commit. Prod's `/api/version` reports `75c8feda` (built 12:22 UTC); on prod the v3 and v2 mp4s get `206` with `video/mp4`, and v1 gets `404`.
+- **What:** the same video with Tim's own voiceover, now 1:38 (98.3 s) and 1920×1080 (H.264/AAC), as `public/peerify/peerify-explainer-v3.mp4` (15,332,350 bytes, sha256 `ada9376e…5976`, `moov` at the front) and `peerify-explainer-poster-v3.jpg` (1920×1080, 154,373 bytes, `4a11835f…3924`). Tim listed the length and picture size; both matched (the bytes include a Content Credentials label). The constants point to v3 and the aria-label says "1 minute 38 seconds". The v2 files stay for cached pages. The v1 files were removed: only the test that checked they were kept still named them. The end buttons (BACKLOG 111) are unchanged; in the v3 last frame the address still ends at about 77% of the height, so they still sit under it. (Git shows the v1 mp4 → v3 mp4 as a rename, only because the files are similar.)
+- **How:** `release/landing-video-v3` from `origin/main` (`05ece8bb`), one commit `75c8feda`. Pushed after Tim's go, merged into `staging` (`b0a4cd6e`, no conflicts, files identical to the release branch) and pushed. No docs commit was waiting, so none went along.
+- **Checks:** `peerify-explainer-video.test.tsx` 17 pass (label, "-v3" files, v2 kept, the stubbed length 98.3 s), also 17 on staging after the merge; home-shell 4 and FAQ 10 pass; tsc (only the old `peerify-backup.test.ts` error), eslint, prettier, check build. Locally v3 and v2 get `206`, v1 `404`. In Google Chrome at 1280 and 390 px (check build, no database): nothing downloads before play, then only v3; it plays (98.3 s); the end buttons show on the last picture (85–93% at 1280, under the video at 390), Tab reaches both, Watch again, moving back and leaving fullscreen work, Join opens `/signup/pilot`; no console errors. Report `landing-video-v3.tar.gz`.
+- **Not checked here:** a real iPhone, and v3 behind nginx on staging or prod (Tim's checks).
+- **Still on staging only, not released:** the host edit access round (`2f3bedb4`, `7ffdc29d`, `fb84a001`, `d3a7681b`, `76785cb5`, `faac637e`), the leftover audio fix (`2d6ca52c`, `16580ec0`, `bfed8692`) and the privacy policy and site address changes (`4e581ebc`, `f85c9f16`, `c99aabdc`).
+- No push of main, no deploy, no database command by Claude.
 
 ---
 
