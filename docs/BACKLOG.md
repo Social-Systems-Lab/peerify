@@ -739,6 +739,14 @@ Found 25 December 2026 while fixing the hosting line (report `20261225-privacy-a
 - **Status:** ✓ Shipped to prod 31 December 2026 (`6bd92a4d`; `main` fast-forwarded from `75c8feda`). Merged to staging first as `a5c9dd84`. Built as `release/landing-video-v4` from `main`, one commit. Report `landing-video-v4.tar.gz`.
 - **Later, if wanted:** remove the v3 files once no cached page asks for them (a new cut is `-v5`, never the same name).
 
+### 114. Video heading: "How it works" instead of "See how it works"
+- **Area:** Landing page · **Type:** Copy · **Priority:** P2 · **Size:** XS
+- **What:** on the landing page, change the heading above the explainer video from "See how it works" to "How it works". For the next release. Not changed yet (asked 31 December 2026).
+- **Where:** one line, `circles/src/components/pages/peerify-landing-page.tsx` (the `<h2 className={"serif videoHeading"}>` in the video section, `id="video"`). Its style, `.videoHeading` in `peerify-landing-page.css`, only centres it and doesn't depend on the text.
+- **Tests:** none use the heading text. `peerify-explainer-video.test.tsx` finds the section by `<PeerifyExplainerVideo` and the class names, and `peerify-home-shell.test.tsx` doesn't look at it, so no test needs to change.
+- **Other text with the old heading:** only history, which stays as it is: the SESSION_LOG entry of 2026-12-30 (the first video) and, here, item 109 and its "Recently shipped" line.
+- **To decide first:** the page already has a section labelled **"How it works"** further down (`id="how"`: the small label above "Discover → Pledge → Host → Perform" and the four steps). After the change, the same words would appear twice on the page, once above the video and once there. Nothing links to `#how` or to the heading text, so nothing breaks either way.
+
 ---
 
 ## Music and listening
