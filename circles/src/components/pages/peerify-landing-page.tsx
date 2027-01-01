@@ -36,46 +36,47 @@ const SHOW_VENUE_SIGNUP = false
 const SIGN_UP_HREF = "/signup/pilot"
 
 // ─── Feature cards ────────────────────────────────────────────────────────────
+// "What makes Peerify different" (text and order checked by peerify-landing-cards.test.tsx)
 const FEATURES = [
     {
         tag: "Fans & artists",
         title: "Map-based discovery",
-        body: "Browse artists worldwide or filter by your city, genre, or touring status. See tour pledges building in real time. No algorithm — just geography and music.",
+        body: "Browse artists worldwide, search for your city or filter by genre. Tap a pin and hear a song. No algorithm, just geography and music.",
         art: "feature-map.svg",
         alt: "A folded map with pins and a dotted route to a house",
     },
     {
         tag: "The core mechanic",
         title: "Pledge to bring them here",
-        body: "Found an artist you want to bring to your city? Start or join a tour pledge. When it tips, a tour team forms and the show moves from possibility to plan.",
+        body: "Found an artist you want to bring to your city? Pledge what you’d pay to see them there. It’s a signal, not a payment. When enough of you pledge, a show can move from possibility to plan.",
         art: "feature-pledge.svg",
         alt: "A pledge jar filling up with coins towards a flag",
     },
     {
-        tag: "Fair economics",
-        title: "Buy music directly",
-        body: "Peerify is not a streaming site. When you buy music here, it’s yours. The artist receives 90% of the price. Paying members give €5 a month, and €4 of it goes straight to artists as music credit.",
-        art: "feature-vinyl.svg",
-        alt: "A record sliding out of its sleeve beside a cassette",
-    },
-    {
         tag: "Tour support",
-        title: "Join the tour team",
-        body: "When a tour pledge hits 10%, a tour team forms. Offer a spare room, a meal, transport, or a stage. Community makes tours possible, and you get to make new friends along the way.",
+        title: "Join the Crew",
+        body: "Help an artist make their tour happen. Offer a bed, a meal, a lift or a room to play in, and make new friends along the way.",
         art: "feature-crew.svg",
         alt: "A small car with a guitar case strapped to the roof",
     },
     {
         tag: "Home hosting",
         title: "Host a house concert",
-        body: "Open your living room to live music. Set the capacity, vet your guests, and share the address only with people you’ve approved. Intimate music in the places it belongs.",
+        body: "Open your living room to live music. Set the number of guests and choose who to confirm. Show a public meeting spot nearby, and share your address only with confirmed guests.",
         art: "feature-door.svg",
         alt: "An open front door to a room lit with string lights",
     },
     {
+        tag: "Planned for 2027",
+        title: "Support artists directly",
+        body: "Soon you’ll be able to buy music and tickets here, and join an artist’s fan club. Artists will keep at least 90%, before payment fees.",
+        art: "feature-vinyl.svg",
+        alt: "A record sliding out of its sleeve beside a cassette",
+    },
+    {
         tag: "Coming soon",
         title: "The Peerify Player",
-        body: "Your personal collection. When you’re in close proximity to another listener, you can share the music you own with them. All plays are recorded, and Peerify surplus becomes royalties for the artists.",
+        body: "Your personal collection. When you’re near another listener, you’ll be able to share the music you own with them. Plays will help decide how the artists’ share of any surplus is divided.",
         art: "feature-player.svg",
         alt: "Two phones held side by side, sharing a song",
     },
@@ -84,7 +85,7 @@ const FEATURES = [
 // ─── Steps ────────────────────────────────────────────────────────────────────
 const STEPS = [
     { n: "01", art: "step-1-discover.svg", alt: "A globe dotted with location pins", title: "Discover on the map",    body: "Browse artists worldwide or filter by your city, genre, or touring status. Find someone whose music you love and who hasn’t played near you yet." },
-    { n: "02", art: "step-2-pledge.svg",   alt: "A hand dropping coins into a pledge jar", title: "Pledge to bring them",   body: "Start or join a tour pledge. Watch it grow. When it tips, a tour team forms and the show moves from possibility to real life." },
+    { n: "02", art: "step-2-pledge.svg",   alt: "A hand dropping coins into a pledge jar", title: "Pledge to bring them",   body: "Start or join a tour pledge. Watch it grow. When enough of you pledge, a show can start to take shape." },
     { n: "03", art: "step-3-host.svg",     alt: "Someone on a step stool hanging string lights", title: "Help make it happen",    body: "Offer a spare room, a meal, transport, or a space to play. Join the Crew and build the tour together with the artists. Peer-to-peer all the way through." },
     { n: "04", art: "step-4-perform.svg",  alt: "An artist playing guitar to a small seated audience", title: "Show up & support", body: "Attend the show, buy the record, spread the word. Meet new people, make new friends, and share an intimate, magical evening that couldn’t happen any other way." },
 ]
