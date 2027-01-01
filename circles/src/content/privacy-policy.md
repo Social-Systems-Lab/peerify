@@ -2,7 +2,7 @@
 
 **Effective date:** 21 October 2026
 
-**Last updated:** 25 December 2026
+**Last updated:** 1 January 2027
 
 This policy explains what personal data Peerify (peerify.one) collects, why, who we share it with, and the rights you have. We keep it short and plain on purpose. If anything is unclear, write to us.
 
@@ -50,7 +50,7 @@ We don't share your data with anyone else unless the law requires it.
 
 - **Account and profile data:** as long as your account exists. You can delete your account yourself under Settings → General (or write to hello@peerify.net). Your profile is removed immediately, and the rest of your personal data — posts, comments, messages, events, uploaded files and notifications — within 30 days, except where the law requires us to keep it.
 - **Server logs:** 14 days.
-- **Backups:** made every night, encrypted, stored with Cleura in Karlskrona, Sweden, and kept for up to 30 days. Our server also keeps a copy of the previous night's data, which is replaced every night.
+- **Backups:** made every night, encrypted, stored with Cleura in Karlskrona, Sweden, and kept for up to 30 days. Our server also keeps a copy of uploaded files, such as pictures and songs. It is updated every night to match the files stored on Peerify.
 
 ## Your rights
 
