@@ -15,7 +15,7 @@ Each item can become one GitHub issue: the heading is the issue title, and the r
 - Tim spends about half his time onboarding artists, so the build pace is lower.
 - One staging round and one prod release a week, until the break.
 - **No prod deploys 23 December – 2 January**, with nine exceptions: BACKLOG 101 Part 1 (superadmin takedown) at `a4f087d7` on 24 December 2026, and `9086b4b8` on 25 December 2026 (the two song fixes, the new upload wording and `/music-rights`; prod checks passed), both after Tim's staging and prod checks; event host v1 at `aea106a4` on 26 December 2026, after Tim's staging test; and the explainer video and FAQ (items 109 and 110) at `c976b943` on 30 December 2026, after Tim's staging test (prod checks passed); the explainer video v2 (item 111) at `05ece8bb`, also on 30 December 2026; the explainer video v3 with Tim's own voiceover (item 112) at `75c8feda` on 31 December 2026; the explainer video v4 with a new script and Tim's new voiceover (item 113) at `6bd92a4d`, also on 31 December 2026; and the landing page release with video v5, the "How it works" heading and the FAQ changes (items 114 and 116) at `4fcf91b0` on 1 January 2027, after Tim's staging test (prod checks passed); and the privacy policy release at `93c26809`, also on 1 January 2027. Otherwise the pause holds until 2 January.
-- **On staging, not on prod yet:** the host edit access round (`2f3bedb4`, `7ffdc29d`, `fb84a001`, `d3a7681b`, `76785cb5`, `faac637e`) and the leftover audio fix (`2d6ca52c`, `16580ec0`, `bfed8692`). The landing cards (item 121, `705f2c5b` on `release/landing-cards`) are merged into local staging, not pushed yet. The privacy policy, the site address fallback and the deploy check went to prod in `93c26809` (1 January 2027).
+- **On staging, not on prod yet:** the host edit access round (`2f3bedb4`, `7ffdc29d`, `fb84a001`, `d3a7681b`, `76785cb5`, `faac637e`) and the leftover audio fix (`2d6ca52c`, `16580ec0`, `bfed8692`). The landing cards (item 121, `705f2c5b` on `release/landing-cards`, pushed) are merged into staging. The privacy policy, the site address fallback and the deploy check went to prod in `93c26809` (1 January 2027).
 - **Next prod release (January):** the leftover audio fix (staging `2d6ca52c`, `16580ec0`, `bfed8692`; tested on staging 25 December). It needs the steps in BACKLOG 101, in order. The branch isn't built yet (Tim asked for the steps first, 1 January 2027).
 - **Week 1: done.** Mobile check of signup and profile setup (item 46); its fixes shipped 12 December (see below). Thumbnails (item 49) only if pages are slow.
 - **Week 3's Playlist module (item 73): done early,** shipped 11 December.
@@ -801,13 +801,35 @@ Found 25 December 2026 while fixing the hosting line (report `20261225-privacy-a
 - **Area:** Landing page · **Type:** Copy · **Priority:** P1 · **Size:** XS
 - **What:** new text for the six cards, in a new order: map, pledge, Crew, host, support artists, Player. Drawings unchanged. "Join the tour team" became "Join the Crew", "Buy music directly" became "Support artists directly" (label "Planned for 2027"), and the Player keeps "Coming soon". Step by step, step 02: "When enough of you pledge, a show can start to take shape." replaces "When it tips, a tour team forms and the show moves from possibility to real life."
 - **Checked in the code first (1 January 2027):** the old pledge card said "Start or join a tour pledge", which doesn't match the site: each fan pledges to one artist, and only the artist's managers see pledges. Tim chose the new wording. The old map card claimed a touring status filter and pledges building in real time; neither exists. The map search matches profiles by city, genre is a filter, and an artist's pin panel has their songs.
-- **Status:** `release/landing-cards` from `main` (`93c26809`), one commit `705f2c5b`, merged into staging (`9476905f`). Not pushed. `peerify-landing-cards.test.tsx` checks the text, order, labels, drawings and curly apostrophes. Report `landing-cards.tar.gz`.
+- **Status:** `release/landing-cards` from `main` (`93c26809`), one commit `705f2c5b`, merged into staging (`9476905f`). Both pushed after Tim's go (1 January 2027); not on prod yet (`main` can fast-forward to `705f2c5b`). `peerify-landing-cards.test.tsx` checks the text, order, labels, drawings and curly apostrophes. Report `landing-cards.tar.gz`.
 
 ### 122. Landing page and /hosts: texts that are out of date
 - **Area:** Landing page, Hosts · **Type:** Copy · **Priority:** P2 · **Size:** XS
 - **What:** the list from the landing cards check (1 January 2027), each item with the current text, what's true today and a suggested wording, is in `landing-cards.tar.gz` (REPORT.md, items L1–L11 and H1–H4). The main ones: For Artists ("Earn 90% on every music and ticket sale", "Let fans pledge tours into existence", "Fan-club tools"), Step by step steps 01 ("touring status") and 02 ("Start or join a tour pledge. Watch it grow."), the Player block under the steps (surplus "to artists" doesn't match the FAQ), the Trust items "Non-profit" and "Open by design", and on /hosts "your address and identity are never shown publicly" and "everyone reviews everyone".
 - **Also:** the hidden venue role card (`SHOW_VENUE_SIGNUP`) promises guest vetting and 10% on tickets; fix before turning it on.
 - **Done when:** Tim has chosen the wording and it's on the page, with the landing cards test extended.
+
+
+### 123. Show how pledges are building, and "Pledges close to you"
+- **Area:** Pledges, Discover, Map · **Type:** Feature · **Priority:** P2 · **Size:** M for step 1, M for step 2
+- **Problem:** fans can't see that anyone else has pledged, so they don't know whether their town is close to a show. Only the artist's managers see pledges today (the Pledge Dashboard, "Private to profile managers").
+- **Step 1, a count on the artist's profile:** "7 people in Cape Town have pledged", with the Pledge button next to it and a Share link, so people can invite friends.
+- **Step 2, "Pledges close to you":** a list, for example on Discover or Home, of artists with pledges building near the user's city, with the closest to a show first. The aim is that one more pledge might tip the scale.
+- **Privacy:**
+  - Show only a number and a city. Never names, pictures or amounts.
+  - Show nothing below a minimum number, so nobody can work out who pledged. Suggested: 3, the number that already highlights a city for the artist (`MOMENTUM_THRESHOLD` in `pledge-dashboard-client.tsx`). Below that, show "Be one of the first to pledge in Cape Town".
+  - "Close to you" uses the city the user has saved, never their stored point.
+  - Check what fans are told when they pledge today, and change that text and the privacy policy before the count goes live if they say pledges are private.
+- **What fans are told today (checked 1 January 2027):** nothing says pledges are private. The dialog says "A pledge is not a ticket purchase. It helps signal local demand and support.", and the confirmation says "Thanks — your pledge has been added to this artist's support map." (that "map" is the artist-only dashboard). The privacy policy doesn't mention pledges at all; its "Who can see what" should get a line before this goes live (the artist's managers see your name, city, amount, help offered and note; everyone sees only the count per city).
+- **Worth knowing before building:**
+  - A pledge stores the fan's place only as the text they picked (`fanLocation`, e.g. "Cape Town, Western Cape, South Africa"), not a city field or a point. The dashboard groups by a label taken from that text (`getCityAreaLabel`). A public count per city needs one agreed way to get the city, or a city field saved with new pledges.
+  - Pledges from deleted accounts are already left out of the dashboard's Momentum count; the public count should do the same.
+  - The count must be worked out on the server and send only city and number, so no names or amounts reach the browser.
+- **To decide:**
+  - What "close to a show" means. Ideas: a number the artist sets, or the artist's fee and travel compared with the pledged total.
+  - Whether nearby towns count together.
+  - Whether the artist can switch the count off. Related: item 41 (switch Pledges off); an "Enable Pledges" switch already exists in About settings (`pledgesEnabled`), so item 41 may already be done.
+- **Done when:** a fan can see on a profile how many people in their city have pledged, can find artists with pledges building nearby, and can't work out who pledged.
 
 ---
 
