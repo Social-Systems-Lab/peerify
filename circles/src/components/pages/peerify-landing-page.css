@@ -333,6 +333,7 @@
     line-height: 1.8;
     color: #b5b5b5;
 }
+.peerify-home .faqAnswer p + p { margin-top: 14px; }
 .peerify-home .faqAnswer a,
 .peerify-home .faqAllLink {
     color: #ff8c2a;

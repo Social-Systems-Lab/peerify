@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation"
 import { useAtom } from "jotai"
 import { userAtom } from "@/lib/data/atoms"
 import { getCircleDefaultPath } from "@/lib/utils/circle-routes"
-import PeerifyContactDialog from "@/components/pages/contact/peerify-contact-dialog"
+import PeerifyContactDialog, { CONTACT_DIALOG_HASH } from "@/components/pages/contact/peerify-contact-dialog"
 import PeerifyExplainerVideo from "@/components/pages/peerify-explainer-video"
 import FaqAnswer from "@/components/pages/faq-answer"
 import PeerifyFooter from "@/components/pages/peerify-footer"
@@ -409,6 +409,7 @@ export default function PeerifyLandingPage() {
                             skills in tech, ops, or outreach.
                         </p>
                         <PeerifyContactDialog
+                            openOnHash={CONTACT_DIALOG_HASH}
                             trigger={
                                 <button type="button" className={"btnGhostDark"}>
                                     Get in touch

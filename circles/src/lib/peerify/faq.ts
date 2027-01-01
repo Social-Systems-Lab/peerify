@@ -1,8 +1,10 @@
 // Peerify questions and answers: the one copy of the text, used by /faq (all of it) and the landing
 // page (six of them). Tim's approved wording, word for word: change it only with a new approved text,
 // and update the fixture `__fixtures__/peerify-faq.md` with it (faq.test.ts compares the two).
-// Answers are one paragraph each; the only markup is a link, `[text](href)` (as in
-// `[hello@peerify.net](mailto:hello@peerify.net)` or `[…](/music-rights)`), drawn by components/pages/faq-answer.tsx.
+// Answers are one paragraph, or paragraphs split by a blank line ("\n\n"). The only other markup is a
+// link, `[text](href)` (as in `[hello@peerify.net](mailto:hello@peerify.net)`, `[…](/music-rights)` or
+// `[get in touch](/#get-in-touch)`, which opens the landing page's Get in touch form), drawn by
+// components/pages/faq-answer.tsx.
 // The ids are the anchors on /faq (/faq#what-is-peerify). Keep them when a question's wording changes.
 
 export type FaqItem = { id: string; question: string; answer: string };
@@ -37,6 +39,11 @@ export const FAQ_GROUPS: FaqGroup[] = [
                 id: "who-can-join",
                 question: "Who can join?",
                 answer: "Anyone aged 16 or over. A parent can sign up for a younger musician and manage the account.",
+            },
+            {
+                id: "how-can-i-help",
+                question: "How can I help?",
+                answer: "Pledge to the artists you want to see, and offer what you can: a bed, a meal, a lift or a room for a show. You can also join an artist’s Crew and help make their tour happen.\n\nPeerify needs help too. We’re small, and we can only grow with people who want this to exist. Tell your friends and your favourite artists, or [get in touch](/#get-in-touch) and tell us what you’d like to do.",
             },
         ],
     },
@@ -154,11 +161,11 @@ export const FAQ_GROUPS: FaqGroup[] = [
 // there only (/faq keeps the original).
 export const LANDING_FAQ: { id: string; question?: string }[] = [
     { id: "what-is-peerify" },
-    { id: "what-does-it-cost" },
     { id: "how-is-peerify-funded" },
     { id: "what-happens-when-i-pledge" },
     { id: "privacy-and-safety" },
     { id: "how-much-do-i-keep", question: "I’m an artist. How much do I keep?" },
+    { id: "how-can-i-help" },
 ];
 
 export const FAQ_ITEMS: FaqItem[] = FAQ_GROUPS.flatMap((group) => group.items);
