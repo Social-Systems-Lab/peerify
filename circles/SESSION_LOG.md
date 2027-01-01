@@ -4,6 +4,7 @@ Live at: https://peerify.one  ·  Staging: https://staging.peerify.one
 (This log was migrated from the Kamooni/Circles repo during the 2026-06 split; entries before ~June 2026 describe Kamooni lineage and shared Circles work.)
 
 ## Current Status (2027-01-01)
+- **Offers and spaces texts (2027-01-01, cont. 6): on `staging` only, not pushed; for the next release.** Sign-up "How offers work" points 1 and 2, the "Add a space" Private text and the Settings → Spaces intro, in Tim's wording (BACKLOG 122); BACKLOG 125 (hide a sender's offers from a pending request's recipient). See the 2027-01-01 (cont. 6) entry.
 - **Prod = `bbe6bc33` (released 2027-01-01 by Tim, as an exception to the freeze):** the landing cards release (`release/landing-cards`, BACKLOG 121 and 122): the "What makes Peerify different" cards (new text and order, "Join the Crew", "Support artists directly"), For Artists, steps 01 and 02, the old Player block removed, Trust, and three /hosts texts. `main` was fast-forwarded from `93c26809` with the two commits of the branch (`705f2c5b`, `bbe6bc33`), so nothing else came along. Prod's `/api/version` reports `bbe6bc33` (built 12:57 UTC); `/` and `/hosts` serve the new texts. Still on staging only: the host edit access round and the leftover audio fix. See the 2027-01-01 (cont. 5) entry.
 - **Before that, prod was `93c26809` (released 2027-01-01 by Tim, as an exception to the freeze):** the privacy policy release (`release/privacy-policy`): the updated privacy policy (hosting at Cleura in Stockholm, backups at Cleura in Karlskrona kept up to 30 days, the server's nightly copy of uploaded files, Mapbox searches and taps, push notifications, songs on shared artist profiles, song takedowns kept 12 months; "Last updated: 1 January 2027"), the site address fallback, and the deploy check that stops a deploy of a checkout behind GitHub. `main` was fast-forwarded from `4fcf91b0` with the six commits of the branch, so nothing else came along. Tim posted a note about it on the Noticeboard. Still on staging only: the host edit access round and the leftover audio fix (next release). See the 2027-01-01 (cont. 2) entry.
 - **Before that, prod was `4fcf91b0` (released 2027-01-01 by Tim, as an exception to the freeze; Tim's staging and prod checks passed):** the landing page release: explainer video v5 (1:45), the "How it works" heading ("Step by step" on the steps section), the new cost answer, "How do you protect my privacy and safety?", "How can I help?" with a link that opens Get in touch, and a new landing six (BACKLOG 114 and 116). `main` was fast-forwarded from `6bd92a4d` with the three commits of `release/landing-v5`. Prod's `/api/version` reports `4fcf91b0` (built 09:35 UTC); v5 and v4 get `206`, v3 `404`. Still on staging only: the host edit access round, the leftover audio fix, the privacy policy and site address changes, and the deploy check (`f8496715`). See the 2027-01-01 entry.
@@ -128,6 +129,21 @@ Live at: https://peerify.one  ·  Staging: https://staging.peerify.one
   - The followers/Team card staging checks were run by Tim on 2026-11-07, before the prod release. All passed.
   - **Venue contacts in notifications:** prod count 0 (2026-11-06 07:26Z).
   - **Reports:** `20261107-1225-r3-medium` and `-final`, `20261107-1548-followers-count-only` and `-final`. See the two 2026-11-07 entries.
+
+---
+
+## 2027-01-01 (cont. 6) — Offers and spaces texts (staging only, for the next release); BACKLOG 125
+
+- **Pushed first after Tim's go:** `staging` `528ba2df..ed210eb5` (the release docs).
+- **Checked before writing, and stopped once:** Tim's first point 1 said only artists whose Crew you join can see that an offer is yours. Not true: a personal profile's About page shows an Offers card to everyone who sees the full profile (accepted connections, people the owner has asked to connect with, superadmins), and the artist's admins and moderators see Crew members' offers by name on the Crew Dashboard. Other Crew members get only counts per type (computed on the server), and strangers get the limited profile without offers; the map pin and panel carry no name. I stopped; Tim gave the new wording.
+- **Changed on `staging` only** (`d4f7a63b`; Tim's wording, curly apostrophes), for the next release:
+  - Sign-up "How offers work", point 1: "If you choose to show your offers on the map, they appear anonymously. People you connect with, or ask to connect with, can see your offers on your profile. Artists can see them when you join their Crew." Point 2: "If you join an artist’s Crew, they can see your offers and message you to ask for help." (the "automatic invite" is gone; nothing did that). Points 3 and 4 unchanged.
+  - "Add a space", Private: "A living room, garden, garage or shared co-op space. The space never shows your name or address. An event you host there shows who is hosting and the location you enter."
+  - Settings → Spaces: "Pop-up and home spaces you could host shows in. Spaces you add to the map show as a pin near your place, or at a pop-up’s address if you choose. A space never shows your name, but an event you host shows who is hosting."
+  - New `src/lib/spaces/offers-and-spaces-texts.test.ts` (4 pass; putting back the shorter Private text makes it fail).
+- **BACKLOG:** 122 updated (these four texts, on staging); new 125 (P2, S): the recipient of a pending connection request sees the sender's full profile but not their offers, which show once the request is accepted; then shorten point 1 to match.
+- **Checks on staging:** full suite one file at a time: 363 files, 3,492 pass, 1 fail (`participation-readiness`, the known failure), plus the new test file 4 pass. tsc (only the old `peerify-backup.test.ts` error), eslint; the check build passed. Not checked in a browser: the onboarding step and Settings → Spaces need a login, and there is no database here.
+- No push, no deploy, no database command by Claude.
 
 ---
 
