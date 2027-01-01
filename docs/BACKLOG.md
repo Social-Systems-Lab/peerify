@@ -370,6 +370,16 @@ Found 25 December 2026 while fixing the hosting line (report `20261225-privacy-a
 - **Proposal:** to scope with Tim.
 - **Done when:** scoped.
 
+### 115. A host can decline or remove a guest
+- **Area:** Events, Trust · **Type:** Feature · **Priority:** P1 · **Size:** M
+- **Problem:** today anyone who can see an event can click Attend and then stays on the guest list as "Attending". The organisers can confirm a guest and undo that (`confirmEventGuestAction`, `unconfirmEventGuestAction` in `app/circles/[handle]/events/actions.ts`), but can't decline or remove anyone. "Approval required" is switched off (`SHOW_EVENT_PRIVACY_SECTION = false` in `event-form.tsx`). It matters most for home shows, where the host needs to decide who comes. Found while checking the new FAQ answer "How do you protect my privacy and safety?" (1 January 2027).
+- **Decide first:**
+  - Is the guest told they were declined or removed (a bell notification, with or without a reason), or does their Attend just disappear?
+  - How to stop them clicking Attend again: a per-event "declined" mark that blocks Attend, and whether the host can undo it.
+  - Whether a confirmed guest can be removed too, and what happens to a DM that was opened through "Message the organisers".
+- **Not now:** don't build it yet (Tim, 1 January 2027).
+- **Done when:** an organiser can decline or remove a guest from the guest list, that person can't click Attend again on that event, they stop getting the note for confirmed guests, and tests cover who may do it.
+
 ---
 
 ## Messaging and venues
