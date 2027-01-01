@@ -82,7 +82,7 @@ const SPACES = [
     {
         art: HOSTS_ART.home,
         name: "Home & private spaces",
-        text: "are living rooms, gardens, garages and shared co-op spaces. For home hosts, your address and identity are never shown publicly on Peerify.",
+        text: "are living rooms, gardens, garages and shared co-op spaces. For home hosts: pin a public meeting spot nearby instead of your address, and share the address only with the guests you confirm. The event page shows who is hosting.",
     },
 ]
 
@@ -93,7 +93,7 @@ const STEPS: { art: HostsArt; text: string }[] = [
     },
     {
         art: HOSTS_ART.step2,
-        text: "We connect you with artists who are touring, or who fans have pledged to bring, near you.",
+        text: "We introduce you to artists who want to play near you.",
     },
     {
         art: HOSTS_ART.step3,
@@ -105,7 +105,7 @@ const STEPS: { art: HostsArt; text: string }[] = [
     },
     {
         art: HOSTS_ART.step5,
-        text: "Afterwards, everyone reviews everyone, which builds trust for the next show.",
+        text: "Afterwards, guests review the artists and can send the host private feedback, which builds trust for the next show.",
     },
 ]
 

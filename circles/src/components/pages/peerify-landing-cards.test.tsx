@@ -79,12 +79,69 @@ describe("What makes Peerify different", () => {
 });
 
 describe("Step by step", () => {
-    test("step 2 uses the new pledge sentence; the other steps are unchanged", () => {
+    test("steps 01 and 02 have the approved text; 03 and 04 are unchanged", () => {
         expect(stepsBlock).toContain(
-            'body: "Start or join a tour pledge. Watch it grow. When enough of you pledge, a show can start to take shape." }',
+            'body: "Browse artists worldwide, search for your city or filter by genre. Find someone whose music you love and who hasn’t played near you yet." }',
         );
-        expect(stepsBlock).toContain('title: "Discover on the map"');
+        expect(stepsBlock).toContain(
+            'body: "Pledge what you’d pay to see them in your city. When enough of you pledge, a show can start to take shape." }',
+        );
         expect(stepsBlock).toContain('title: "Help make it happen"');
-        expect(stepsBlock).toContain('title: "Show up & support"');
+        expect(stepsBlock).toContain(
+            'body: "Attend the show, buy the record, spread the word. Meet new people, make new friends, and share an intimate, magical evening that couldn’t happen any other way." }',
+        );
+    });
+
+    test("the old Player block under the steps is gone", () => {
+        expect(page).not.toContain("playerBlock");
+        expect(page).not.toContain("Coming soon: The Peerify Player");
+    });
+});
+
+describe("For Artists and Trust (landing-cards round 2)", () => {
+    test("For Artists has the three approved bullets", () => {
+        const roles = page.slice(page.indexOf("For Artists</p>"), page.indexOf("For Fans</p>"));
+        const bullets = [...roles.matchAll(/<li>([^<]*)<\/li>/g)].map((m) => m[1]);
+        expect(bullets).toEqual([
+            "Keep at least 90% when sales open, planned for 2027",
+            "See where fans want you to play",
+            "Build a Crew and message them directly",
+        ]);
+    });
+
+    test("Non-profit and Open by design have the approved text", () => {
+        expect(page).toContain(
+            "<span>Peerify is run by the Social Systems Lab, which is owned by the non-profit Social Systems Foundation. Any surplus goes to artists and the community.</span>",
+        );
+        expect(page).toContain(
+            "<span>Your music and your data stay yours. No extractive terms, and no algorithm between you and your fans.</span>",
+        );
+        for (const old of [
+            "No lock-in",
+            "Earn 90%",
+            "pledge tours into existence",
+            "Fan-club tools",
+            "touring status",
+            "tour pledge",
+        ]) {
+            expect({ old, onPage: page.includes(old) }).toEqual({ old, onPage: false });
+        }
+    });
+});
+
+describe("/hosts (landing-cards round 2)", () => {
+    const hosts = fs.readFileSync(path.join(process.cwd(), "src/components/pages/peerify-hosts-page.tsx"), "utf8");
+
+    test("home spaces, step 2 and step 5 have the approved text", () => {
+        expect(hosts).toContain(
+            'text: "are living rooms, gardens, garages and shared co-op spaces. For home hosts: pin a public meeting spot nearby instead of your address, and share the address only with the guests you confirm. The event page shows who is hosting.",',
+        );
+        expect(hosts).toContain('text: "We introduce you to artists who want to play near you.",');
+        expect(hosts).toContain(
+            'text: "Afterwards, guests review the artists and can send the host private feedback, which builds trust for the next show.",',
+        );
+        for (const old of ["never shown publicly", "who are touring", "everyone reviews everyone"]) {
+            expect({ old, onPage: hosts.includes(old) }).toEqual({ old, onPage: false });
+        }
     });
 });
