@@ -138,7 +138,7 @@ export default function PeerifyLandingPage() {
             {/* ── EXPLAINER VIDEO ── */}
             <section className={"videoSection reveal"} id="video">
                 <div className={"videoInner"}>
-                    <h2 className={"serif videoHeading"}>See how it works</h2>
+                    <h2 className={"serif videoHeading"}>How it works</h2>
                     <PeerifyExplainerVideo signUpHref={user ? undefined : SIGN_UP_HREF} />
                 </div>
             </section>
@@ -283,7 +283,7 @@ export default function PeerifyLandingPage() {
             {/* ── HOW IT WORKS ── */}
             <section className={"howSection reveal"} id="how">
                 <div className={"inner"}>
-                    <p className={"sLabel"}>How it works</p>
+                    <p className={"sLabel"}>Step by step</p>
                     <h2 className={"serif"}>Discover &rarr; Pledge &rarr; Host &rarr; Perform</h2>
                     <div className={"steps"}>
                         {STEPS.map((s) => (

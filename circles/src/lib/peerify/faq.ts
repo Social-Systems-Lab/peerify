@@ -26,7 +26,7 @@ export const FAQ_GROUPS: FaqGroup[] = [
             {
                 id: "what-does-it-cost",
                 question: "What does it cost?",
-                answer: "Joining is free, for fans and artists.",
+                answer: "Joining is free, for fans and artists, and it always will be. Later, you can choose a paid membership with extra features and no ads.",
             },
             {
                 id: "for-humans-only",
@@ -155,8 +155,8 @@ export const FAQ_GROUPS: FaqGroup[] = [
 export const LANDING_FAQ: { id: string; question?: string }[] = [
     { id: "what-is-peerify" },
     { id: "what-does-it-cost" },
+    { id: "how-is-peerify-funded" },
     { id: "what-happens-when-i-pledge" },
-    { id: "how-do-i-buy-a-ticket" },
     { id: "will-my-home-address-be-public" },
     { id: "how-much-do-i-keep", question: "I’m an artist. How much do I keep?" },
 ];

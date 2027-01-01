@@ -9,7 +9,7 @@ Peerify is a place to discover independent artists and help bring them to your t
 No. You can listen to songs on Peerify, but they are there to help you find artists worth seeing live. It works alongside whatever you already use for streaming.
 
 ### What does it cost?
-Joining is free, for fans and artists.
+Joining is free, for fans and artists, and it always will be. Later, you can choose a paid membership with extra features and no ads.
 
 ### What does “for humans only” mean?
 Real people making real music. AI-generated music and synthetic artists are not allowed on Peerify.

@@ -4,12 +4,12 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
 // Landing page explainer video, self-hosted from public/peerify. The file names carry a version
-// (-v4): a new cut gets a new name, so no browser or proxy keeps serving an old one from cache.
-// The -v3 files stay in public/peerify for now, for pages still open or cached on the old cut.
+// (-v5): a new cut gets a new name, so no browser or proxy keeps serving an old one from cache.
+// The -v4 files stay in public/peerify for now, for pages still open or cached on the old cut.
 // Captions are burned into the picture, so there is no <track>. preload="none": nothing is
 // downloaded until the visitor presses play. Styled by peerify-landing-page.css.
-export const EXPLAINER_VIDEO_SRC = "/peerify/peerify-explainer-v4.mp4";
-export const EXPLAINER_POSTER_SRC = "/peerify/peerify-explainer-poster-v4.jpg";
+export const EXPLAINER_VIDEO_SRC = "/peerify/peerify-explainer-v5.mp4";
+export const EXPLAINER_POSTER_SRC = "/peerify/peerify-explainer-poster-v5.jpg";
 
 type WebkitVideo = HTMLVideoElement & { webkitDisplayingFullscreen?: boolean; webkitExitFullscreen?: () => void };
 type WebkitDocument = Document & { webkitFullscreenElement?: Element | null; webkitExitFullscreen?: () => void };
@@ -100,7 +100,7 @@ export default function PeerifyExplainerVideo({ signUpHref }: Props) {
                     controls={started && !ended}
                     playsInline
                     preload="none"
-                    aria-label="Peerify explainer video, 1 minute 44 seconds, with captions"
+                    aria-label="Peerify explainer video, 1 minute 45 seconds, with captions"
                     // Playback started some other way (a media key, say): hand over to the native
                     // controls. Playing again also takes the end buttons away.
                     onPlay={() => {
