@@ -84,8 +84,8 @@ const FEATURES = [
 
 // ─── Steps ────────────────────────────────────────────────────────────────────
 const STEPS = [
-    { n: "01", art: "step-1-discover.svg", alt: "A globe dotted with location pins", title: "Discover on the map",    body: "Browse artists worldwide or filter by your city, genre, or touring status. Find someone whose music you love and who hasn’t played near you yet." },
-    { n: "02", art: "step-2-pledge.svg",   alt: "A hand dropping coins into a pledge jar", title: "Pledge to bring them",   body: "Start or join a tour pledge. Watch it grow. When enough of you pledge, a show can start to take shape." },
+    { n: "01", art: "step-1-discover.svg", alt: "A globe dotted with location pins", title: "Discover on the map",    body: "Browse artists worldwide, search for your city or filter by genre. Find someone whose music you love and who hasn’t played near you yet." },
+    { n: "02", art: "step-2-pledge.svg",   alt: "A hand dropping coins into a pledge jar", title: "Pledge to bring them",   body: "Pledge what you’d pay to see them in your city. When enough of you pledge, a show can start to take shape." },
     { n: "03", art: "step-3-host.svg",     alt: "Someone on a step stool hanging string lights", title: "Help make it happen",    body: "Offer a spare room, a meal, transport, or a space to play. Join the Crew and build the tour together with the artists. Peer-to-peer all the way through." },
     { n: "04", art: "step-4-perform.svg",  alt: "An artist playing guitar to a small seated audience", title: "Show up & support", body: "Attend the show, buy the record, spread the word. Meet new people, make new friends, and share an intimate, magical evening that couldn’t happen any other way." },
 ]
@@ -198,10 +198,9 @@ export default function PeerifyLandingPage() {
                                 <p className={"roleType"}>For Artists</p>
                                 <h3>Micro-gigs, home concerts &amp; community-backed touring</h3>
                                 <ul>
-                                    <li>Earn 90% on every music and ticket sale</li>
-                                    <li>Let fans pledge tours into existence</li>
-                                    <li>Fan-club tools &amp; direct messaging</li>
-                                    <li>Build a dedicated crew around the world</li>
+                                    <li>Keep at least 90% when sales open, planned for 2027</li>
+                                    <li>See where fans want you to play</li>
+                                    <li>Build a Crew and message them directly</li>
                                 </ul>
                                 {user ? (
                                     <button
@@ -298,17 +297,6 @@ export default function PeerifyLandingPage() {
                             </div>
                         ))}
                     </div>
-                    <div className={"playerBlock"}>
-                        <div className={"playerCircle"}>
-                            <svg viewBox="0 0 24 24" aria-hidden="true">
-                                <polygon points="8,6 8,18 19,12" fill="none" stroke="#e8720c" strokeWidth="1.5" strokeLinejoin="round" />
-                            </svg>
-                        </div>
-                        <div>
-                            <h4>Coming soon: The Peerify Player</h4>
-                            <p>A proximity-based player that lets you meet new people nearby and share music you have purchased on Peerify. All plays are recorded, allowing Peerify to return its surplus to artists as dividends based on listening.</p>
-                        </div>
-                    </div>
                 </div>
             </section>
 
@@ -327,7 +315,7 @@ export default function PeerifyLandingPage() {
                 <div className={"trustGrid"}>
                     <div className={"trust-item"}>
                         <strong>Non-profit</strong>
-                        <span>Peerify is owned by Social Systems Foundation. All surplus returns to artists and the community.</span>
+                        <span>Peerify is run by the Social Systems Lab, which is owned by the non-profit Social Systems Foundation. Any surplus goes to artists and the community.</span>
                     </div>
                     <div className={"trust-item"}>
                         <strong>Human music only</strong>
@@ -335,7 +323,7 @@ export default function PeerifyLandingPage() {
                     </div>
                     <div className={"trust-item"}>
                         <strong>Open by design</strong>
-                        <span>You own your audience. Your data is yours. No lock-in, no extractive terms, no algorithms obscuring your fans.</span>
+                        <span>Your music and your data stay yours. No extractive terms, and no algorithm between you and your fans.</span>
                     </div>
                 </div>
             </section>
