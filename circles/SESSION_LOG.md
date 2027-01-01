@@ -129,6 +129,23 @@ Live at: https://peerify.one  ·  Staging: https://staging.peerify.one
 
 ---
 
+## 2027-01-01 (cont.) — Privacy policy release prepared (`release/privacy-policy`, not pushed); prod backup script refreshed
+
+- **Prod backup (Tim, 1 January 2027):** Tim refreshed the installed backup script on prod, so it now matches `scripts/backup/` in the repo, and a test backup ran OK. Tim also checked that the nightly backup timer runs on prod (last run 1 January 02:32).
+- **Release branch `release/privacy-policy`** from `origin/main` (`4fcf91b0`), with only three things from staging:
+  - the updated privacy policy (`420194ab` from `4e581ebc`, `09a76ff2` the policy part of `c99aabdc`);
+  - the site address fallback (`dc088e5b` from `f85c9f16`);
+  - the deploy check (`13017eae` from `f8496715`).
+  Left out: the host edit access round and the leftover audio fix. The cherry-picked files are identical to staging's.
+- **Backup sentences checked against the backup script first:** nightly (`peerify-backup.timer`, 02:30 Stockholm), encrypted (restic, `RESTIC_PASSWORD_FILE`), Karlskrona (`backup.conf.prod`, Cleura Kna1) and kept up to 30 days (`KEEP_DAYS="29"`, the hard limit of 30, deletion by calendar date) are all true. "Our server also keeps a copy of the previous night's data" was only true for uploaded files: the script keeps a nightly mirror of both storage buckets on the server but deletes each database dump after uploading it. I stopped, and Tim gave the new wording: "Our server also keeps a copy of uploaded files, such as pictures and songs. It is updated every night to match the files stored on Peerify." With "Last updated: 1 January 2027", that is `91433943` on the release branch and `18b1af32` on staging (the same policy text on both).
+- **Other statements checked, not changed** (report `privacy-release.tar.gz`):
+  - **Not true or only partly:** Mapbox also gets place searches and tapped points, not only the IP address; browser push services aren't mentioned; song takedown records are kept after the account is deleted; songs in an artist profile run with others stay; a failed account deletion isn't retried automatically.
+  - **Not provable from the code:** Stripe and Donorbox (the code is there; whether Stripe is set up on prod wasn't checked), OpenAI (off on prod, Tim 25 December), "hosting in Stockholm", "server logs 14 days" (Tim 25 December), and the Data Privacy Framework lines.
+- **Checks on the release branch:** full suite one file at a time, 355 files: 3,362 pass and 2 fail. `participation-readiness` also fails on `origin/main` (the known failure), and `altcha` passed 10/10 twice on re-run (flaky). Touched tests: deploy-origin-check 9, no-old-server-address 4, music-rights 8, FAQ 14, video 18, home-shell 4. tsc shows only the old `peerify-backup.test.ts` error; eslint and `bash -n` are clean; the build passed. On the check build, `/privacy` shows the new text and no longer has "planned by 30 November" or "previous night".
+- No push, no deploy, no database command by Claude.
+
+---
+
 ## 2027-01-01 — Landing page release with video v5 on prod (`4fcf91b0`); deploy check on staging (`f8496715`)
 
 - **Prod = `4fcf91b0`, released by Tim on 1 January 2027** (during the holiday freeze, after Tim's staging test; prod checks passed). `origin/main` = `4fcf91b0`, fast-forwarded from `6bd92a4d` with the three commits of `release/landing-v5`: `c81a2051` (video v5, heading, cost answer, first new six), `44581b2d` (the privacy question) and `4fcf91b0` ("How can I help?", the Get in touch link, the final six). Prod's `/api/version` reports `4fcf91b0` (built 09:35 UTC); on prod the v5 and v4 mp4s get `206` and v3 gets `404`.
