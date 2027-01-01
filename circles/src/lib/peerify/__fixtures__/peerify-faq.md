@@ -17,6 +17,11 @@ Real people making real music. AI-generated music and synthetic artists are not 
 ### Who can join?
 Anyone aged 16 or over. A parent can sign up for a younger musician and manage the account.
 
+### How can I help?
+Pledge to the artists you want to see, and offer what you can: a bed, a meal, a lift or a room for a show. You can also join an artist’s Crew and help make their tour happen.
+
+Peerify needs help too. We’re small, and we can only grow with people who want this to exist. Tell your friends and your favourite artists, or [get in touch](/#get-in-touch) and tell us what you’d like to do.
+
 ## For fans and hosts
 
 ### What happens when I pledge?

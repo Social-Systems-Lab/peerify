@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
@@ -33,10 +33,36 @@ interface PeerifyContactDialogProps {
     trigger: ReactNode;
     // Pre-selects the Reason dropdown; without it the field starts on "Choose one".
     defaultReason?: ContactReason;
+    // Opens the dialog when the address ends in #<openOnHash>: on page load (a link from another page,
+    // such as /faq's "get in touch", to /#get-in-touch) and on a same-page link to it (hashchange).
+    // The hash is then taken off the address, so the same link opens the dialog again next time.
+    openOnHash?: string;
 }
 
-export default function PeerifyContactDialog({ trigger, defaultReason }: PeerifyContactDialogProps) {
+// The FAQ answers link here (lib/peerify/faq.ts, "How can I help?"); the landing page's dialog opens.
+export const CONTACT_DIALOG_HASH = "get-in-touch";
+
+export default function PeerifyContactDialog({ trigger, defaultReason, openOnHash }: PeerifyContactDialogProps) {
     const [open, setOpen] = useState(false);
+    // Opened from a link: on close, focus goes back to that link (or stays put after a page load),
+    // not to the trigger button further down the page.
+    const openedByLink = useRef(false);
+    const returnFocusTo = useRef<HTMLElement | null>(null);
+
+    useEffect(() => {
+        if (!openOnHash) return;
+        const openIfHash = () => {
+            if (window.location.hash !== `#${openOnHash}`) return;
+            const active = document.activeElement;
+            returnFocusTo.current = active instanceof HTMLElement && active !== document.body ? active : null;
+            openedByLink.current = true;
+            window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
+            setOpen(true);
+        };
+        openIfHash();
+        window.addEventListener("hashchange", openIfHash);
+        return () => window.removeEventListener("hashchange", openIfHash);
+    }, [openOnHash]);
     const [status, setStatus] = useState<"idle" | "success" | "error">("idle");
     const [errorMessage, setErrorMessage] = useState("");
     const [isSubmitting, setIsSubmitting] = useState(false);
@@ -84,6 +110,13 @@ export default function PeerifyContactDialog({ trigger, defaultReason }: Peerify
             <DialogContent
                 className="rounded-[15px] border-[#e3d8ca] bg-[#fcfbf8] p-8 sm:max-w-[480px]"
                 style={bodyFont}
+                onCloseAutoFocus={(event) => {
+                    if (!openedByLink.current) return;
+                    event.preventDefault();
+                    returnFocusTo.current?.focus({ preventScroll: true });
+                    openedByLink.current = false;
+                    returnFocusTo.current = null;
+                }}
             >
                 {status === "success" ? (
                     <div className="flex flex-col items-center py-10 text-center">
