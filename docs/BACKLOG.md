@@ -43,10 +43,10 @@ Found 25 December 2026 while fixing the hosting line (report `20261225-privacy-a
 - **Backups "kept for up to 30 days":** true only while the nightly job runs; old snapshots are pruned by that job (see BACKLOG 101, promises).
 - **Server logs: confirmed about two weeks** (Tim checked prod, 25 December 2026: nginx keeps 14 daily files plus the current one, and the PM2 logs keep 14 files). The draft says "about two weeks". So restore runbook section 8, which finds deleted songs from `[SONG DELETED]` PM2 log lines, can't cover a restore from a snapshot older than that: see "Deleted-song ids that outlive a restore" below.
 - **OpenAI:** not listed, and not used: `OPENAI_API_KEY` and `VDB_ENABLED` are not set in prod's env file (Tim checked, 25 December 2026). `src/lib/data/vdb.ts` only sends profile text to OpenAI when both are set. If it is ever turned on, add OpenAI to the policy first.
-- **Web push:** browser push notifications (`web-push`, VAPID keys on prod) go through the browser makers' push services (Google, Apple, Mozilla). The content is encrypted, but the service sees that a push was sent. Not mentioned.
+- **Web push:** browser push notifications (`web-push`, VAPID keys on prod) go through the browser makers' push services (Google, Apple, Mozilla). The content is encrypted, but the service sees that a push was sent. **Added to the policy on 1 January 2027** (`release/privacy-policy`).
 - **Email:** "service emails such as login links and important notices" leaves out message notifications and reminders, and song hidden/restored notices to artists. Not wrong ("such as"), only incomplete.
 - **Song uploads:** not mentioned. "What we collect" names neither the audio files nor the rights agreement stored with each song (the tick, its version and date). The deletion retry can keep a file longer than usual if storage keeps failing (superadmins are emailed after 3 days).
-- **Hidden songs:** takedown logs, the artist-facing reason and the private note are kept even when the artist's account is deleted (BACKLOG 101 Q4: 12 months after the case closes, pending legal advice). The policy's only exception is "where the law requires us to keep it", which doesn't cover this. Together with the lines on reporter data and rights agreements already needed for Part 2.
+- **Hidden songs:** in the policy since 1 January 2027 ("Song takedowns", kept 12 months after the case closes; the automatic deletion is item 119). Takedown logs, the artist-facing reason and the private note are kept even when the artist's account is deleted (BACKLOG 101 Q4: 12 months after the case closes, pending legal advice). The policy's only exception is "where the law requires us to keep it", which doesn't cover this. Together with the lines on reporter data and rights agreements already needed for Part 2.
 - **Messages after account deletion** (code checked 25 December 2026, `src/lib/data/account-erasure.ts`): it matches the policy. The person's own messages all go, and so do conversations about them; other people's messages in shared conversations stay.
   - **Deleted with everyone's messages in them:** contact threads and booking enquiries about the person's own artist profiles (the ones auto-created at signup with no other member); booking enquiries they sent; contact threads they started and their direct messages (both found by their DID in the conversation's handle); their welcome and other automatic conversations; and any conversation left with no messages.
   - **Kept:** other conversations they were in, such as group chats and threads about a profile they co-run with others. Their own messages, and every reply in a thread they started, are deleted; they are taken out of the participants; other people's messages stay.
@@ -60,7 +60,8 @@ Found 25 December 2026 while fixing the hosting line (report `20261225-privacy-a
     - a logrotate rule keeps it 40 days (daily, `rotate 40`), so it always covers the 29-day backups plus a margin;
     - the nightly backup copies the file too, so that after the loss of the whole box a restore still has the list up to the night before;
     - runbook section 8 reads this file first, and the PM2 logs only as a fallback.
-  - **Song decisions after 12 months:** checked 25 December 2026: **nothing deletes them.** `trackTakedowns` is only ever added to (`track-takedown.ts`), and kept when the song, profile or account is deleted. There is no "case closed" date yet either. The automatic deletion must be built (with Part 2's reports, BACKLOG 101 Q4) before a policy saying "12 months" is published.
+  - **Song decisions after 12 months:** checked 25 December 2026: **nothing deletes them.** `trackTakedowns` is only ever added to (`track-takedown.ts`), and kept when the song, profile or account is deleted. There is no "case closed" date yet either. **Tim, 1 January 2027:** the policy says 12 months now, as a commitment; the automatic deletion is item 119 (P1, live by 1 November 2027). The first takedown code reached main on 24 December 2026 (`db95024c`, `a4f087d7`), so no record on prod can pass 12 months before 24 December 2027.
+  - **Location text (January privacy update):** out of date. The policy says location is shown "at city level by default" and that the exact location is shown if you choose it ("What we collect", "Who can see what"), but personal profiles now show the city at most. Update the wording to match.
   - **Test:** a contact thread a person started (`contact-circle-<circleId>-<their DID>`) is deleted with their account, with the artist's replies in it. Today only reading the code shows this (the erasure matches their DID in the conversation's handle); `account-erasure.test.ts` has no such case.
 
 ## Yearly reminders
@@ -771,6 +772,23 @@ Found 25 December 2026 while fixing the hosting line (report `20261225-privacy-a
 - **What:** when the Get in touch form is opened from the FAQ's "get in touch" link (`/#get-in-touch`), the Reason field starts on "I'd like to help out" instead of "Choose one". The "Get in touch" button at the bottom of the landing page keeps "Choose one".
 - **Where:** `components/pages/contact/peerify-contact-dialog.tsx`. It already takes `defaultReason`; the simplest way is to set the reason to `join` only when the dialog opens from the hash (`openOnHash`), so closing the form still resets it.
 - **Done when:** the form opened from the FAQ link shows "I'd like to help out", the button at the bottom still shows "Choose one", and a test covers both.
+
+### 118. Retry an account deletion that fails halfway, and alert us
+- **Area:** Accounts, Privacy · **Type:** Fix · **Priority:** P1 · **Size:** M
+- **Problem:** `eraseAccount` (`lib/data/account-erasure.ts`) stops when storage refuses to delete a file (pictures, verification files; after the leftover audio fix, not audio). The action returns an error, the account is not deleted, and nothing tries again or tells us. Found while checking the privacy policy (1 January 2027).
+- **Done when:** a failed deletion is recorded and retried automatically until it succeeds, superadmins are emailed when it keeps failing (like `audio-deletion-stuck`), the person is told their deletion is in progress, and tests cover a storage failure and the retry.
+
+### 119. Delete song takedown records automatically 12 months after the case closes
+- **Area:** Music rights, Privacy · **Type:** Feature · **Priority:** P1 · **Size:** S–M · **Deadline:** live on prod by **1 November 2027**
+- **Why:** the privacy policy (1 January 2027) promises it: "if we take a song down, we keep a record of the case for 12 months after it is closed, even if the account is deleted." Today nothing deletes `trackTakedowns`, and there is no "case closed" date.
+- **Decide first:** when a case counts as closed (the song restored, the song or profile deleted, or a set time after the last hide with no appeal), and whether the song's `hiddenReason` goes at the same time. Covers Part 2's song reports too (BACKLOG 101 Q4).
+- **Done when:** each case gets a closed date, a daily job deletes records 12 months after it, and tests cover open, closed and restored cases. The first records on prod date from 24 December 2026.
+
+### 120. Remove the old Donorbox code
+- **Area:** Payments, Admin · **Type:** Cleanup · **Priority:** P3 · **Size:** S
+- **What:** no page or button users see leads to Donorbox (checked 1 January 2027). Left over: `createSubscription` in `app/circles/[handle]/settings/subscription/actions.ts` (nothing calls it; it would send the email to donorbox.org), the superadmin button "Sync All Donorbox Subscriptions" in Admin → Operations with `syncAllDonorboxSubscriptions` and the Donorbox status fetch in `components/modules/admin/actions.ts`, and the webhook `app/api/donorbox/route.ts`.
+- **Check first:** whether any user still has `subscription.provider: "donorbox"` (a database question for Tim), and the `DONORBOX_*` env lines to remove afterwards.
+- **Done when:** the code is gone, the subscription page still works, and the tests pass.
 
 ---
 
