@@ -4,8 +4,8 @@ import { HeartHandshake } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 const POINTS = [
-    "Your offers show up on the map, but always anonymously. Your offer can't be connected to you by anyone you haven't given access to.",
-    "If an artist's need matches your offer, you may get an automatic invite to help.",
+    "If you choose to show your offers on the map, they appear anonymously. People you connect with, or ask to connect with, can see your offers on your profile. Artists can see them when you join their Crew.",
+    "If you join an artist’s Crew, they can see your offers and message you to ask for help.",
     "You always choose whether to respond. Nothing happens without you saying yes.",
     "You can add, remove, or edit these at any time.",
 ];

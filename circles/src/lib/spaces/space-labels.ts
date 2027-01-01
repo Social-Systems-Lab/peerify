@@ -41,7 +41,7 @@ export const NOT_VETTED_TEXT =
 export const SPACE_KIND_DESCRIPTIONS = {
     venue: "A place built for live music, with a stage, sound and lights. Gets a public venue profile.",
     popup: "A café after hours, a shop, a community centre or a room you can hire: not made for gigs, but able to hold a listening audience.",
-    private: "A living room, garden, garage or shared co-op space. Your address and identity are never shown publicly.",
+    private: "A living room, garden, garage or shared co-op space. The space never shows your name or address. An event you host there shows who is hosting and the location you enter.",
 } as const;
 
 // "Stockholm, Sweden": the most specific name first. Used for both types; a private space only has
