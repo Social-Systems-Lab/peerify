@@ -30,7 +30,13 @@
 #
 # This file is meant to be `source`d, not executed directly. The caller
 # (deploy-staging.sh / deploy-peerify.sh) sets the config variables below,
-# sources this file, then calls `run_atomic_deploy`.
+# sources this file, then calls `run_atomic_deploy "$@"`.
+#
+# Options (the caller passes its own arguments through):
+#   --skip-origin-check  build the checkout as it is, even if it is behind
+#                        origin/<EXPECTED_BRANCH>: for going back to an older
+#                        version on purpose. Without it, Step 1 stops a deploy
+#                        of a checkout that is behind (check_up_to_date_with_origin).
 #
 # Required config variables:
 #   PROJECT_DIR      - absolute path to the app's checkout (holds .next,
@@ -70,6 +76,7 @@
 
 CURRENT_STEP=0
 STEP_RESULTS=()
+SKIP_ORIGIN_CHECK="false"
 
 fail() {
     echo >&2
@@ -157,6 +164,71 @@ _require_config() {
     RELEASES_ROOT="$(dirname "$PROJECT_DIR")"
 }
 
+parse_deploy_args() {
+    local arg
+    for arg in "$@"; do
+        case "$arg" in
+            --skip-origin-check) SKIP_ORIGIN_CHECK="true" ;;
+            *) fail "Unknown option '$arg'. The only option is --skip-origin-check." ;;
+        esac
+    done
+}
+
+# Step 1: is this checkout the latest origin/<EXPECTED_BRANCH>? On 1 January 2027 prod was deployed
+# without a `git pull` first: the script rebuilt the old commit and said DEPLOY SUCCEEDED. Now:
+# - fetch origin/<branch> (no password prompt, gives up after ~60 s);
+# - behind (origin has commits this checkout lacks): stop before building and print the exact
+#   `git pull` to run, or, if the checkout also has commits of its own, say so instead (a pull
+#   would not be a fast-forward);
+# - ahead only (commits not on origin): warn and go on;
+# - GitHub can't be reached: warn and go on, building what is checked out;
+# - --skip-origin-check: no fetch, a warning, and the checkout is built as it is.
+# Expects to run inside the checkout, on EXPECTED_BRANCH (step_verify_environment checks both).
+# Sets ORIGIN_CHECK_RESULT for the Step 1 summary line.
+check_up_to_date_with_origin() {
+    local branch="$EXPECTED_BRANCH" local_sha remote_sha behind ahead
+    local_sha="$(git rev-parse --short HEAD)"
+
+    if [ "$SKIP_ORIGIN_CHECK" = "true" ]; then
+        echo "WARNING: --skip-origin-check: not comparing with origin/$branch. Building $local_sha as it is."
+        ORIGIN_CHECK_RESULT="skipped (--skip-origin-check)"
+        return 0
+    fi
+
+    local fetch_cmd=(git fetch --quiet origin "$branch")
+    if command -v timeout >/dev/null 2>&1; then
+        fetch_cmd=(timeout 60 "${fetch_cmd[@]}")
+    fi
+    if ! GIT_TERMINAL_PROMPT=0 GIT_SSH_COMMAND="${GIT_SSH_COMMAND:-ssh -o BatchMode=yes -o ConnectTimeout=15}" \
+        "${fetch_cmd[@]}"; then
+        echo "WARNING: could not reach GitHub (git fetch origin $branch failed). Can't tell whether $local_sha"
+        echo "         is the latest $branch. Going on and building what is checked out."
+        ORIGIN_CHECK_RESULT="origin unreachable, not compared (building $local_sha)"
+        return 0
+    fi
+
+    remote_sha="$(git rev-parse --short "origin/$branch")"
+    behind="$(git rev-list --count "HEAD..origin/$branch")"
+    ahead="$(git rev-list --count "origin/$branch..HEAD")"
+
+    if [ "$behind" -gt 0 ] && [ "$ahead" -gt 0 ]; then
+        fail "This checkout ($local_sha) and origin/$branch ($remote_sha) have gone different ways: origin has $behind commit(s) this checkout lacks, and this checkout has $ahead commit(s) of its own. A plain git pull would not be a fast-forward. Nothing was built. Don't pull or reset: ask first.
+  To deploy this checkout as it is anyway, re-run with --skip-origin-check."
+    fi
+    if [ "$behind" -gt 0 ]; then
+        fail "This checkout ($local_sha) is $behind commit(s) behind origin/$branch ($remote_sha). Nothing was built.
+  Update it, then run the deploy again:
+    cd $PROJECT_DIR && git pull --ff-only origin $branch
+  To deploy $local_sha on purpose (going back to an older version), re-run with --skip-origin-check."
+    fi
+    if [ "$ahead" -gt 0 ]; then
+        echo "WARNING: this checkout ($local_sha) has $ahead commit(s) that are not on origin/$branch ($remote_sha). Building it anyway."
+        ORIGIN_CHECK_RESULT="$ahead commit(s) ahead of origin/$branch ($remote_sha)"
+        return 0
+    fi
+    ORIGIN_CHECK_RESULT="up to date with origin/$branch ($remote_sha)"
+}
+
 step_verify_environment() {
     CURRENT_STEP=1
     echo "=== Step 1: Verify environment ==="
@@ -174,6 +246,8 @@ step_verify_environment() {
         fail "On branch '$actual_branch', expected '$EXPECTED_BRANCH'. Refusing to deploy."
     fi
 
+    check_up_to_date_with_origin
+
     if [ ! -f "$ENV_FILE" ]; then
         fail "Env file not found at $ENV_FILE."
     fi
@@ -185,7 +259,7 @@ step_verify_environment() {
         env_note=" LEGACY_DM_CUTOFF=$LEGACY_DM_CUTOFF_CHECKED"
     fi
 
-    step_ok "dir=$PROJECT_DIR host=$actual_host branch=$actual_branch$env_note"
+    step_ok "dir=$PROJECT_DIR host=$actual_host branch=$actual_branch, $ORIGIN_CHECK_RESULT$env_note"
 }
 
 # Prod only. The DM rule (src/lib/data/relationships.ts getLegacyDmCutoff) grandfathers two-person
@@ -619,6 +693,7 @@ step_prune_releases() {
 }
 
 run_atomic_deploy() {
+    parse_deploy_args "$@"
     _require_config
     step_verify_environment
     step_build
