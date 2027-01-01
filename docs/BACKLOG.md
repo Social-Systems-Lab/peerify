@@ -1,6 +1,6 @@
 # Peerify backlog
 
-_Last updated: 30 December 2026_
+_Last updated: 1 January 2027_
 
 Each item can become one GitHub issue: the heading is the issue title, and the rest is the issue body. Sizes are rough guesses (S = under a day, M = 1–3 days, L = more than 3 days). Priorities are suggestions: **P1** means now (the December–January artist onboarding push), **P2** means soon after, **P3** means later.
 
@@ -14,8 +14,8 @@ Each item can become one GitHub issue: the heading is the issue title, and the r
 
 - Tim spends about half his time onboarding artists, so the build pace is lower.
 - One staging round and one prod release a week, until the break.
-- **No prod deploys 23 December – 2 January**, with seven exceptions: BACKLOG 101 Part 1 (superadmin takedown) at `a4f087d7` on 24 December 2026, and `9086b4b8` on 25 December 2026 (the two song fixes, the new upload wording and `/music-rights`; prod checks passed), both after Tim's staging and prod checks; event host v1 at `aea106a4` on 26 December 2026, after Tim's staging test; and the explainer video and FAQ (items 109 and 110) at `c976b943` on 30 December 2026, after Tim's staging test (prod checks passed); the explainer video v2 (item 111) at `05ece8bb`, also on 30 December 2026; the explainer video v3 with Tim's own voiceover (item 112) at `75c8feda` on 31 December 2026; and the explainer video v4 with a new script and Tim's new voiceover (item 113) at `6bd92a4d`, also on 31 December 2026. Otherwise the pause holds until 2 January.
-- **On staging, not on prod yet:** the host edit access round (`2f3bedb4`, `7ffdc29d`, `fb84a001`, `d3a7681b`, `76785cb5`, `faac637e`), the leftover audio fix (`2d6ca52c`, `16580ec0`, `bfed8692`) and the privacy policy and site address changes (`4e581ebc`, `f85c9f16`, `c99aabdc`).
+- **No prod deploys 23 December – 2 January**, with eight exceptions: BACKLOG 101 Part 1 (superadmin takedown) at `a4f087d7` on 24 December 2026, and `9086b4b8` on 25 December 2026 (the two song fixes, the new upload wording and `/music-rights`; prod checks passed), both after Tim's staging and prod checks; event host v1 at `aea106a4` on 26 December 2026, after Tim's staging test; and the explainer video and FAQ (items 109 and 110) at `c976b943` on 30 December 2026, after Tim's staging test (prod checks passed); the explainer video v2 (item 111) at `05ece8bb`, also on 30 December 2026; the explainer video v3 with Tim's own voiceover (item 112) at `75c8feda` on 31 December 2026; the explainer video v4 with a new script and Tim's new voiceover (item 113) at `6bd92a4d`, also on 31 December 2026; and the landing page release with video v5, the "How it works" heading and the FAQ changes (items 114 and 116) at `4fcf91b0` on 1 January 2027, after Tim's staging test (prod checks passed). Otherwise the pause holds until 2 January.
+- **On staging, not on prod yet:** the host edit access round (`2f3bedb4`, `7ffdc29d`, `fb84a001`, `d3a7681b`, `76785cb5`, `faac637e`), the leftover audio fix (`2d6ca52c`, `16580ec0`, `bfed8692`) the privacy policy and site address changes (`4e581ebc`, `f85c9f16`, `c99aabdc`), and the deploy check that stops a deploy of a checkout behind GitHub (`f8496715`; it reaches prod with the next release that includes it).
 - **Next prod release (January):** the leftover audio fix (staging `2d6ca52c`, `16580ec0`, `bfed8692`; tested on staging 25 December). It needs the steps in BACKLOG 101, in order.
 - **Week 1: done.** Mobile check of signup and profile setup (item 46); its fixes shipped 12 December (see below). Thumbnails (item 49) only if pages are slow.
 - **Week 3's Playlist module (item 73): done early,** shipped 11 December.
@@ -68,6 +68,9 @@ Found 25 December 2026 while fixing the hosting line (report `20261225-privacy-a
 - **Every 1 January: update the years on `/music-rights`** (`circles/src/content/music-rights.md`). In the "out of copyright" row, add 1 to each year: "In 2027, that means they died in 1956 or earlier and it was published in 1931 or earlier" becomes "In 2028 … 1957 … 1932". Change the "Last updated" date too.
 
 ## Recently shipped
+
+- **Shipped to prod (`4fcf91b0`), 1 January 2027:**
+  - **Landing page release (items 114 and 116):** explainer video v5 (1:45, 1920×1080; v4 kept for cached pages, v3 removed), the heading "How it works" above the video and "Step by step" on the steps section, a new "What does it cost?" answer, "How do you protect my privacy and safety?" in place of "Will my home address be public?", the new question "How can I help?" whose "get in touch" opens the Get in touch form, and a new six on the landing page. `main` was fast-forwarded from `6bd92a4d` with the three commits of `release/landing-v5` (`c81a2051`, `44581b2d`, `4fcf91b0`), so nothing else came along.
 
 - **Shipped to prod (`6bd92a4d`), 31 December 2026:**
   - **Explainer video v4 (item 113):** the same video with a new script and Tim's new voiceover, 1:44 and 1920×1080. The end buttons are unchanged. The v2 files are gone; v3 stays for cached pages. `main` was fast-forwarded from `75c8feda`, so nothing else came along.
@@ -747,15 +750,27 @@ Found 25 December 2026 while fixing the hosting line (report `20261225-privacy-a
 - **Area:** Landing page · **Type:** Content · **Priority:** P1 · **Size:** XS
 - **What:** the same video with a new script and Tim's new voiceover, now 1:44 and 1920×1080 (`peerify-explainer-v4.mp4`, `peerify-explainer-poster-v4.jpg`; 16 MB, still downloaded only on play). The constants point to v4, the aria-label says "1 minute 44 seconds". The end buttons (item 111) are unchanged and still sit under the address. The v3 files stay for cached pages; the v2 files were removed (only a test still named them).
 - **Status:** ✓ Shipped to prod 31 December 2026 (`6bd92a4d`; `main` fast-forwarded from `75c8feda`). Merged to staging first as `a5c9dd84`. Built as `release/landing-video-v4` from `main`, one commit. Report `landing-video-v4.tar.gz`.
-- **Later, if wanted:** remove the v3 files once no cached page asks for them (a new cut is `-v5`, never the same name).
+- **Later, if wanted:** the v3 files were removed in item 116 (`4fcf91b0`).
 
 ### 114. Video heading: "How it works" instead of "See how it works"
 - **Area:** Landing page · **Type:** Copy · **Priority:** P2 · **Size:** XS
-- **What:** on the landing page, change the heading above the explainer video from "See how it works" to "How it works". For the next release. Not changed yet (asked 31 December 2026).
-- **Where:** one line, `circles/src/components/pages/peerify-landing-page.tsx` (the `<h2 className={"serif videoHeading"}>` in the video section, `id="video"`). Its style, `.videoHeading` in `peerify-landing-page.css`, only centres it and doesn't depend on the text.
-- **Tests:** none use the heading text. `peerify-explainer-video.test.tsx` finds the section by `<PeerifyExplainerVideo` and the class names, and `peerify-home-shell.test.tsx` doesn't look at it, so no test needs to change.
-- **Other text with the old heading:** only history, which stays as it is: the SESSION_LOG entry of 2026-12-30 (the first video) and, here, item 109 and its "Recently shipped" line.
-- **To decide first:** the page already has a section labelled **"How it works"** further down (`id="how"`: the small label above "Discover → Pledge → Host → Perform" and the four steps). After the change, the same words would appear twice on the page, once above the video and once there. Nothing links to `#how` or to the heading text, so nothing breaks either way.
+- **What:** the heading above the explainer video says "How it works" instead of "See how it works". The steps section further down (`id="how"`) was labelled "How it works" too, so on Tim's choice its small label became "Step by step", and the words appear once on the page. No menu, link or test used either text.
+- **Status:** ✓ Shipped to prod 1 January 2027 (`4fcf91b0`, with item 116). Staging first (`1dd4b5ba`). `peerify-explainer-video.test.tsx` now checks both texts and that "How it works" appears once.
+
+### 116. Landing page release: video v5, heading, FAQ changes
+- **Area:** Landing page, Help · **Type:** Content · **Priority:** P1 · **Size:** S
+- **What:**
+  - **Video v5:** 1:45 and 1920×1080 (`peerify-explainer-v5.mp4`, `peerify-explainer-poster-v5.jpg`). The aria-label says "1 minute 45 seconds", and the end buttons are unchanged. v4 stays for cached pages; v3 was removed.
+  - **FAQ:** a new answer to "What does it cost?". "How do you protect my privacy and safety?" replaces "Will my home address be public?" (anchor `/faq#privacy-and-safety`). A new question, "How can I help?", is last in The basics, and its "get in touch" (`/#get-in-touch`) opens the landing page's Get in touch form, from /faq too. /faq has 24 questions.
+  - **Landing six:** What is Peerify?, If joining is free, how is Peerify funded?, What happens when I pledge?, How do you protect my privacy and safety?, I'm an artist. How much do I keep?, How can I help?
+- **Privacy answer checked in the code first (1 January 2027):** private spaces store only the area or a moved pin (`parseSpaceInput`, `placePrivateSpaceLocation`); the note for confirmed guests goes only to confirmed guests and organisers (`getEventGuestDetailsAction`); personal profiles are never on the Explore map (`getSwipeCircles`). The first draft said hosts can decline guests, which they can't: that is item 115.
+- **Status:** ✓ Shipped to prod 1 January 2027 (`4fcf91b0`; `main` fast-forwarded from `6bd92a4d`). Staging first (`1dd4b5ba`, then `8a315163`). Reports `landing-v5.tar.gz` and `landing-v5b.tar.gz`. Not checked here: the form link while logged in (no database locally).
+
+### 117. Pre-select "I'd like to help out" when the form is opened from "How can I help?"
+- **Area:** Landing page, Help · **Type:** UX · **Priority:** P3 · **Size:** XS
+- **What:** when the Get in touch form is opened from the FAQ's "get in touch" link (`/#get-in-touch`), the Reason field starts on "I'd like to help out" instead of "Choose one". The "Get in touch" button at the bottom of the landing page keeps "Choose one".
+- **Where:** `components/pages/contact/peerify-contact-dialog.tsx`. It already takes `defaultReason`; the simplest way is to set the reason to `join` only when the dialog opens from the hash (`openOnHash`), so closing the form still resets it.
+- **Done when:** the form opened from the FAQ link shows "I'd like to help out", the button at the bottom still shows "Choose one", and a test covers both.
 
 ---
 
