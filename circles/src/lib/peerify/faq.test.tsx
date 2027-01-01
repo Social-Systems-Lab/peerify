@@ -54,7 +54,7 @@ describe("FAQ data", () => {
             "What does it cost?",
             "If joining is free, how is Peerify funded?",
             "What happens when I pledge?",
-            "Will my home address be public?",
+            "How do you protect my privacy and safety?",
             "I’m an artist. How much do I keep?",
         ]);
         // The override is for the landing page only: /faq keeps the original question.

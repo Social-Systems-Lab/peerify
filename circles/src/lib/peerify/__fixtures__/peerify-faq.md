@@ -37,8 +37,8 @@ For now, tickets are arranged directly with the person hosting the show. The eve
 ### Can I host a show at home?
 Yes. All you need is a room where people can sit and listen. You agree the date, the number of guests and the ticket price with the artist. Cafés, shops and community spaces can host too.
 
-### Will my home address be public?
-It doesn’t need to be. Pin a public meeting spot nearby instead of your home, and send the address only to guests you have confirmed.
+### How do you protect my privacy and safety?
+You decide what you share. If you host at home, your address doesn’t need to be on Peerify: pin a public meeting spot nearby instead. You choose which guests to confirm, and only they get your note with the address. Personal profiles are never shown on the map.
 
 ### Who is responsible for a show?
 The host runs the event, together with the artist. Peerify helps people find each other, but doesn’t organise or insure shows, so check what your home or venue insurance covers.
