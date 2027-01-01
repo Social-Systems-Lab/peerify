@@ -26,7 +26,7 @@ export const FAQ_GROUPS: FaqGroup[] = [
             {
                 id: "what-does-it-cost",
                 question: "What does it cost?",
-                answer: "Joining is free, for fans and artists.",
+                answer: "Joining is free, for fans and artists, and it always will be. Later, you can choose a paid membership with extra features and no ads.",
             },
             {
                 id: "for-humans-only",
@@ -75,9 +75,9 @@ export const FAQ_GROUPS: FaqGroup[] = [
                 answer: "Yes. All you need is a room where people can sit and listen. You agree the date, the number of guests and the ticket price with the artist. Cafés, shops and community spaces can host too.",
             },
             {
-                id: "will-my-home-address-be-public",
-                question: "Will my home address be public?",
-                answer: "It doesn’t need to be. Pin a public meeting spot nearby instead of your home, and send the address only to guests you have confirmed.",
+                id: "privacy-and-safety",
+                question: "How do you protect my privacy and safety?",
+                answer: "You decide what you share. If you host at home, your address doesn’t need to be on Peerify: pin a public meeting spot nearby instead. You choose which guests to confirm, and only they get your note with the address. Personal profiles are never shown on the map.",
             },
             {
                 id: "who-is-responsible-for-a-show",
@@ -155,9 +155,9 @@ export const FAQ_GROUPS: FaqGroup[] = [
 export const LANDING_FAQ: { id: string; question?: string }[] = [
     { id: "what-is-peerify" },
     { id: "what-does-it-cost" },
+    { id: "how-is-peerify-funded" },
     { id: "what-happens-when-i-pledge" },
-    { id: "how-do-i-buy-a-ticket" },
-    { id: "will-my-home-address-be-public" },
+    { id: "privacy-and-safety" },
     { id: "how-much-do-i-keep", question: "I’m an artist. How much do I keep?" },
 ];
 

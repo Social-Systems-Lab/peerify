@@ -52,13 +52,16 @@ describe("FAQ data", () => {
         expect(getLandingFaq().map((item) => item.question)).toEqual([
             "What is Peerify?",
             "What does it cost?",
+            "If joining is free, how is Peerify funded?",
             "What happens when I pledge?",
-            "How do I buy a ticket?",
-            "Will my home address be public?",
+            "How do you protect my privacy and safety?",
             "I’m an artist. How much do I keep?",
         ]);
         // The override is for the landing page only: /faq keeps the original question.
         expect(FAQ_ITEMS.find((item) => item.id === "how-much-do-i-keep")?.question).toBe("How much do I keep?");
+        // "How do I buy a ticket?" left the landing page (2027-01-01) but stays on /faq.
+        expect(LANDING_FAQ.some((entry) => entry.id === "how-do-i-buy-a-ticket")).toBe(false);
+        expect(FAQ_ITEMS.some((item) => item.id === "how-do-i-buy-a-ticket")).toBe(true);
         for (const item of getLandingFaq()) {
             expect(item.answer).toBe(FAQ_ITEMS.find((entry) => entry.id === item.id)!.answer);
         }

@@ -47,7 +47,7 @@ async function mount(props: { signUpHref?: string }) {
     await act(async () => root.render(<PeerifyExplainerVideo {...props} />));
     const video = container.querySelector("video") as HTMLVideoElement & Record<string, unknown>;
     const calls = { play: 0, load: 0 };
-    let time = 104.35;
+    let time = 104.55;
     video.play = () => {
         calls.play++;
         return Promise.resolve();
@@ -83,7 +83,7 @@ describe("landing page explainer video", () => {
         expect(videoTag).toContain(`poster="${EXPLAINER_POSTER_SRC}"`);
         expect(videoTag).toContain('preload="none"');
         expect(videoTag).toContain("playsInline");
-        expect(videoTag).toContain('aria-label="Peerify explainer video, 1 minute 44 seconds, with captions"');
+        expect(videoTag).toContain('aria-label="Peerify explainer video, 1 minute 45 seconds, with captions"');
     });
 
     test("no autoplay, no loop", () => {
@@ -100,12 +100,12 @@ describe("landing page explainer video", () => {
         expect(html).toContain('<button type="button" class="videoPlay" aria-label="Play the Peerify video">');
     });
 
-    test("v4 files exist in public/peerify, and the v3 files are kept for cached pages", () => {
+    test("v5 files exist in public/peerify, and the v4 files are kept for cached pages", () => {
         for (const src of [EXPLAINER_VIDEO_SRC, EXPLAINER_POSTER_SRC]) {
-            expect(src).toContain("-v4.");
+            expect(src).toContain("-v5.");
             expect(existsSync(join(process.cwd(), "public", src))).toBe(true);
         }
-        for (const file of ["peerify-explainer-v3.mp4", "peerify-explainer-poster-v3.jpg"]) {
+        for (const file of ["peerify-explainer-v4.mp4", "peerify-explainer-poster-v4.jpg"]) {
             expect(existsSync(join(process.cwd(), "public", "peerify", file))).toBe(true);
         }
     });
@@ -118,6 +118,14 @@ describe("landing page explainer video", () => {
         expect(hero).toBeGreaterThan(-1);
         expect(video).toBeGreaterThan(hero);
         expect(idea).toBeGreaterThan(video);
+    });
+
+    test('heading "How it works"; the steps section below is labelled "Step by step", so the words appear once', () => {
+        const page = source("components/pages/peerify-landing-page.tsx");
+        expect(page).toContain('<h2 className={"serif videoHeading"}>How it works</h2>');
+        expect(page).toContain('<p className={"sLabel"}>Step by step</p>');
+        expect(page).not.toContain("See how it works");
+        expect(page.match(/>How it works</g)).toHaveLength(1);
     });
 
     test("space is reserved with aspect-ratio", () => {
