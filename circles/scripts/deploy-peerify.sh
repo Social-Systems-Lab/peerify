@@ -23,6 +23,11 @@
 #
 # On the shared box, never touches the `peerify-staging` PM2 process except
 # to confirm, before and after, that it was not disturbed.
+#
+# Usage: ./scripts/deploy-peerify.sh [--skip-origin-check]
+# Step 1 stops before building if this checkout is behind origin/<branch>, and prints the git pull
+# to run. --skip-origin-check builds the checkout as it is, for going back to an older version on
+# purpose. See check_up_to_date_with_origin in scripts/deploy-common.sh.
 
 set -euo pipefail
 
@@ -63,4 +68,4 @@ if [ "$SCRIPT_DIR" != "$PROJECT_DIR" ]; then
     fail "Running from '$SCRIPT_DIR', expected '$PROJECT_DIR'."
 fi
 
-run_atomic_deploy
+run_atomic_deploy "$@"
